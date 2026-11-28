@@ -40,9 +40,9 @@ func TestLinkInputClearAndEnter(t *testing.T) {
 				t.Fatal(err)
 			}
 			parse, parseVisible := test.Find(tc.parse)
-			clear, clearVisible := test.Find("清空")
-			if !parseVisible || !clearVisible || clear.X < parse.X+parse.W {
-				t.Fatalf("clear button should sit to the right of parse, got parse=%+v clear=%+v", parse, clear)
+			clearRect, clearVisible := test.Find("清空")
+			if !parseVisible || !clearVisible || clearRect.X < parse.X+parse.W {
+				t.Fatalf("clear button should sit to the right of parse, got parse=%+v clear=%+v", parse, clearRect)
 			}
 			if err := test.Click("清空"); err != nil {
 				t.Fatal(err)

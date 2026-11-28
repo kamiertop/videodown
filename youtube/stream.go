@@ -19,7 +19,14 @@ const streamChunkSize int64 = 4 << 20
 
 const streamWorkers = 4
 
-func (s *Service) downloadStream(ctx context.Context, client *extractor.Client, video *extractor.Video, format *extractor.Format, path string, progress func(int64, int64)) error {
+func (s *Service) downloadStream(
+	ctx context.Context,
+	client *extractor.Client,
+	video *extractor.Video,
+	format *extractor.Format,
+	path string,
+	progress func(int64, int64),
+) (err error) {
 	rawURL, err := client.GetStreamURLContext(ctx, video, format)
 	if err != nil {
 		return err
@@ -32,7 +39,9 @@ func (s *Service) downloadStream(ctx context.Context, client *extractor.Client, 
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() {
+		err = errors.Join(err, file.Close())
+	}()
 	// Keep the parse session's proxy for all media workers.
 	streamClient := client.HTTPClient.Clone().SetTimeout(0)
 	defer streamClient.GetClient().CloseIdleConnections()
@@ -42,24 +51,29 @@ func (s *Service) downloadStream(ctx context.Context, client *extractor.Client, 
 			return err
 		}
 	} else {
-		resp, err := streamClient.R().SetContext(ctx).SetHeader("User-Agent", client.UserAgent()).Get(u.String())
+		var resp *req.Response
+		resp, err = streamClient.R().SetContext(ctx).SetHeader("User-Agent", client.UserAgent()).Get(u.String())
 		if err != nil {
 			return err
 		}
-		defer resp.Body.Close()
+		defer func() {
+			err = errors.Join(err, resp.Body.Close())
+		}()
 		if resp.StatusCode != 200 {
 			return fmt.Errorf("视频下载失败：HTTP %d", resp.StatusCode)
 		}
 		var done int64
 		writer := &progressWriter{Writer: file, onWrite: func(n int) { done += int64(n); progress(done, resp.ContentLength) }}
-		if _, err := io.Copy(writer, resp.Body); err != nil {
+		if _, err = io.Copy(writer, resp.Body); err != nil {
 			return err
 		}
 		if done == 0 || (resp.ContentLength > 0 && done != resp.ContentLength) {
 			return io.ErrUnexpectedEOF
 		}
 	}
-	return file.Close()
+
+	// 文件由 defer 统一关闭并上报错误；这里再 Close 一次会得到 os.ErrClosed。
+	return nil
 }
 
 func downloadRanges(parent context.Context, client *req.Client, base *url.URL, userAgent string, file *os.File, total int64, progress func(int64, int64)) error {
@@ -182,6 +196,7 @@ func downloadRange(ctx context.Context, client *req.Client, base *url.URL, userA
 		}
 		last = err
 	}
+
 	return last
 }
 

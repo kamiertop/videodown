@@ -17,7 +17,7 @@ import (
 )
 
 // DownloadCover saves the original thumbnail independently of video downloads.
-func (s *Service) DownloadCover(ctx context.Context, video Video) (string, error) {
+func (s *Service) DownloadCover(ctx context.Context, video Video) (_ string, err error) {
 	s.active.Add(1)
 	defer s.active.Add(-1)
 
@@ -33,12 +33,12 @@ func (s *Service) DownloadCover(ctx context.Context, video Video) (string, error
 	if err != nil {
 		return "", err
 	}
-	if err := ctx.Err(); err != nil {
+	if err = ctx.Err(); err != nil {
 		return "", err
 	}
 
 	dir := s.mediaDirectory(s.store.Config().Download, video.Author)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err = os.MkdirAll(dir, 0o755); err != nil {
 		return "", fmt.Errorf("创建封面目录失败: %w", err)
 	}
 	name := mediafile.FileName(video.Title)
@@ -50,27 +50,36 @@ func (s *Service) DownloadCover(ctx context.Context, video Video) (string, error
 	if err != nil {
 		return "", err
 	}
-	defer os.Remove(temp.Name())
+	// PublishFile 成功后临时文件已被重命名；之后的失败（如写历史记录）不能再尝试删除它，
+	// 否则 Remove 的 ErrNotExist 会被拼进返回错误里，造成误导。
+	published := false
+	defer func() {
+		if !published {
+			err = errors.Join(err, os.Remove(temp.Name()))
+		}
+	}()
 	_, writeErr := temp.Write(data)
-	if err := errors.Join(writeErr, temp.Close()); err != nil {
+	if err = errors.Join(writeErr, temp.Close()); err != nil {
 		return "", err
 	}
 	path, err := mediafile.PublishFile(temp.Name(), filepath.Join(dir, name+ext))
 	if err != nil {
 		return "", err
 	}
+	published = true
 
 	payload, _ := json.Marshal(History{
 		Kind: "cover", ID: id, Title: video.Title, Author: video.Author,
 		Path: path, Downloaded: time.Now().UTC().Format(time.RFC3339),
 	})
-	if err := s.store.SaveHistory("youtube:downloaded:"+id+":cover", string(payload)); err != nil {
+	if err = s.store.SaveHistory("youtube:downloaded:"+id+":cover", string(payload)); err != nil {
 		return path, fmt.Errorf("封面已保存，但历史记录写入失败: %w", err)
 	}
+
 	return path, nil
 }
 
-func (s *Service) readCover(ctx context.Context, rawURL string) ([]byte, string, error) {
+func (s *Service) readCover(ctx context.Context, rawURL string) (_ []byte, _ string, err error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Scheme != "https" || u.User != nil ||
 		!(u.Hostname() == "img.youtube.com" || strings.HasSuffix(u.Hostname(), ".ytimg.com")) {
@@ -80,7 +89,9 @@ func (s *Service) readCover(ctx context.Context, rawURL string) ([]byte, string,
 	if err != nil {
 		return nil, "", err
 	}
-	defer resp.Body.Close()
+	defer func() {
+		err = errors.Join(err, resp.Body.Close())
+	}()
 	if resp.StatusCode != http.StatusOK {
 		return nil, "", fmt.Errorf("下载封面失败: HTTP %d", resp.StatusCode)
 	}

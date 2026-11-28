@@ -58,6 +58,7 @@ func (pb *ProtoBuilder) Varint(field int, val int64) error {
 
 func (pb *ProtoBuilder) String(field int, stringVal string) error {
 	strBts := []byte(stringVal)
+
 	return pb.Bytes(field, strBts)
 }
 
@@ -71,5 +72,6 @@ func (pb *ProtoBuilder) Bytes(field int, bytesVal []byte) error {
 	}
 
 	_, err := pb.byteBuffer.Write(bytesVal)
+
 	return err
 }
