@@ -24,7 +24,7 @@ const (
 	DouyinMediaTextGap       float32 = 3               // 抖音标题与作者信息区域之间的间距。
 	DouyinMediaMetaGap       float32 = 2               // 抖音用户名与发布时间之间的间距。
 	DouyinMediaTitleHeight   float32 = 36              // 抖音标题区域最小高度，为两行标题预留空间。
-	DouyinMediaRowGap        float32 = SpaceMedium - 1 // 抖音视频网格的行间距，比通用中间距少 1 DIP。
+	DouyinMediaRowGap                = SpaceMedium - 1 // 抖音视频网格的行间距，比通用中间距少 1 DIP。
 	DouyinMediaBadgeSize     float32 = 24              // 抖音图文、Live Photo 标识的外框边长。
 	DouyinMediaBadgeIconSize float32 = 16              // 媒体类型标识内部 SVG 图标的边长。
 

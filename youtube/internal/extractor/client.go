@@ -26,7 +26,7 @@ const ContentPlaybackNonceAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnop
 
 var ErrNoFormat = errors.New("no video format provided")
 
-// DefaultClient type to use. No reason to change but you could if you wanted to.
+// DefaultClient type to use. No reason to change, but you could if you wanted to.
 var DefaultClient = VisionOSClient
 
 // AuthenticatedClient Profile fields follow yt-dlp's tv_samsung fix (#17723, #17805).

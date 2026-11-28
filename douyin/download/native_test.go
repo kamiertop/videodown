@@ -45,7 +45,7 @@ func TestNativeDownloadsUseConfiguredWorkersAndPublishProgress(t *testing.T) {
 		<-release
 		return &http.Response{StatusCode: 200, Status: "200 OK", Header: http.Header{"Content-Type": {"video/mp4"}}, Body: io.NopCloser(strings.NewReader("fixture-video")), ContentLength: 13, Request: r}, nil
 	})
-	tasks := []Task{}
+	var tasks []Task
 	for i := range 5 {
 		tasks = append(tasks, Task{AwemeID: fmt.Sprint(i), Title: fmt.Sprint(i), VideoURL: fmt.Sprintf("https://fixture.test/%d.mp4", i)})
 	}

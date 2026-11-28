@@ -325,7 +325,7 @@ func folderLoader(api *dyapi.Douyin, kind, uid string) func(int) ([]folder, int,
 	switch kind {
 	case "folder":
 		return func(cursor int) ([]folder, int, bool, error) {
-			items := []folder{}
+			var items []folder
 			d, err := api.CollectList(cursor)
 			if err == nil {
 				err = status(d.StatusCode)
@@ -341,7 +341,7 @@ func folderLoader(api *dyapi.Douyin, kind, uid string) func(int) ([]folder, int,
 		}
 	case "series":
 		return func(cursor int) ([]folder, int, bool, error) {
-			items := []folder{}
+			var items []folder
 			d, err := api.UserSeries(uid, cursor, pageSize)
 			if err == nil {
 				err = status(d.StatusCode)
@@ -353,7 +353,7 @@ func folderLoader(api *dyapi.Douyin, kind, uid string) func(int) ([]folder, int,
 		}
 	default:
 		return func(cursor int) ([]folder, int, bool, error) {
-			items := []folder{}
+			var items []folder
 			d, err := api.Collection(pageSize, cursor)
 			if err == nil {
 				err = status(d.StatusCode)

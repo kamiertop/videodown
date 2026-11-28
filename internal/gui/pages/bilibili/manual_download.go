@@ -83,7 +83,7 @@ func manualFromView(view model.VideoDetailView) manualVideo {
 func groupFromView(view model.VideoDetailView, part int) *parsedVideoGroup {
 	current := manualFromView(view)
 	if len(view.UgcSeason.Sections) > 0 {
-		items := []manualVideo{}
+		var items []manualVideo
 		seen := make(map[string]bool)
 		for _, section := range view.UgcSeason.Sections {
 			for _, episode := range section.Episodes {
