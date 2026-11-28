@@ -66,8 +66,7 @@ func Open(path string) (*Store, error) {
 	}
 	if errors.Is(err, os.ErrNotExist) {
 		if err = s.writeConfig(s.config); err != nil {
-			_ = s.Close()
-			return nil, fmt.Errorf("创建配置: %w", err)
+			return nil, fmt.Errorf("创建配置: %w", errors.Join(err, s.Close()))
 		}
 	}
 	if len(content) != 0 {
@@ -108,8 +107,7 @@ func openDB(dsn, configPath string) (*Store, error) {
 		`CREATE INDEX IF NOT EXISTS download_history_bvid ON download_history(platform, bvid)`,
 	} {
 		if _, err = db.Exec(query); err != nil {
-			db.Close()
-			return nil, err
+			return nil, errors.Join(err, db.Close())
 		}
 	}
 
@@ -170,6 +168,7 @@ func (s *Store) DeleteHistoryByPath(prefix, path string) error {
 	_, err := s.db.Exec(`DELETE FROM download_history
 		WHERE substr(key,1,length(?))=?
 		AND CASE WHEN json_valid(payload) THEN coalesce(json_extract(payload,'$.path'),'') END = ?`, prefix, prefix, path)
+
 	return err
 }
 
@@ -195,14 +194,14 @@ func (s *Store) BilibiliVideoRows(bvids ...string) ([]string, error) {
 		args = append(args, string(filter))
 	}
 	var rows []string
-	err := s.db.Select(&rows, query, args...)
-	return rows, err
+
+	return rows, s.db.Select(&rows, query, args...)
 }
 
 func (s *Store) Close() error { return s.db.Close() }
 
 // writeConfig 把当前配置写入 config.toml，通过创建临时文件并重命名来保证原子性，避免损坏配置文件
-func (s *Store) writeConfig(config Config) error {
+func (s *Store) writeConfig(config Config) (err error) {
 	if s.configPath == "" {
 		return nil
 	}
@@ -215,18 +214,20 @@ func (s *Store) writeConfig(config Config) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
+	// Rename 成功后临时文件已不存在，只在失败路径清理。
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, os.Remove(f.Name()))
+		}
+	}()
 	if err = f.Chmod(0600); err != nil {
-		f.Close()
-		return err
+		return errors.Join(err, f.Close())
 	}
 	if _, err = f.Write(data); err != nil {
-		f.Close()
-		return err
+		return errors.Join(err, f.Close())
 	}
 	if err = f.Sync(); err != nil {
-		f.Close()
-		return err
+		return errors.Join(err, f.Close())
 	}
 	if err = f.Close(); err != nil {
 		return err
@@ -252,5 +253,6 @@ func sqliteFileURI(path string) string {
 	if len(path) >= 2 && path[1] == ':' {
 		path = "/" + path
 	}
+
 	return (&url.URL{Scheme: "file", Path: path}).String()
 }

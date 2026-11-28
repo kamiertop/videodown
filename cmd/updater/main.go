@@ -113,15 +113,15 @@ func extractZip(path, dir string) (filePath string, err error) {
 		if name != "videodown" && name != "videodown.exe" {
 			continue
 		}
-		in, err := f.Open()
-		if err != nil {
-			return "", err
+		in, openErr := f.Open()
+		if openErr != nil {
+			return "", openErr
 		}
 		outPath := filepath.Join(dir, name)
-		out, err := os.Create(outPath)
-		if err != nil {
+		out, createErr := os.Create(outPath)
+		if createErr != nil {
 			_ = in.Close()
-			return "", err
+			return "", createErr
 		}
 		copyErr := func() (err error) {
 			_, copyErr := io.Copy(out, in)
@@ -132,8 +132,8 @@ func extractZip(path, dir string) (filePath string, err error) {
 			return "", fmt.Errorf("write extracted file: %w", copyErr)
 		}
 		if runtime.GOOS != "windows" {
-			if err := os.Chmod(outPath, 0755); err != nil {
-				return "", fmt.Errorf("set executable permission: %w", err)
+			if chmodErr := os.Chmod(outPath, 0755); chmodErr != nil {
+				return "", fmt.Errorf("set executable permission: %w", chmodErr)
 			}
 		}
 		return outPath, nil

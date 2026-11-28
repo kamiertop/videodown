@@ -284,7 +284,7 @@ func (s *Service) DeleteHistoryRecord(item History) error {
 	return s.store.DeleteHistoryByPath("youtube:downloaded:"+item.ID+":", item.Path)
 }
 
-func (s *Service) Download(ctx context.Context, video Video, formatID int, notify func(Progress)) (string, error) {
+func (s *Service) Download(ctx context.Context, video Video, formatID int, notify func(Progress)) (_ string, err error) {
 	// 与 B 站/抖音一致：任务执行期间计数，供关闭程序前判断是否有任务未完成。
 	s.active.Add(1)
 	defer s.active.Add(-1)
@@ -405,7 +405,10 @@ func (s *Service) Download(ctx context.Context, video Video, formatID int, notif
 	if err != nil {
 		return "", err
 	}
-	defer os.RemoveAll(temp)
+
+	defer func() {
+		err = errors.Join(err, os.RemoveAll(temp))
+	}()
 	videoPath := filepath.Join(temp, "video"+ext)
 	completedPath := videoPath
 	err = s.downloadStream(ctx, client, raw, selected, videoPath, func(done, total int64) {
@@ -455,6 +458,7 @@ func (s *Service) Download(ctx context.Context, video Video, formatID int, notif
 		return final, fmt.Errorf("视频已保存，但历史记录写入失败：%w", err)
 	}
 	emit(Progress{Phase: "已完成", Percent: 100})
+
 	return final, nil
 }
 

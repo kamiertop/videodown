@@ -69,7 +69,7 @@ func LoadThumbnail(ctx context.Context, url, referer string) (*ui.Bitmap, error)
 	return load(ctx, imageClient, url, referer, true)
 }
 
-func load(ctx context.Context, client *req.Client, url, referer string, thumbnail bool) (*ui.Bitmap, error) {
+func load(ctx context.Context, client *req.Client, url, referer string, thumbnail bool) (_ *ui.Bitmap, err error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -77,7 +77,10 @@ func load(ctx context.Context, client *req.Client, url, referer string, thumbnai
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+
+	defer func() {
+		err = errors.Join(err, resp.Body.Close())
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, errors.New("图片加载失败")
@@ -114,6 +117,7 @@ func resizeThumbnail(img image.Image) image.Image {
 	w, h = max(1, w*ThumbnailMaxSide/longest), max(1, h*ThumbnailMaxSide/longest)
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.BiLinear.Scale(dst, dst.Bounds(), img, bounds, draw.Src, nil)
+
 	return dst
 }
 

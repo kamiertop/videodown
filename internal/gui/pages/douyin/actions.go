@@ -105,6 +105,7 @@ func (s *State) changeHistory(work func() error) {
 		s.loadHistory(false)
 	})
 }
+
 // reportActionError 把打开文件等操作失败以 toast 弹出（右下角）；
 // 没有 toast 通道的环境（测试、离屏渲染）退回页面内红字提示。
 func (s *State) reportActionError(message string) {

@@ -181,14 +181,14 @@ func (u *Updater) NeedUpdate() (bool, error) {
 }
 
 // InstallUpdate starts the standalone updater and exits the current process.
-func (u *Updater) InstallUpdate(packagePath string) error {
+func (u *Updater) InstallUpdate(packagePath string) (err error) {
 	if u.Quit == nil {
 		return errors.New("未配置更新完成后的退出操作")
 	}
 	if packagePath == "" {
 		return errors.New("更新包路径为空")
 	}
-	if _, err := os.Stat(packagePath); err != nil {
+	if _, err = os.Stat(packagePath); err != nil {
 		return fmt.Errorf("更新包不存在: %w", err)
 	}
 	appDir, err := apppaths.Directory()
@@ -224,7 +224,9 @@ func (u *Updater) InstallUpdate(packagePath string) error {
 		return err
 	}
 	if logFile, logErr := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644); logErr == nil {
-		defer logFile.Close()
+		defer func() {
+			err = errors.Join(err, logFile.Close())
+		}()
 		cmd.Stdout, cmd.Stderr = logFile, logFile
 	}
 	if err = cmd.Start(); err != nil {
@@ -236,7 +238,7 @@ func (u *Updater) InstallUpdate(packagePath string) error {
 }
 
 // DownloadUpdate downloads an update package and reports progress through OnProgress.
-func (u *Updater) DownloadUpdate(ctx context.Context, downloadURL string) (string, error) {
+func (u *Updater) DownloadUpdate(ctx context.Context, downloadURL string) (_ string, err error) {
 	// Download URLs from GitHub Releases normally return a 302 to the asset;
 	// explicitly use the normal redirect policy in case the client was used for
 	// a no-redirect version lookup previously.
@@ -244,7 +246,9 @@ func (u *Updater) DownloadUpdate(ctx context.Context, downloadURL string) (strin
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() {
+		err = errors.Join(err, resp.Body.Close())
+	}()
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("download returned HTTP %d", resp.StatusCode)
 	}
@@ -292,6 +296,7 @@ func (u *Updater) DownloadUpdate(ctx context.Context, downloadURL string) (strin
 		}
 	}
 	completed = true
+
 	return packagePath, nil
 }
 

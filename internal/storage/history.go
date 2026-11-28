@@ -2,6 +2,7 @@ package storage
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"strings"
 )
 
@@ -34,13 +35,20 @@ func (s *Store) setHistory(key, platform, payload string) error {
 }
 
 // QueryHistory pages and filters records in SQLite rather than loading the entire history.
-func (s *Store) QueryHistory(platform string, offset, limit int, keyword string) ([]string, int, error) {
+func (s *Store) QueryHistory(platform string, offset, limit int, keyword string) (_ []string, _ int, err error) {
 	keyword = strings.ToLower(strings.TrimSpace(keyword))
 	tx, err := s.db.Beginx()
 	if err != nil {
 		return nil, 0, err
 	}
-	defer tx.Rollback()
+	// Commit 之后再 Rollback 只会返回 sql.ErrTxDone，不能无条件并入返回值；
+	// 仍然每次都调用，保证 panic 时连接也能归还给连接池。
+	defer func() {
+		rbErr := tx.Rollback()
+		if err != nil {
+			err = errors.Join(err, rbErr)
+		}
+	}()
 	const filter = ` FROM download_history WHERE platform=? AND (?='' OR instr(lower(title),?)>0 OR instr(lower(author),?)>0 OR instr(lower(bvid),?)>0)`
 	args := []any{platform, keyword, keyword, keyword, keyword}
 	var total int
