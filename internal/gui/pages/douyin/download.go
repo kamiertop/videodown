@@ -199,7 +199,7 @@ func (s *State) request(items []*queuedVideo) {
 	if s.backend == nil {
 		return
 	}
-	pending := []*queuedVideo{}
+	var pending []*queuedVideo
 	for _, item := range items {
 		if !item.CoverBusy && item.Status != "active" && item.Status != "queued" {
 			item.Status = "queued"
