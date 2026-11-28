@@ -128,6 +128,7 @@ func taskFor(v model.AwemeItem, track int, sourceName string) (dyDownload.Task, 
 	if task.VideoURL == "" {
 		return task, errors.New("没有可下载的视频或图集地址")
 	}
+
 	return task, nil
 }
 

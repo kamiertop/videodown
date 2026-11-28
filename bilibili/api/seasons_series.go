@@ -46,7 +46,7 @@ func (b *BiliBili) SeasonsSeriesList(upMid string, pageSize, pageNum int) (model
 }
 
 // SeasonsArchivesList 获取一个合集的视频列表
-func (b *BiliBili) SeasonsArchivesList(upMid string, pageSize, pageNum, seasonId int) (model.SeasonsArchivesData, error) {
+func (b *BiliBili) SeasonsArchivesList(upMid uint64, pageSize, pageNum, seasonId int) (model.SeasonsArchivesData, error) {
 	var resp struct {
 		model.ApiResponse
 		Data model.SeasonsArchivesData `json:"data"`
@@ -67,7 +67,7 @@ func (b *BiliBili) SeasonsArchivesList(upMid string, pageSize, pageNum, seasonId
 		}).
 		SetHeaders(publicHeaders()).
 		SetHeader(constant.Cookie, cookies).
-		SetHeader(constant.Referer, fmt.Sprintf("https://space.bilibili.com/%s/lists/%d?type=season", upMid, seasonId)).
+		SetHeader(constant.Referer, fmt.Sprintf("https://space.bilibili.com/%d/lists/%d?type=season", upMid, seasonId)).
 		Do().
 		Into(&resp)
 	if err != nil {
@@ -83,7 +83,7 @@ func (b *BiliBili) SeasonsArchivesList(upMid string, pageSize, pageNum, seasonId
 }
 
 // SeriesList 获取一个系列的视频列表, 这个接口和合集视频列表的接口不一样
-func (b *BiliBili) SeriesList(upMid string, ps, pn, seriesId int) (model.SeriesArchivesData, error) {
+func (b *BiliBili) SeriesList(upMid uint64, ps, pn, seriesId int) (model.SeriesArchivesData, error) {
 	var resp struct {
 		model.ApiResponse
 		Data model.SeriesArchivesData `json:"data"`
@@ -111,7 +111,7 @@ func (b *BiliBili) SeriesList(upMid string, ps, pn, seriesId int) (model.SeriesA
 		}).
 		SetHeader(constant.Cookie, cookies).
 		SetHeaders(publicHeaders()).
-		SetHeader(constant.Referer, fmt.Sprintf("https://space.bilibili.com/%s/lists/%d?type=series", upMid, seriesId)).
+		SetHeader(constant.Referer, fmt.Sprintf("https://space.bilibili.com/%d/lists/%d?type=series", upMid, seriesId)).
 		Do().
 		Into(&resp)
 	if err != nil {

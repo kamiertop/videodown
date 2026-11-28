@@ -73,5 +73,6 @@ func bestDouyinCoverURL(covers []model.Cover) string {
 			return rawURL
 		}
 	}
+
 	return ""
 }

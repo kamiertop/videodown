@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/icons"
 	"github.com/kamiertop/videodown/internal/gui/style"
@@ -79,21 +80,28 @@ func (s *State) downloadCard(c *ui.Context) {
 				ui.Text(c, s.video.Title).FillWidth().MaxLines(1).FontWeight(style.WeightSemibold).Tooltip(s.video.Title)
 				ui.Text(c, fmt.Sprintf("%s · %s", s.video.Author, s.video.Duration.Round(1e9))).FillWidth().MaxLines(1).FontSize(style.Font(c, style.FontMeta)).TextColor(k.TextMuted)
 			})
-			ui.Row(c.Key("actions")).FillWidth().MinWidth(0).Shrink(0).Wrap().Gap(style.SpaceSmall).AlignItems(ui.Center).Children(func() {
-				s.qualitySelect(c)
-				ui.Box(c).Grow(1)
-				controls := ui.Row(c.Key("buttons")).Shrink(0).Gap(style.SpaceSmall).AlignItems(ui.Center)
-				controls.Children(func() {
-					compactTaskButton(components.Button(c.Key("cover"), "封面", components.ButtonOptions{Label: "保存封面", Variant: components.ButtonGhost, Loading: s.coverSaving, Disabled: s.api == nil || s.runtime.Background == nil || s.coverSaving || s.video.Cover == ""}).OnClick(s.savePreviewCover))
-					audio := components.Button(c.Key("audio-only"), "音频", components.ButtonOptions{Variant: components.ButtonGhost, Label: "解析卡片音频模式", Disabled: s.busy || len(s.video.AudioFormats) == 0}).Tooltip("仅下载音频，再次点击恢复视频").OnClick(func() { s.audioOnly = !s.audioOnly; s.selectDefaultFormat() })
-					compactTaskButton(audio)
-					if s.audioOnly {
-						audio.Background(k.Selection).TextColor(k.Accent)
-					}
-					compactTaskButton(components.Button(c.Key("remove"), "移除", components.ButtonOptions{Variant: components.ButtonGhost}).OnClick(s.removePreview))
-					compactTaskButton(components.Button(c.Key("download"), "下载", components.ButtonOptions{Variant: components.ButtonPrimary, Icon: icons.Must("download"), Disabled: s.busy || s.proxyBusy || s.api == nil || s.runtime.Background == nil || len(s.formats()) == 0}).OnClick(s.downloadPreview))
+			ui.Row(c.Key("actions")).
+				FillWidth().
+				MinWidth(0).
+				Shrink(0).
+				Wrap().
+				Gap(style.SpaceSmall).
+				AlignItems(ui.Center).
+				Children(func() {
+					s.qualitySelect(c)
+					ui.Box(c).Grow(1)
+					controls := ui.Row(c.Key("buttons")).Shrink(0).Gap(style.SpaceSmall).AlignItems(ui.Center)
+					controls.Children(func() {
+						compactTaskButton(components.Button(c.Key("cover"), "封面", components.ButtonOptions{Label: "保存封面", Variant: components.ButtonGhost, Loading: s.coverSaving, Disabled: s.api == nil || s.runtime.Background == nil || s.coverSaving || s.video.Cover == ""}).OnClick(s.savePreviewCover))
+						audio := components.Button(c.Key("audio-only"), "音频", components.ButtonOptions{Variant: components.ButtonGhost, Label: "解析卡片音频模式", Disabled: s.busy || len(s.video.AudioFormats) == 0}).Tooltip("仅下载音频，再次点击恢复视频").OnClick(func() { s.audioOnly = !s.audioOnly; s.selectDefaultFormat() })
+						compactTaskButton(audio)
+						if s.audioOnly {
+							audio.Background(k.Selection).TextColor(k.Accent)
+						}
+						compactTaskButton(components.Button(c.Key("remove"), "移除", components.ButtonOptions{Variant: components.ButtonGhost}).OnClick(s.removePreview))
+						compactTaskButton(components.Button(c.Key("download"), "下载", components.ButtonOptions{Variant: components.ButtonPrimary, Icon: icons.Must("download"), Disabled: s.busy || s.proxyBusy || s.api == nil || s.runtime.Background == nil || len(s.formats()) == 0}).OnClick(s.downloadPreview))
+					})
 				})
-			})
 		})
 	})
 }
@@ -108,8 +116,10 @@ func transferStatus(p yt.Progress) string {
 	if p.Total > 0 {
 		text += fmt.Sprintf(" · %s / %s", byteSize(float64(p.Downloaded)), byteSize(float64(p.Total)))
 	}
+
 	return text
 }
+
 func byteSize(bytes float64) string {
 	for _, unit := range []string{"B", "KB", "MB", "GB"} {
 		if bytes < 1024 || unit == "GB" {
@@ -117,5 +127,6 @@ func byteSize(bytes float64) string {
 		}
 		bytes /= 1024
 	}
+
 	return ""
 }

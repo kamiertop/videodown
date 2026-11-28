@@ -177,7 +177,6 @@ func (s *State) loadAuthorLists(page int, more bool) {
 	})
 }
 func (s *State) loadSeason(id, page int, more bool) {
-	mid := strconv.FormatUint(s.author.info.Data.Mid, 10)
 	if id == s.author.selectedSeason && s.author.seasonVideos.Loading {
 		return
 	}
@@ -192,16 +191,20 @@ func (s *State) loadSeason(id, page int, more bool) {
 		s.selected = make(map[string]*bool)
 	}
 	previous := s.author.seasonVideos.Data.Archives
-	load(s, &s.author.seasonVideos, func() (model.SeasonsArchivesData, error) { return s.api.SeasonsArchivesList(mid, pageSize, page, id) }, func(data model.SeasonsArchivesData) {
-		if more {
-			s.author.seasonVideos.Data.Archives = append(previous, data.Archives...)
-		}
-		s.author.seasonPage = page
-	})
+	load(s,
+		&s.author.seasonVideos, func() (model.SeasonsArchivesData, error) {
+			return s.api.SeasonsArchivesList(s.author.info.Data.Mid, pageSize, page, id)
+		},
+		func(data model.SeasonsArchivesData) {
+			if more {
+				s.author.seasonVideos.Data.Archives = append(previous, data.Archives...)
+			}
+			s.author.seasonPage = page
+		},
+	)
 }
 
 func (s *State) loadSeries(id, page int, more bool) {
-	mid := strconv.FormatUint(s.author.info.Data.Mid, 10)
 	if id == s.author.selectedSeries && s.author.seriesVideos.Loading {
 		return
 	}
@@ -216,12 +219,19 @@ func (s *State) loadSeries(id, page int, more bool) {
 		s.selected = make(map[string]*bool)
 	}
 	previous := s.author.seriesVideos.Data.Archives
-	load(s, &s.author.seriesVideos, func() (model.SeriesArchivesData, error) { return s.api.SeriesList(mid, pageSize, page, id) }, func(data model.SeriesArchivesData) {
-		if more {
-			s.author.seriesVideos.Data.Archives = append(previous, data.Archives...)
-		}
-		s.author.seriesPage = page
-	})
+	load(
+		s,
+		&s.author.seriesVideos,
+		func() (model.SeriesArchivesData, error) {
+			return s.api.SeriesList(s.author.info.Data.Mid, pageSize, page, id)
+		},
+		func(data model.SeriesArchivesData) {
+			if more {
+				s.author.seriesVideos.Data.Archives = append(previous, data.Archives...)
+			}
+			s.author.seriesPage = page
+		},
+	)
 }
 func (s *State) ensureLibrary() {
 	if s.library.tab == "collection" {
