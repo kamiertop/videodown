@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
 	"github.com/kamiertop/videodown/internal/gui/navigation"
 	"github.com/kamiertop/videodown/internal/gui/style"
 )
@@ -16,7 +17,7 @@ func (s *State) selection(key string) *bool {
 	}
 	return s.selected[key]
 }
-func matches(title, query string) bool {
+func matches(title, query string) bool { //nolint:unused // selectLibrary 的匹配辅助，随之保留
 	return strings.Contains(strings.ToLower(title), strings.ToLower(strings.TrimSpace(query)))
 }
 func (s *State) columns(c *ui.Context, sidebar bool) int {

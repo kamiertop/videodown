@@ -11,8 +11,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/imroc/req/v3"
-	"github.com/kamiertop/videodown/internal/netclient"
 	"golang.org/x/image/draw"
+
+	"github.com/kamiertop/videodown/internal/netclient"
 )
 
 var imageClient = netclient.New("", 12*time.Second, nil)

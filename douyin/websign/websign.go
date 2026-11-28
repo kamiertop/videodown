@@ -75,8 +75,8 @@ func Sign(targetURL, uifid string) (Response, error) {
 	if err != nil || parsed.Scheme != "https" || (parsed.Hostname() != "douyin.com" && !strings.HasSuffix(parsed.Hostname(), ".douyin.com")) {
 		return result, errors.New("target URL must be an HTTPS URL under douyin.com")
 	}
-	if err := compilePrograms(); err != nil {
-		return result, err
+	if compileErr := compilePrograms(); compileErr != nil {
+		return result, compileErr
 	}
 
 	vm := goja.New()
@@ -92,13 +92,13 @@ func Sign(targetURL, uifid string) (Response, error) {
 	_ = vm.Set("__unixMillis", func() int64 { return time.Now().UnixMilli() })
 
 	for _, program := range programs {
-		if _, err := vm.RunProgram(program); err != nil {
-			return result, fmt.Errorf("initialize secsdk VM: %w", err)
+		if _, runErr := vm.RunProgram(program); runErr != nil {
+			return result, fmt.Errorf("initialize secsdk VM: %w", runErr)
 		}
 	}
 
-	if _, err := vm.RunString(`window._SdkGlueInit({self:{aid:6383,pageId:6241},bdms:{aid:6383,pageId:6241,paths:["^/aweme/v1/","^/aweme/v2/"],boe:false,ddrt:8.5,ic:8.5}},{});`); err != nil {
-		return result, fmt.Errorf("initialize sdk glue: %w", err)
+	if _, glueErr := vm.RunString(`window._SdkGlueInit({self:{aid:6383,pageId:6241},bdms:{aid:6383,pageId:6241,paths:["^/aweme/v1/","^/aweme/v2/"],boe:false,ddrt:8.5,ic:8.5}},{});`); glueErr != nil {
+		return result, fmt.Errorf("initialize sdk glue: %w", glueErr)
 	}
 	value, err := vm.RunString(`window.use("webSignUrl")`)
 	if err != nil {
@@ -135,8 +135,8 @@ func XSecSdkWebSignature(targetURL, uifid string) (string, error) {
 	if err != nil || parsed.Scheme != "https" || (parsed.Hostname() != "douyin.com" && !strings.HasSuffix(parsed.Hostname(), ".douyin.com")) {
 		return result.URL, errors.New("target URL must be an HTTPS URL under douyin.com")
 	}
-	if err := compilePrograms(); err != nil {
-		return result.URL, err
+	if compileErr := compilePrograms(); compileErr != nil {
+		return result.URL, compileErr
 	}
 
 	vm := goja.New()
@@ -152,13 +152,13 @@ func XSecSdkWebSignature(targetURL, uifid string) (string, error) {
 	_ = vm.Set("__unixMillis", func() int64 { return time.Now().UnixMilli() })
 
 	for _, program := range programs {
-		if _, err := vm.RunProgram(program); err != nil {
-			return result.URL, fmt.Errorf("initialize secsdk VM: %w", err)
+		if _, runErr := vm.RunProgram(program); runErr != nil {
+			return result.URL, fmt.Errorf("initialize secsdk VM: %w", runErr)
 		}
 	}
 
-	if _, err := vm.RunString(`window._SdkGlueInit({self:{aid:6383,pageId:6241},bdms:{aid:6383,pageId:6241,paths:["^/aweme/v1/","^/aweme/v2/"],boe:false,ddrt:8.5,ic:8.5}},{});`); err != nil {
-		return result.URL, fmt.Errorf("initialize sdk glue: %w", err)
+	if _, glueErr := vm.RunString(`window._SdkGlueInit({self:{aid:6383,pageId:6241},bdms:{aid:6383,pageId:6241,paths:["^/aweme/v1/","^/aweme/v2/"],boe:false,ddrt:8.5,ic:8.5}},{});`); glueErr != nil {
+		return result.URL, fmt.Errorf("initialize sdk glue: %w", glueErr)
 	}
 	value, err := vm.RunString(`window.use("webSignUrl")`)
 	if err != nil {

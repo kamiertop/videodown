@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+
 	"github.com/kamiertop/videodown/internal/gui/guiruntime"
 	"github.com/kamiertop/videodown/internal/mediafile"
 )

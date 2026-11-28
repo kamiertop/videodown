@@ -5,14 +5,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/kamiertop/videodown/internal/gui/components"
-
 	"github.com/egoist/mygo/ui"
-	"github.com/kamiertop/videodown/internal/gui/icons"
 	newc "github.com/oneo-me/onevra/source/components"
 
 	"github.com/kamiertop/videodown/bilibili/download"
 	"github.com/kamiertop/videodown/bilibili/model"
+	"github.com/kamiertop/videodown/internal/gui/components"
+	"github.com/kamiertop/videodown/internal/gui/icons"
 	"github.com/kamiertop/videodown/internal/gui/style"
 )
 

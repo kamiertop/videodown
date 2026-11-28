@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/egoist/mygo/ui"
+
 	dyDownload "github.com/kamiertop/videodown/douyin/download"
 	"github.com/kamiertop/videodown/douyin/model"
 	"github.com/kamiertop/videodown/internal/gui/components"
-
-	"github.com/egoist/mygo/ui"
 )
 
 func progressView(c *ui.Context, p dyDownload.Progress) {

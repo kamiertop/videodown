@@ -338,15 +338,15 @@ func (d *Service) downloadTask(task Task) (string, bool, error) {
 		return "", false, err
 	}
 	defer func() {
-		if err := os.RemoveAll(tmpDir); err != nil {
-			d.logger.Warningf("remove download temporary directory: %v", err)
+		if rmErr := os.RemoveAll(tmpDir); rmErr != nil {
+			d.logger.Warningf("remove download temporary directory: %v", rmErr)
 		}
 	}()
 	tmpPath := filepath.Join(tmpDir, "video.mp4")
 
-	if err := d.downloadURLToFile(task.VideoURL, tmpPath, task, "video", 0, 100); err != nil {
+	if dlErr := d.downloadURLToFile(task.VideoURL, tmpPath, task, "video", 0, 100); dlErr != nil {
 		d.emitProgress(p.withPhase("error"))
-		return "", false, err
+		return "", false, dlErr
 	}
 	outPath, err := mediafile.PublishFile(tmpPath, targetPath)
 	if err != nil {

@@ -97,8 +97,8 @@ func (b *BiliBili) encWbiParams(params map[string]string) (map[string]string, er
 }
 
 type WbiImg struct {
-	imgKey   string
-	subkey   string
+	imgKey   string //nolint:unused // WBI 密钥字段，保留备用
+	subkey   string //nolint:unused // WBI 密钥字段，保留备用
 	LastTime time.Time
 }
 

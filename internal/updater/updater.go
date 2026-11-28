@@ -18,10 +18,11 @@ import (
 	"time"
 
 	"github.com/imroc/req/v3"
+	"golang.org/x/mod/semver"
+
 	"github.com/kamiertop/videodown/internal/apppaths"
 	"github.com/kamiertop/videodown/internal/storage"
 	"github.com/kamiertop/videodown/logger"
-	"golang.org/x/mod/semver"
 )
 
 const (

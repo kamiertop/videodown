@@ -3,8 +3,8 @@ package model
 // MyInfoData 包含了用户的基本信息和一些统计数据
 type MyInfoData struct {
 	Coins float32 `json:"coins"`
-	//Following uint32        `json:"following"` //数值不准
-	Follower uint32         `json:"follower"` //可能是准的
+	// Following uint32        `json:"following"` // 数值不准
+	Follower uint32         `json:"follower"` // 可能是准的
 	Profile  MyInfoProfile  `json:"profile"`
 	LevelExp MyInfoLevelExp `json:"level_exp"`
 }
@@ -86,7 +86,7 @@ type UserVip struct {
 	ThemeType       uint32            `json:"theme_type"`
 	Label           MyInfoVipLabel    `json:"label"`            // 会员标签
 	AvatarSubscript uint8             `json:"avatar_subscript"` // 是否显示会员图标， 0：不显示，1：显示
-	NicknameColor   string            `json:"nickname_color"`   //会员昵称颜色
+	NicknameColor   string            `json:"nickname_color"`   // 会员昵称颜色
 	OttInfo         MyInfoVipOttInfo  `json:"OttInfo"`
 	SuperVip        MyInfoVipSuperVip `json:"super_vip"`
 	Role            int               `json:"role"` // 1: 月度大会员，3： 年度大会员， 7： 十年大会员， 15： 百年大会员

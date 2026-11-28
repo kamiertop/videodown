@@ -3,12 +3,12 @@ package gui
 import (
 	"strings"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/kamiertop/videodown/internal/gui/assets"
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/icons"
 	"github.com/kamiertop/videodown/internal/gui/style"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // ellipsisVertical is the vertical three-dots control, as Lucide's

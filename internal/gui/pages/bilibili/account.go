@@ -5,11 +5,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kamiertop/videodown/bilibili/model"
-	"github.com/kamiertop/videodown/internal/gui/style"
-
 	"github.com/egoist/mygo/ui"
 	"github.com/skip2/go-qrcode"
+
+	"github.com/kamiertop/videodown/bilibili/model"
+	"github.com/kamiertop/videodown/internal/gui/style"
 )
 
 // authState 汇总登录与会话状态：扫码二维码、轮询、账号资料与登录错误。

@@ -140,7 +140,6 @@ func (s *State) playlistPage(c *ui.Context) {
 
 		selected, addable := 0, 0
 		for _, row := range s.playlistRows {
-
 			if row.Selected {
 				selected++
 				if s.playlistAvailable(row) {

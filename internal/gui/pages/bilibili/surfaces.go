@@ -2,9 +2,9 @@ package bilibili
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/kamiertop/videodown/internal/gui/icons"
 
 	"github.com/kamiertop/videodown/internal/gui/components"
+	"github.com/kamiertop/videodown/internal/gui/icons"
 	"github.com/kamiertop/videodown/internal/gui/style"
 )
 
@@ -18,7 +18,7 @@ func button(c *ui.Context, label string, opts components.ButtonOptions) ui.Eleme
 	return components.Button(c, label, opts)
 }
 
-func unavailable(c *ui.Context, label, icon string) {
+func unavailable(c *ui.Context, label, icon string) { //nolint:unused // 占位用的禁用按钮，后续页面会用到，保留备用
 	button(c, label, components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must(icon), Disabled: true})
 }
 

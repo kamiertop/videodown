@@ -2,6 +2,7 @@ package home
 
 import (
 	"github.com/egoist/mygo/ui"
+
 	"github.com/kamiertop/videodown/internal/gui/assets"
 	"github.com/kamiertop/videodown/internal/gui/style"
 )

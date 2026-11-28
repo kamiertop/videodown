@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
 	"github.com/kamiertop/videodown/internal/gui/guiruntime"
 	"github.com/kamiertop/videodown/internal/gui/style"
 	"github.com/kamiertop/videodown/internal/storage"

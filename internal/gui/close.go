@@ -3,12 +3,12 @@ package gui
 import (
 	"fmt"
 
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+
 	"github.com/kamiertop/videodown/internal/gui/closing"
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/style"
-
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 func (s *Shell) activeCount() int {

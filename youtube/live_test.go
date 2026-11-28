@@ -10,10 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pelletier/go-toml/v2"
+
 	"github.com/kamiertop/videodown/internal/gui/imagecache"
 	"github.com/kamiertop/videodown/internal/storage"
 	"github.com/kamiertop/videodown/youtube/internal/extractor"
-	"github.com/pelletier/go-toml/v2"
 )
 
 // Live checks run only when explicitly enabled through VIDEODOWN_YOUTUBE_*.
@@ -95,7 +96,6 @@ func TestLiveYouTube(t *testing.T) {
 		t.Fatal("empty media output")
 	}
 	t.Logf("downloaded %s: %d bytes", format.Label, stat.Size())
-
 }
 
 func TestLiveYouTubeResolveURL(t *testing.T) {
@@ -254,7 +254,6 @@ func TestLiveYouTubeResolveURL(t *testing.T) {
 		}
 		t.Logf("media readable: %d bytes, %s", len(data), choice.Label)
 	}
-
 }
 
 // TestLiveAccount verifies the stored cookie end to end: run with

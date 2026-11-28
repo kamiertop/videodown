@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/imroc/req/v3"
+
 	"github.com/kamiertop/videodown/youtube/internal/extractor"
 )
 
@@ -47,8 +48,8 @@ func (s *Service) downloadStream(
 	defer streamClient.GetClient().CloseIdleConnections()
 
 	if format.ContentLength > 0 {
-		if err := downloadRanges(ctx, streamClient, u, client.UserAgent(), file, format.ContentLength, progress); err != nil {
-			return err
+		if rangesErr := downloadRanges(ctx, streamClient, u, client.UserAgent(), file, format.ContentLength, progress); rangesErr != nil {
+			return rangesErr
 		}
 	} else {
 		var resp *req.Response
@@ -166,7 +167,7 @@ func downloadRange(ctx context.Context, client *req.Client, base *url.URL, userA
 			continue
 		}
 		if resp.StatusCode != 200 && resp.StatusCode != 206 {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			last = fmt.Errorf("视频下载失败：HTTP %d", resp.StatusCode)
 			if resp.StatusCode < 500 {
 				return last
@@ -175,7 +176,7 @@ func downloadRange(ctx context.Context, client *req.Client, base *url.URL, userA
 		}
 		expected := end - start + 1
 		if resp.ContentLength >= 0 && resp.ContentLength != expected {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			return fmt.Errorf("视频分片长度不匹配：期望 %d，实际 %d", expected, resp.ContentLength)
 		}
 		var written int64
@@ -190,7 +191,7 @@ func downloadRange(ctx context.Context, client *req.Client, base *url.URL, userA
 				err = readErr
 			}
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if err == nil {
 			return nil
 		}
