@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
 	dyapi "github.com/kamiertop/videodown/douyin/api"
 	"github.com/kamiertop/videodown/douyin/download"
 	"github.com/kamiertop/videodown/internal/gui/style"

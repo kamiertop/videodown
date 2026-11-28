@@ -132,6 +132,6 @@ func (d *Service) resolveDownloadDir(storagePath string, task Task) string {
 		// 按下载当天的日期分目录；跨午夜的批量会自然落到两天的目录。
 		return filepath.Join(storagePath, time.Now().Format(time.DateOnly))
 	default:
-		return filepath.Join(storagePath)
+		return filepath.Clean(storagePath)
 	}
 }

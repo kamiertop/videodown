@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	bilidownload "github.com/kamiertop/videodown/bilibili/download"
 
+	bilidownload "github.com/kamiertop/videodown/bilibili/download"
 	"github.com/kamiertop/videodown/internal/gui/style"
 )
 

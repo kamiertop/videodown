@@ -388,7 +388,6 @@ func TestParseCacheExpiresAndCookieChangesInvalidate(t *testing.T) {
 	if service.ProxyEnabled() || service.Proxy() != netclient.DefaultProxy {
 		t.Fatal("proxy was not disabled")
 	}
-
 }
 
 func TestProxySwitchDefaultsAndPersistence(t *testing.T) {

@@ -3,9 +3,9 @@ package gui
 import (
 	"log"
 
-	"github.com/kamiertop/videodown/internal/gui/assets"
-
 	"github.com/egoist/mygo"
+
+	"github.com/kamiertop/videodown/internal/gui/assets"
 )
 
 // setupTray runs once after the app is ready. A menu makes restoring explicit,

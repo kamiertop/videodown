@@ -4,9 +4,10 @@ import (
 	"io"
 	"os"
 
-	"github.com/kamiertop/videodown/internal/apppaths"
 	"github.com/rs/zerolog"
 	"gopkg.in/natefinch/lumberjack.v2"
+
+	"github.com/kamiertop/videodown/internal/apppaths"
 )
 
 type Logger struct {

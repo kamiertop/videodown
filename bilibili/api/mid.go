@@ -26,7 +26,6 @@ func parseMid(spaceURLOrMid string) (string, error) {
 		if len(s) > 1 {
 			spaceURLOrMid = s[1]
 		}
-
 	}
 
 	if len(spaceURLOrMid) == 0 {

@@ -85,7 +85,7 @@ func orientThumbnail(src image.Image, orientation int) image.Image {
 	dst := image.NewRGBA(image.Rect(0, 0, dw, dh))
 	for y := range dh {
 		for x := range dw {
-			sx, sy := x, y
+			var sx, sy int
 			switch orientation {
 			case 2:
 				sx, sy = w-1-x, y
@@ -101,6 +101,8 @@ func orientThumbnail(src image.Image, orientation int) image.Image {
 				sx, sy = w-1-y, h-1-x
 			case 8:
 				sx, sy = w-1-y, x
+			default:
+				sx, sy = x, y
 			}
 			dst.Set(x, y, src.At(bounds.Min.X+sx, bounds.Min.Y+sy))
 		}

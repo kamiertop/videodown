@@ -15,7 +15,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-
 	"testing"
 	"time"
 

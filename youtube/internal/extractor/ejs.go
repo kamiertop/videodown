@@ -54,14 +54,14 @@ func runChallengeContext(ctx context.Context, request any, challenge string) (st
 	defer stop()
 	timer := time.AfterFunc(20*time.Second, func() { vm.Interrupt("player solver timed out") })
 	defer timer.Stop()
-	if _, err := vm.RunString(ejsSource); err != nil {
+	if _, loadErr := vm.RunString(ejsSource); loadErr != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
-		return "", fmt.Errorf("加载播放器求解器失败：%w", err)
+		return "", fmt.Errorf("加载播放器求解器失败：%w", loadErr)
 	}
-	if err := vm.Set("__requestJSON", string(data)); err != nil {
-		return "", err
+	if setErr := vm.Set("__requestJSON", string(data)); setErr != nil {
+		return "", setErr
 	}
 	value, err := vm.RunString(`JSON.stringify(EJSSolver.default(JSON.parse(__requestJSON)))`)
 	if err != nil {

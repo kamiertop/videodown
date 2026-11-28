@@ -141,7 +141,7 @@ func (s *State) selectedCount() int {
 	return count
 }
 
-func (s *State) selectLibrary() {
+func (s *State) selectLibrary() { //nolint:unused // 按搜索条件批量选中的入口，UI 暂未接入，保留备用
 	query := *s.search(s.library.tab)
 	if s.library.tab == "collection" {
 		for _, v := range s.library.collectionDetail.Data.Medias {

@@ -37,6 +37,6 @@ func (s *Service) resolveTargetDir(storagePath string, task Task) (string, error
 		return filepath.Join(storagePath, time.Now().Format(time.DateOnly)), nil
 	default:
 		// "none"
-		return filepath.Join(storagePath), nil
+		return filepath.Clean(storagePath), nil
 	}
 }

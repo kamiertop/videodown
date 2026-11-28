@@ -320,9 +320,9 @@ func (s *Service) Download(ctx context.Context, video Video, formatID int, notif
 			formats = video.AudioFormats
 		}
 		if len(formats) == 0 {
-			resolved, err := s.Resolve(ctx, video.ID)
-			if err != nil {
-				return "", err
+			resolved, resolveErr := s.Resolve(ctx, video.ID)
+			if resolveErr != nil {
+				return "", resolveErr
 			}
 			formats = resolved.Formats
 			if formatID == -1 {
@@ -495,8 +495,8 @@ func (s *Service) fetchVideo(ctx context.Context, id string, formatID int) (*ext
 	if err == nil || account.Cookie == "" {
 		return client, video, err
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, nil, err
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, nil, ctxErr
 	}
 	if !requiresAccount(err) && !errors.Is(err, errSelectedFormatUnavailable) {
 		return nil, nil, err

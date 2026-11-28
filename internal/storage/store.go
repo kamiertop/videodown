@@ -72,7 +72,7 @@ func Open(path string) (*Store, error) {
 	if len(content) != 0 {
 		file := newConfigFile(s.config)
 		if err = toml.NewDecoder(bytes.NewReader(content)).DisallowUnknownFields().Decode(&file); err != nil {
-			s.Close()
+			_ = s.Close()
 			if unknown, ok := errors.AsType[*toml.StrictMissingError](err); ok {
 				fields := make([]string, 0, min(4, len(unknown.Errors)))
 				for _, field := range unknown.Errors[:min(4, len(unknown.Errors))] {

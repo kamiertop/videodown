@@ -100,8 +100,8 @@ func (c *Client) GetPlaylistPage(ctx context.Context, input, continuation string
 		return PlaylistPage{}, err
 	}
 	root = nil
-	if err := json.Unmarshal(body, &root); err != nil {
-		return PlaylistPage{}, err
+	if unmarshalErr := json.Unmarshal(body, &root); unmarshalErr != nil {
+		return PlaylistPage{}, unmarshalErr
 	}
 	// WEB may advertise one final continuation and answer with session metadata
 	// only. This is the end of the list, not an inaccessible initial playlist.

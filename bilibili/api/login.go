@@ -14,11 +14,10 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/kamiertop/videodown/bilibili/model"
 	"github.com/kamiertop/videodown/bilibili/util"
 	"github.com/kamiertop/videodown/internal/constant"
 	"github.com/kamiertop/videodown/internal/storage"
-
-	"github.com/kamiertop/videodown/bilibili/model"
 )
 
 // QRCode 获取二维码, 180秒内有效

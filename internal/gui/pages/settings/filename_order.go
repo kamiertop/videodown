@@ -5,10 +5,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/style"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // Occurrences keep repeated fields independently draggable in edited templates.

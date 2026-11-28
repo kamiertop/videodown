@@ -95,7 +95,7 @@ func (c *Client) GetAccountContext(ctx context.Context) (*Account, error) {
 
 func accountRequestError(operation string, err error) error {
 	if status, ok := errors.AsType[ErrUnexpectedStatusCode](err); ok {
-		return fmt.Errorf("%w（%s：HTTP %d）", ErrAccountUnverified, operation, status)
+		return fmt.Errorf("%w（%s：HTTP %d）", ErrAccountUnverified, operation, int(status))
 	}
 	return fmt.Errorf("%w：%s", ErrAccountNetwork, networkErrorText(err))
 }

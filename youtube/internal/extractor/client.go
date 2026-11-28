@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/imroc/req/v3"
+
 	"github.com/kamiertop/videodown/internal/netclient"
 )
 
@@ -348,7 +349,7 @@ func (c *Client) httpDo(ctx context.Context, method, rawURL string, headers http
 	headers.Set("Sec-Fetch-Mode", "navigate")
 
 	if len(c.consentID) == 0 {
-		c.consentID = strconv.Itoa(rand.Intn(899) + 100) //nolint:gosec
+		c.consentID = strconv.Itoa(rand.Intn(899) + 100) //nolint:gosec // G404：客户端标识，不涉及安全，无需 crypto/rand
 	}
 
 	request := client.R().SetContext(ctx)
@@ -368,7 +369,7 @@ func (c *Client) httpDo(ctx context.Context, method, rawURL string, headers http
 
 	if err == nil && res.StatusCode != http.StatusOK {
 		err = ErrUnexpectedStatusCode(res.StatusCode)
-		res.Body.Close()
+		_ = res.Body.Close()
 		res = nil
 	}
 
@@ -389,7 +390,7 @@ func (c *Client) httpGet(ctx context.Context, url string) (*http.Response, error
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return nil, ErrUnexpectedStatusCode(resp.StatusCode)
 	}
 
@@ -402,7 +403,7 @@ func (c *Client) httpGetBodyBytes(ctx context.Context, url string) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	return io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 }
@@ -427,8 +428,8 @@ func (c *Client) httpPost(ctx context.Context, url string, body any) (*http.Resp
 	headers.Set("Content-Type", "application/json")
 	headers.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 
-	if xgoogvisitorid, err := c.getVisitorId(ctx); err != nil {
-		return nil, err
+	if xgoogvisitorid, vidErr := c.getVisitorId(ctx); vidErr != nil {
+		return nil, vidErr
 	} else {
 		headers.Set("x-goog-visitor-id", xgoogvisitorid)
 	}
@@ -439,7 +440,7 @@ func (c *Client) httpPost(ctx context.Context, url string, body any) (*http.Resp
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return nil, ErrUnexpectedStatusCode(resp.StatusCode)
 	}
 
@@ -458,12 +459,11 @@ func (c *Client) getVisitorId(ctx context.Context) (string, error) {
 }
 
 func (c *Client) refreshVisitorId(ctx context.Context) error {
-
 	resp, err := c.httpDo(ctx, http.MethodGet, "https://www.youtube.com", nil, nil)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if err != nil {
 		return err
@@ -535,7 +535,7 @@ func (c *Client) httpPostBodyBytes(ctx context.Context, url string, body any) ([
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	return io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 }

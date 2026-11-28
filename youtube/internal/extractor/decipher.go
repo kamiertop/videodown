@@ -106,7 +106,7 @@ const (
 )
 
 var (
-	nFunctionNameRegexp = regexp.MustCompile("\\.get\\(\"n\"\\)\\)&&\\(b=([a-zA-Z0-9$]{0,3})\\[(\\d+)\\](.+)\\|\\|([a-zA-Z0-9]{0,3})")
+	nFunctionNameRegexp = regexp.MustCompile("\\.get\\(\"n\"\\)\\)&&\\(b=([a-zA-Z0-9$]{0,3})\\[(\\d+)\\](.+)\\|\\|([a-zA-Z0-9]{0,3})") //nolint:unused // getNFunction 用，随之保留
 	actionsObjRegexp    = regexp.MustCompile(fmt.Sprintf(
 		"var (%s)=\\{((?:(?:%s%s|%s%s|%s%s),?\\n?)+)\\};", jsvarStr, jsvarStr, swapStr, jsvarStr, spliceStr, jsvarStr, reverseStr))
 
@@ -126,7 +126,7 @@ func (config playerConfig) decodeNsig(ctx context.Context, encoded string) (stri
 	return solvePlayerChallenge(ctx, config, "n", encoded)
 }
 
-func evalJavascript(jsFunction, arg string) (string, error) {
+func evalJavascript(jsFunction, arg string) (string, error) { //nolint:unused // 上游 kkdai/youtube 的 JS 执行工具，备用；当前签名解法由 EJS 求解器承担
 	const myName = "myFunction"
 
 	vm := goja.New()
@@ -148,7 +148,7 @@ func evalJavascript(jsFunction, arg string) (string, error) {
 	return result.String(), nil
 }
 
-func (config playerConfig) getNFunction() (string, error) {
+func (config playerConfig) getNFunction() (string, error) { //nolint:unused // 上游 kkdai/youtube 的 n 参数解法，备用；当前由 EJS 求解器承担
 	nameResult := nFunctionNameRegexp.FindSubmatch(config)
 	if len(nameResult) == 0 {
 		return "", errors.New("unable to extract n-function name")
@@ -162,10 +162,9 @@ func (config playerConfig) getNFunction() (string, error) {
 	}
 
 	return config.extraFunction(name)
-
 }
 
-func (config playerConfig) extraFunction(name string) (string, error) {
+func (config playerConfig) extraFunction(name string) (string, error) { //nolint:unused // getNFunction 用，随之保留
 	// find the beginning of the function
 	def := []byte(name + "=function(")
 	start := bytes.Index(config, def)

@@ -48,9 +48,9 @@ func (v *Video) isVideoFromInfoDownloadable(prData playerResponseData) error {
 	return v.isVideoDownloadable(prData, false)
 }
 
-var playerResponsePattern = regexp.MustCompile(`var ytInitialPlayerResponse\s*=\s*(\{.+?\});`)
+var playerResponsePattern = regexp.MustCompile(`var ytInitialPlayerResponse\s*=\s*(\{.+?\});`) //nolint:unused // parseVideoPage 用，随之保留
 
-func (v *Video) parseVideoPage(body []byte) error {
+func (v *Video) parseVideoPage(body []byte) error { //nolint:unused // 上游 kkdai/youtube 的网页解析路径，备用；当前只走 API
 	initialPlayerResponse := playerResponsePattern.FindSubmatch(body)
 	if len(initialPlayerResponse) < 2 {
 		return errors.New("no ytInitialPlayerResponse found in the server's answer")
@@ -68,7 +68,7 @@ func (v *Video) parseVideoPage(body []byte) error {
 	return v.extractDataFromPlayerResponse(prData)
 }
 
-func (v *Video) isVideoFromPageDownloadable(prData playerResponseData) error {
+func (v *Video) isVideoFromPageDownloadable(prData playerResponseData) error { //nolint:unused // parseVideoPage 用，随之保留
 	return v.isVideoDownloadable(prData, true)
 }
 

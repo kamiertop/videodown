@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/icons"
 	"github.com/kamiertop/videodown/internal/gui/style"
@@ -156,7 +157,6 @@ func (s *State) queueItemRow(c *ui.Context, item *queueItem) {
 				ui.Text(c, metadata).FillWidth().MaxLines(1).Shrink(0).FontSize(style.Font(c, style.FontMeta)).TextColor(k.TextMuted).Tooltip(detail)
 			})
 			ui.Row(c).Label(fmt.Sprintf("任务底栏：%d", item.ID)).FillWidth().MinWidth(0).Shrink(0).Gap(style.SpaceSmall).AlignItems(ui.Center).Children(func() {
-
 				if editableTask(item) {
 					ui.Row(c).Label(fmt.Sprintf("任务格式栏：%d", item.ID)).MinWidth(0).Shrink(0).Gap(style.SpaceSmall).AlignItems(ui.Center).Children(func() {
 						label := "画质"

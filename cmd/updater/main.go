@@ -213,13 +213,13 @@ func replace(target, source string) error {
 				return nil
 			} else {
 				if restoreErr := os.Rename(backup, target); restoreErr != nil {
-					return fmt.Errorf("install update across filesystems: %w (restore backup: %v)", copyErr, restoreErr)
+					return fmt.Errorf("install update across filesystems: %w (restore backup: %w)", copyErr, restoreErr)
 				}
 				return fmt.Errorf("install update across filesystems: %w", copyErr)
 			}
 		}
 		if restoreErr := os.Rename(backup, target); restoreErr != nil {
-			return fmt.Errorf("install update: %w (restore backup: %v)", err, restoreErr)
+			return fmt.Errorf("install update: %w (restore backup: %w)", err, restoreErr)
 		}
 		return fmt.Errorf("install update: %w", err)
 	}

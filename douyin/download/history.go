@@ -162,8 +162,8 @@ func (d *Service) downloadedPath(awemeID string) (string, error) {
 		return "", fmt.Errorf("读取抖音下载历史（作品 %s）: %w", awemeID, err)
 	}
 	var history HistoryItem
-	if err := json.Unmarshal([]byte(raw), &history); err != nil {
-		return "", fmt.Errorf("解析抖音下载历史（作品 %s）: %w", awemeID, err)
+	if unmarshalErr := json.Unmarshal([]byte(raw), &history); unmarshalErr != nil {
+		return "", fmt.Errorf("解析抖音下载历史（作品 %s）: %w", awemeID, unmarshalErr)
 	}
 	exists, err := mediafile.HistoryPathExists(history.Path)
 	if !exists {

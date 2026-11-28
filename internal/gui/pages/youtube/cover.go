@@ -70,7 +70,6 @@ func (s *State) finishCover(generation uint64, bitmap *ui.Bitmap, err error) {
 		return
 	}
 	s.cover = bitmap
-
 }
 
 func loadCover(parent context.Context, urls []string) (*ui.Bitmap, error) {

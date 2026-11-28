@@ -54,8 +54,8 @@ func (s *Service) downloadedPath(cid int64) (string, error) {
 	}
 
 	var item model.DownloadHistoryItem
-	if err := json.Unmarshal([]byte(raw), &item); err != nil {
-		return "", fmt.Errorf("解析 B 站下载历史（CID %d）: %w", cid, err)
+	if unmarshalErr := json.Unmarshal([]byte(raw), &item); unmarshalErr != nil {
+		return "", fmt.Errorf("解析 B 站下载历史（CID %d）: %w", cid, unmarshalErr)
 	}
 	exists, err := mediafile.HistoryPathExists(item.Path)
 	if !exists {
