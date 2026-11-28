@@ -32,6 +32,7 @@ func (s *State) matchingQueueItem(videoID string, format int, audio bool) *queue
 			return item
 		}
 	}
+
 	return nil
 }
 
@@ -223,5 +224,6 @@ func queueFormat(item *queueItem) string {
 	if item.Format < -1 {
 		return fmt.Sprintf("视频 · 最高 %dp", -item.Format)
 	}
+
 	return "视频 · 最高画质"
 }

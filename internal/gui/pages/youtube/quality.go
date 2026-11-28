@@ -4,9 +4,10 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	newc "github.com/oneo-me/onevra/source/components"
+
 	"github.com/kamiertop/videodown/internal/gui/style"
 	yt "github.com/kamiertop/videodown/youtube"
-	newc "github.com/oneo-me/onevra/source/components"
 )
 
 // Keep the closed control short while the popup preserves every format detail.
@@ -59,11 +60,13 @@ func qualitySelect(c *ui.Context, value *int, formats []yt.Format, compactWidth 
 			}
 		})
 	})
+
 	return sel.Trigger
 }
 
 func qualityLines(label string) (string, string) {
 	parts := strings.Split(label, " · ")
 	split := min(3, len(parts))
+
 	return strings.Join(parts[:split], " · "), strings.Join(parts[split:], " · ")
 }

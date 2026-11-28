@@ -68,6 +68,7 @@ func Button(c *ui.Context, label string, opts ButtonOptions) ui.Element {
 			ui.Text(c, label).SingleLine()
 		}
 	})
+
 	return b
 }
 
@@ -100,6 +101,7 @@ func dangerFace(c *ui.Context) ui.Element {
 			bg = t.Danger.Mix(black, 0.12)
 		}
 	}
+
 	return b.Background(bg).TextColor(fg).Border(1, bg)
 }
 
@@ -127,5 +129,6 @@ func IconButton(c *ui.Context, icon *ui.SVG, label string, opts IconButtonOption
 	if tooltip == "" {
 		tooltip = label
 	}
+
 	return b.Tooltip(tooltip)
 }

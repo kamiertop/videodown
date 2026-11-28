@@ -25,5 +25,6 @@ func ScrollArea(c *ui.Context, state *ui.ScrollState, opts ScrollAreaOptions, ch
 	if opts.Label != "" {
 		e.Label(opts.Label)
 	}
+
 	return e.Children(children)
 }

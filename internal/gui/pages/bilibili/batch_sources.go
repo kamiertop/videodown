@@ -51,7 +51,7 @@ func (s *State) downloadAllAuthor(navigate ...func(string)) {
 				result.Items = append(result.Items, bilidownload.Task{Bvid: v.Bvid, Title: v.Title, Cover: v.Pic, UpperName: author, Play: v.Play, Danmaku: v.VideoReview, Pubtime: v.Created})
 			}
 		case seasonID != 0:
-			data, err := api.SeasonsArchivesList(strconv.FormatUint(mid, 10), pageSize, page, seasonID)
+			data, err := api.SeasonsArchivesList(mid, pageSize, page, seasonID)
 			if err != nil {
 				return result, err
 			}
@@ -60,7 +60,7 @@ func (s *State) downloadAllAuthor(navigate ...func(string)) {
 				result.Items = append(result.Items, bilidownload.Task{Bvid: v.Bvid, Title: v.Title, Cover: v.Pic, UpperName: name, SourceName: sourceName, Duration: v.Duration, Play: v.Stat.View, Danmaku: v.Stat.Danmaku, Pubtime: v.Pubdate})
 			}
 		case seriesID != 0:
-			data, err := api.SeriesList(strconv.FormatUint(mid, 10), pageSize, page, seriesID)
+			data, err := api.SeriesList(mid, pageSize, page, seriesID)
 			if err != nil {
 				return result, err
 			}

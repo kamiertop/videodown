@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
 	"github.com/kamiertop/videodown/internal/gui/style"
 	"github.com/kamiertop/videodown/internal/storage"
 	yt "github.com/kamiertop/videodown/youtube"
@@ -36,7 +37,7 @@ func TestLinkInputClearAndEnter(t *testing.T) {
 				s.Form(c, tc.page, nil)
 			}, 800, 650)
 			test.Frame()
-			if err := test.Click(tc.field); err != nil {
+			if err = test.Click(tc.field); err != nil {
 				t.Fatal(err)
 			}
 			parse, parseVisible := test.Find(tc.parse)
@@ -44,7 +45,7 @@ func TestLinkInputClearAndEnter(t *testing.T) {
 			if !parseVisible || !clearVisible || clearRect.X < parse.X+parse.W {
 				t.Fatalf("clear button should sit to the right of parse, got parse=%+v clear=%+v", parse, clearRect)
 			}
-			if err := test.Click("清空"); err != nil {
+			if err = test.Click("清空"); err != nil {
 				t.Fatal(err)
 			}
 			test.Frame()
