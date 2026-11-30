@@ -20,7 +20,7 @@ func (s *Shell) setupTray() {
 		{Label: "抖音下载", Click: func(*mygo.MenuItem, *mygo.Window) { s.openPage("/douyin/download") }},
 		{Label: "设置", Click: func(*mygo.MenuItem, *mygo.Window) { s.openPage("/settings") }},
 		mygo.Separator(),
-		{Label: "退出", Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},
+		{Label: "退出", Click: func(*mygo.MenuItem, *mygo.Window) { s.requestQuit() }},
 	})
 	tray, err := mygo.NewTray(mygo.TrayOptions{
 		ID:   appName,

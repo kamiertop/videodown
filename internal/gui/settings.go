@@ -33,7 +33,7 @@ func (s *Shell) saveSettings(values preferences.Changes) {
 	values = (preferences.Changes{}).Merge(values)
 	before := s.savedSettings
 	s.settingsBusy = true
-	s.runJob(func() error { return preferences.Save(s.settingsStore, values) }, func(err error) {
+	s.runSaveJob(func() error { return preferences.Save(s.settingsStore, values) }, func(err error) {
 		s.settingsBusy = false
 		if err != nil {
 			_ = s.pages.Settings.Config.Apply(values.Restore(before, s.pendingSettings))

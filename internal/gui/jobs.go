@@ -120,6 +120,17 @@ func (s *Shell) pageRuntime() guiruntime.Runtime {
 		},
 	}
 }
+
+// Let a save finish before closing the store, even when a system quit
+// bypasses the UI's settings-busy check.
+func (s *Shell) runSaveJob(work func() error, done func(error)) {
+	s.jobs.wait.Add(1)
+	s.runJob(func() error {
+		defer s.jobs.wait.Done()
+		return work()
+	}, done)
+}
+
 func (s *Shell) stopJobs() {
 	s.pages.Bilibili.Stop()
 	s.pages.Douyin.Stop()
