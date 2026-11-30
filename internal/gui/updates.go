@@ -77,9 +77,6 @@ func (s *Shell) installUpdate() {
 			s.updateError = err.Error()
 			return
 		}
-		// The helper now waits for this process to exit; leave without the
-		// active-download confirmation.
-		s.confirmedQuit = true
 	})
 }
 

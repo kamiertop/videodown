@@ -41,7 +41,6 @@ type Shell struct {
 	pages                     *pages.State
 	closing                   *closing.Controller
 	activeDownloads           func() int
-	confirmedQuit             bool
 	runJob                    func(func() error, func(error))
 	settingsStore             preferences.Store
 	pendingSettings           preferences.Changes
@@ -101,7 +100,14 @@ func NewShellWithOptions(opts Options) *Shell {
 	s.pages.Settings.ApplyTheme()
 	s.runJob = func(work func() error, done func(error)) {
 		win := s.win
-		go func() { err := work(); win.Update(func() { done(err) }) }()
+		go func() {
+			err := work()
+			win.Update(func() {
+				if !win.IsDestroyed() {
+					done(err)
+				}
+			})
+		}()
 	}
 	s.jobs.ctx, s.jobs.cancel = context.WithCancel(context.Background())
 	s.jobs.images = make(chan struct{}, 4)
@@ -175,7 +181,7 @@ func (s *Shell) OpenWindow() {
 	_ = s.win.SetIcon(assets.AppIconPNG)
 	s.setupTray()
 	s.win.OnClose(s.beforeClose)
-	mygo.App.OnBeforeQuit(s.beforeQuit)
+	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { s.quitting = true })
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
 		s.stopJobs()
 		if s.tray != nil {

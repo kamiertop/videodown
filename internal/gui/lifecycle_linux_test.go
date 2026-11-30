@@ -14,6 +14,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/kamiertop/videodown/internal/gui/closing"
 	"github.com/kamiertop/videodown/internal/storage"
 )
 
@@ -25,10 +26,22 @@ func TestMain(m *testing.M) {
 		if err != nil {
 			panic(err)
 		}
-		if err := store.SetCloseToTray(false); err != nil {
-			panic(err)
+		if action != "first-close" && action != "tray-quit" {
+			if err := store.SetCloseToTray(false); err != nil {
+				panic(err)
+			}
 		}
-		s := NewShellWithOptions(Options{Preferences: store})
+		s := NewShellWithOptions(Options{
+			Preferences: store,
+			ActiveDownloads: func() int {
+				switch action {
+				case "first-close", "tray-quit", "signal":
+					return 2
+				default:
+					return 0
+				}
+			},
+		})
 		mygo.App.WhenReady(func() {
 			s.OpenWindow()
 			time.AfterFunc(500*time.Millisecond, func() {
@@ -38,6 +51,24 @@ func TestMain(m *testing.M) {
 						mygo.App.Quit()
 					case "close":
 						s.win.Close() // Use a saved exit preference, as the title bar does.
+					case "first-close":
+						s.win.Close()
+						if !s.closing.Open || s.closing.Prompt != closing.Choose || s.closing.Active != 2 {
+							panic("first close with downloads must show the close choice")
+						}
+						s.closing.Remember = true
+						s.chooseClose(false)
+					case "tray-quit":
+						s.requestQuit()
+						if !s.closing.Open || s.closing.Prompt != closing.ConfirmTasks || s.closing.Active != 2 {
+							panic("tray quit with downloads must show download confirmation")
+						}
+						s.chooseClose(false)
+					case "signal":
+						s.settingsBusy = true
+						if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+							panic(err)
+						}
 					case "hide":
 						if s.tray == nil {
 							fmt.Fprintln(os.Stderr, "tray unavailable")
@@ -61,6 +92,14 @@ func TestMain(m *testing.M) {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+		s.Wait()
+		if action == "first-close" || action == "tray-quit" {
+			enabled, configured, err := store.CloseToTray()
+			wantExitPreference := action == "first-close"
+			if err != nil || configured != wantExitPreference || enabled == wantExitPreference {
+				panic(fmt.Sprintf("unexpected close preference: enabled=%v configured=%v err=%v", enabled, configured, err))
+			}
+		}
 		if err := store.Close(); err != nil {
 			panic(err)
 		}
@@ -78,7 +117,7 @@ func TestNativeQuit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, action := range []string{"quit", "close", "hide"} {
+	for _, action := range []string{"quit", "close", "hide", "first-close", "tray-quit", "signal"} {
 		t.Run(action, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()

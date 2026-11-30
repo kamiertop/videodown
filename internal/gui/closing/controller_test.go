@@ -43,11 +43,11 @@ func TestCloseDecisions(t *testing.T) {
 func TestQuitAndPreferenceFailure(t *testing.T) {
 	repo := &memoryPreferences{enabled: true, configured: true}
 	c := New(repo)
-	if c.OnQuit(0, false) != Exit || c.OnQuit(2, false) != ConfirmTasks || c.OnQuit(2, true) != Exit {
+	if c.OnQuitRequest(0) != Exit || c.OnQuitRequest(2) != ConfirmTasks {
 		t.Fatal("explicit quit must ignore close-to-tray and protect tasks")
 	}
 	c.Saving = true
-	if c.OnClose(true, 0) != Wait || c.OnQuit(0, true) != Wait {
+	if c.OnClose(true, 0) != Wait || c.OnQuitRequest(0) != Wait {
 		t.Fatal("must wait for pending preference writes")
 	}
 	repo.writeErr = errors.New("disk full")

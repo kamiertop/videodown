@@ -28,7 +28,8 @@ func (s *Shell) beforeClose(event *mygo.CloseEvent) {
 		event.PreventDefault()
 		return
 	}
-	action := s.closing.OnClose(s.tray != nil, s.activeCount())
+	active := s.activeCount()
+	action := s.closing.OnClose(s.tray != nil, active)
 	if action == closing.Exit {
 		return
 	}
@@ -38,28 +39,26 @@ func (s *Shell) beforeClose(event *mygo.CloseEvent) {
 		return
 	}
 	if action != closing.Wait {
-		s.promptClose(action)
+		s.promptClose(action, active)
 	}
 }
 
-func (s *Shell) beforeQuit(event *mygo.QuitEvent) {
-	if s.settingsBusy {
-		event.PreventDefault()
+// requestQuit handles the tray menu. System and updater quits go straight to MyGo.
+func (s *Shell) requestQuit() {
+	if s.quitting || s.settingsBusy {
 		return
 	}
-	action := s.closing.OnQuit(s.activeCount(), s.confirmedQuit)
-	if action != closing.Exit {
-		event.PreventDefault()
-		if action != closing.Wait {
-			s.promptClose(action)
-		}
-		return
+	active := s.activeCount()
+	switch s.closing.OnQuitRequest(active) {
+	case closing.Exit:
+		mygo.App.Quit()
+	case closing.ConfirmTasks:
+		s.promptClose(closing.ConfirmTasks, active)
 	}
-	s.quitting = true
 }
 
-func (s *Shell) promptClose(action closing.Action) {
-	s.closing.Show(action, s.activeCount())
+func (s *Shell) promptClose(action closing.Action, active int) {
+	s.closing.Show(action, active)
 	s.showWindow()
 	if s.win != nil {
 		s.win.Invalidate()
@@ -71,7 +70,7 @@ func (s *Shell) saveClosePreference(value bool, after func()) {
 	}
 	s.closing.Saving = true
 	s.closing.Error = ""
-	s.runJob(func() error { return s.closing.WritePreference(value) }, func(err error) {
+	s.runSaveJob(func() error { return s.closing.WritePreference(value) }, func(err error) {
 		s.closing.Saved(value, err)
 		if err != nil {
 			s.notify("保存失败："+s.closing.Error, true)
@@ -94,7 +93,7 @@ func (s *Shell) chooseClose(hide bool) {
 			mygo.App.Quit()
 		}
 	}
-	if s.closing.Remember {
+	if s.closing.Prompt == closing.Choose && s.closing.Remember {
 		s.saveClosePreference(hide, finish)
 	} else {
 		finish()
@@ -104,15 +103,16 @@ func (s *Shell) closeDialogs(c *ui.Context) {
 	state := s.closing
 	title, description := "关闭窗口", "你希望现在如何关闭窗口？"
 	if state.Prompt == closing.ConfirmTasks {
-		title, description = "还有任务未完成", "退出会中断正在进行的下载任务。"
+		title = "还有任务未完成"
+		description = fmt.Sprintf("仍有 %d 个任务正在下载，退出会中断这些任务。", state.Active)
 	}
 	components.Dialog(c, &state.Open,
 		components.DialogOptions{Title: title, Description: description, KeepOnBackdrop: true, KeepOnEscape: state.Saving, HideClose: state.Saving},
 		func() {
-			if state.Active > 0 {
-				components.Muted(c, fmt.Sprintf("仍有 %d 个任务正在下载，退出会中断这些任务。", state.Active))
-			}
 			if state.Prompt == closing.Choose {
+				if state.Active > 0 {
+					components.Muted(c, fmt.Sprintf("仍有 %d 个任务正在下载，退出会中断这些任务。", state.Active))
+				}
 				components.Checkbox(c.Key("remember-close"), &state.Remember, "记住选择，下次不再询问", components.CheckboxOptions{Disabled: state.Saving})
 			}
 			if s.trayError != "" {
@@ -132,14 +132,7 @@ func (s *Shell) closeDialogs(c *ui.Context) {
 					components.Button(c.Key("hide"), label, components.ButtonOptions{Variant: components.ButtonOutline, Disabled: s.tray == nil || state.Saving}).
 						FillWidth().
 						Radius(style.RadiusMenu).
-						OnClick(func() {
-							if state.Prompt == closing.Choose {
-								s.chooseClose(true)
-							} else {
-								state.Open = false
-								s.win.Hide()
-							}
-						})
+						OnClick(func() { s.chooseClose(true) })
 					label = "退出程序"
 					if state.Prompt == closing.ConfirmTasks {
 						label = "仍要退出"
@@ -147,15 +140,7 @@ func (s *Shell) closeDialogs(c *ui.Context) {
 					components.Button(c.Key("exit"), label, components.ButtonOptions{Variant: components.ButtonGhost, Loading: state.Saving}).
 						FillWidth().
 						Radius(style.RadiusMenu).
-						OnClick(func() {
-							if state.Prompt == closing.Choose {
-								s.chooseClose(false)
-							} else {
-								state.Open = false
-								s.confirmedQuit = true
-								mygo.App.Quit()
-							}
-						})
+						OnClick(func() { s.chooseClose(false) })
 					components.Button(c.Key("cancel"), "取消", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: state.Saving}).
 						FillWidth().
 						Radius(style.RadiusMenu).

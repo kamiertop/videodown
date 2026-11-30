@@ -57,11 +57,11 @@ func (c *Controller) OnClose(tray bool, active int) Action {
 	}
 	return Exit
 }
-func (c *Controller) OnQuit(active int, confirmed bool) Action {
+func (c *Controller) OnQuitRequest(active int) Action {
 	if c.Saving {
 		return Wait
 	}
-	if active > 0 && !confirmed {
+	if active > 0 {
 		return ConfirmTasks
 	}
 	return Exit
