@@ -3,9 +3,8 @@ package storage
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
-
-	"github.com/pelletier/go-toml/v2"
 )
 
 func TestClosePreferencePersists(t *testing.T) {
@@ -40,16 +39,17 @@ func TestClosePreferencePersists(t *testing.T) {
 	}
 }
 
-func TestClosePreferenceAcceptsExistingConfig(t *testing.T) {
+func TestClosePreferenceFromConfig(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		line       string
 		enabled    bool
 		configured bool
 	}{
-		{name: "unset", enabled: true},
-		{name: "exit", line: "close_to_tray = false\n", configured: true},
-		{name: "tray", line: "close_to_tray = true\n", enabled: true, configured: true},
+		{name: "missing", enabled: true},
+		{name: "unset", line: "close_to_tray = 0\n", enabled: true},
+		{name: "exit", line: "close_to_tray = 1\n", configured: true},
+		{name: "tray", line: "close_to_tray = 2\n", enabled: true, configured: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -65,8 +65,25 @@ func TestClosePreferenceAcceptsExistingConfig(t *testing.T) {
 			if enabled, configured, err := store.CloseToTray(); err != nil || enabled != tc.enabled || configured != tc.configured {
 				t.Fatalf("CloseToTray() = %t, %t, %v; want %t, %t, nil", enabled, configured, err, tc.enabled, tc.configured)
 			}
+		})
+	}
+}
+
+func TestClosePreferenceMigratesBoolean(t *testing.T) {
+	for value, saved := range map[string]string{"false": "1", "true": "2"} {
+		t.Run(value, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "config.toml")
+			if err := os.WriteFile(path, []byte("[app]\nclose_to_tray = "+value+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			store, err := Open(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer store.Close()
 			if err := store.UpdateConfig(func(c *Config) error {
-				c.App.Theme = "light"
+				c.App.Theme = "dark"
 				return nil
 			}); err != nil {
 				t.Fatal(err)
@@ -75,18 +92,8 @@ func TestClosePreferenceAcceptsExistingConfig(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var legacy struct {
-				App struct {
-					Theme       string `toml:"theme"`
-					CloseToTray *bool  `toml:"close_to_tray"`
-				} `toml:"app"`
-			}
-			if err := toml.Unmarshal(raw, &legacy); err != nil {
-				t.Fatalf("read updated config with legacy fields: %v", err)
-			}
-			choice := legacy.App.CloseToTray
-			if legacy.App.Theme != "light" || (choice != nil) != tc.configured || choice != nil && *choice != tc.enabled {
-				t.Fatalf("unexpected [app] after saving %s: %s", tc.name, raw)
+			if !strings.Contains(string(raw), "close_to_tray = "+saved+"\n") {
+				t.Fatalf("expected %s to be saved as %s", value, saved)
 			}
 		})
 	}

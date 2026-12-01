@@ -22,7 +22,7 @@ type Config struct {
 type AppConfig struct {
 	Theme       string      `toml:"theme"`
 	AutoUpdate  bool        `toml:"auto_update"`
-	CloseAction CloseAction `toml:"-"`
+	CloseAction CloseAction `toml:"close_to_tray"`
 }
 type DownloadConfig struct {
 	Directory        string `toml:"directory"`
@@ -71,7 +71,7 @@ func (c Config) Validate() error {
 	if _, err := netclient.NormalizeProxy(c.YouTube.Proxy); err != nil {
 		return err
 	}
-	if c.App.CloseAction > CloseActionTray {
+	if c.App.CloseAction < CloseActionUnset || c.App.CloseAction > CloseActionTray {
 		return errors.New("无效的关闭窗口行为")
 	}
 	if !slices.Contains([]string{"system", "light", "dark", "cupcake", "caramellatte"}, c.App.Theme) {
@@ -100,33 +100,6 @@ func (c Config) Validate() error {
 	}
 
 	return nil
-}
-
-// The TOML representation keeps close_to_tray as an optional boolean.
-type configFile struct {
-	Config
-	App struct {
-		AppConfig
-		CloseToTray *bool `toml:"close_to_tray,omitempty"`
-	} `toml:"app"`
-}
-
-func newConfigFile(c Config) configFile {
-	f := configFile{Config: c}
-	f.App.AppConfig = c.App
-	if c.App.CloseAction != CloseActionUnset {
-		f.App.CloseToTray = new(c.App.CloseAction == CloseActionTray)
-	}
-	return f
-}
-
-func (f configFile) config() Config {
-	c := f.Config
-	c.App = f.App.AppConfig
-	if f.App.CloseToTray != nil {
-		c.App.CloseAction = closeAction(*f.App.CloseToTray)
-	}
-	return c
 }
 
 // Config returns an independent typed snapshot; mutating it does not change the store.

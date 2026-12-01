@@ -6,8 +6,8 @@
 [app]
 theme = "light"
 auto_update = true
-# 首次关闭时询问；取消注释可固定关闭行为。
-# close_to_tray = true
+# 0 = 关闭时询问，1 = 退出，2 = 最小化到托盘。
+close_to_tray = 0
 
 [download]
 directory = "./download"

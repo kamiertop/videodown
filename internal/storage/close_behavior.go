@@ -1,13 +1,28 @@
 package storage
 
+import "errors"
+
 // CloseAction records the user's choice for closing the main window.
-type CloseAction uint8
+type CloseAction int
 
 const (
 	CloseActionUnset CloseAction = iota
 	CloseActionExit
 	CloseActionTray
 )
+
+// UnmarshalText reads legacy booleans. TOML integers decode directly into CloseAction.
+func (a *CloseAction) UnmarshalText(text []byte) error {
+	switch string(text) {
+	case "false":
+		*a = CloseActionExit
+	case "true":
+		*a = CloseActionTray
+	default:
+		return errors.New("无效的关闭窗口行为")
+	}
+	return nil
+}
 
 func closeAction(toTray bool) CloseAction {
 	if toTray {
