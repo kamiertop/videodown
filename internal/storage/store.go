@@ -70,8 +70,7 @@ func Open(path string) (*Store, error) {
 		}
 	}
 	if len(content) != 0 {
-		file := newConfigFile(s.config)
-		if err = toml.NewDecoder(bytes.NewReader(content)).DisallowUnknownFields().Decode(&file); err != nil {
+		if err = toml.NewDecoder(bytes.NewReader(content)).DisallowUnknownFields().Decode(&s.config); err != nil {
 			_ = s.Close()
 			if unknown, ok := errors.AsType[*toml.StrictMissingError](err); ok {
 				fields := make([]string, 0, min(4, len(unknown.Errors)))
@@ -83,7 +82,6 @@ func Open(path string) (*Store, error) {
 
 			return nil, fmt.Errorf("读取配置: %w", err)
 		}
-		s.config = file.config()
 		if err = s.config.Validate(); err != nil {
 			return nil, fmt.Errorf("配置无效: %w", errors.Join(err, s.Close()))
 		}
@@ -205,7 +203,7 @@ func (s *Store) writeConfig(config Config) (err error) {
 	if s.configPath == "" {
 		return nil
 	}
-	data, err := toml.Marshal(newConfigFile(config))
+	data, err := toml.Marshal(config)
 	if err != nil {
 		return err
 	}

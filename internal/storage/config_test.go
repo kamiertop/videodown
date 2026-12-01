@@ -38,7 +38,7 @@ func TestStructuredConfigRoundTripAndDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"[app]", "[download]", "[bilibili.auth]", "concurrency = 4", "skip_downloaded = false", "sleep_seconds = 0", "close_to_tray = false"} {
+	for _, want := range []string{"[app]", "[download]", "[bilibili.auth]", "concurrency = 4", "skip_downloaded = false", "sleep_seconds = 0", "close_to_tray = 1"} {
 		if !strings.Contains(string(raw), want) {
 			t.Fatalf("missing typed TOML field %s", want)
 		}
@@ -46,11 +46,10 @@ func TestStructuredConfigRoundTripAndDefaults(t *testing.T) {
 	if strings.Contains(string(raw), "[settings]") {
 		t.Fatal("configuration still uses the string map format")
 	}
-	var persisted configFile
-	if err = toml.Unmarshal(raw, &persisted); err != nil {
+	var decoded Config
+	if err = toml.Unmarshal(raw, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	decoded := persisted.config()
 	if decoded.Download.Concurrency != 4 || decoded.Bilibili.Auth.UID != 42 || decoded.Download.Directory != "/downloads" || decoded.App.CloseAction != CloseActionExit {
 		t.Fatal("typed TOML round trip failed")
 	}
