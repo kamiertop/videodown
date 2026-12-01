@@ -171,7 +171,7 @@ func (s *State) cancelItem(item *queueItem) {
 	}
 }
 
-func (s *State) retryItem(item *queueItem) {
+func (s *State) retryItem(item *queueItem) { //nolint:unused // TODO：接入重试
 	if item.Status != "error" && item.Status != "canceled" {
 		return
 	}
@@ -204,7 +204,7 @@ func queueStatus(item *queueItem) string {
 	return item.Status
 }
 
-func queueFormat(item *queueItem) string {
+func queueFormat(item *queueItem) string { //nolint:unused // TODO：接入格式显示
 	if item.AudioOnly {
 		for _, f := range item.Video.AudioFormats {
 			if f.ID == item.Format {
