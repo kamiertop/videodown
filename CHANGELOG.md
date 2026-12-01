@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## v1.0.0-beta.1
+
+### Fixed
+
+- 退出程序时等待正在进行的设置保存完成，避免刚修改的设置丢失
+- YouTube 下载、图片缓存和更新程序会报告关闭文件或清理临时文件时发生的错误
+
+### Refactor
+
+- 简化窗口和托盘菜单的退出流程，统一处理有下载任务时的退出确认
+- 关闭窗口配置 `app.close_to_tray` 改用整数：`0` 为询问，`1` 为退出，`2` 为隐藏到托盘。旧布尔值仍可读取，下次保存配置时自动转换
+- 简化代码：哔哩哔哩合集和系列接口统一使用 64 位无符号整数传递 UP 主 ID
+
 ## v1.0.0-alpha.7
 
 ### Enhancement
@@ -7,7 +20,6 @@
 - YouTube 视频和播放列表默认以访客身份解析。需要账号访问时，使用已保存的 Cookie 重试，播放列表翻页沿用首页的登录模式
 - YouTube 解析卡片支持直接下载当前画质或音轨、单独保存封面和移除预览
 - YouTube 下载页和播放列表页支持一键清空链接和按 Enter 解析
-
 
 ## v1.0.0-alpha.6
 
@@ -20,7 +32,9 @@
 
 ### Refactor
 
-- 界面组件库从 [MujicaUI](https://github.com/ELY-Open-Source/MujicaUI) 迁移到 [Onevra](https://github.com/oneo-me/onevra)（`github.com/oneo-me/onevra/source`）：默认主题改用 Onevra 调色板，图标改用 Lucide 图标集
+- 界面组件库从 [MujicaUI](https://github.com/ELY-Open-Source/MujicaUI)
+  迁移到 [Onevra](https://github.com/oneo-me/onevra)（`github.com/oneo-me/onevra/source`）：默认主题改用 Onevra 调色板，图标改用
+  Lucide 图标集
 - 界面分层精简：删除迁移期的 input/layout/overlay/feedback/chat 适配包，统一并入 components 应用组件库
 - 设置项滑杆改用 Onevra Slider，不再支持刻度文字（当前值已在标题中展示）
 - FFmpeg 安装命令代码块不再做语法高亮，保留复制、折叠与自动换行
@@ -34,7 +48,8 @@
 - 下载卡片休眠指示移到进度条下方，不再引起布局跳动
 - YouTube 下载历史卡片与 B 站/抖音对齐：本地打开、打开目录、删除记录
 - B 站/抖音下载历史打开文件或目录失败（文件被移动或删除）改为右下角 toast 提示，与 YouTube 一致
-- B 站页面 State 按域拆分成子结构（登录、UP 主、收藏、动态、播放历史、下载历史、暂存队列、批量会话等），新增 feed 通用翻页状态收敛动态与播放历史的重复逻辑
+- B 站页面 State 按域拆分成子结构（登录、UP 主、收藏、动态、播放历史、下载历史、暂存队列、批量会话等），新增 feed
+  通用翻页状态收敛动态与播放历史的重复逻辑
 
 ## v1.0.0-alpha.4
 
