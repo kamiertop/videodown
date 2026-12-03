@@ -37,6 +37,16 @@ func TestFirstCloseDialog(t *testing.T) {
 	s.closing.Show(closing.Choose, 0)
 	test.Frame()
 	test.Advance(300 * time.Millisecond)
+	if err := test.Click("关闭对话框"); err != nil {
+		t.Fatal(err)
+	}
+	test.Advance(300 * time.Millisecond)
+	if s.closing.Open || s.closing.Configured {
+		t.Fatal("closing the dialog must dismiss it without saving a preference")
+	}
+	s.closing.Show(closing.Choose, 0)
+	test.Frame()
+	test.Advance(300 * time.Millisecond)
 	if err := test.Click("最小化到托盘"); err != nil {
 		t.Fatal(err)
 	}

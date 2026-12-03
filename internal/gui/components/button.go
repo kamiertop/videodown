@@ -111,6 +111,7 @@ type IconButtonOptions struct {
 	Tooltip  string
 	Loading  bool
 	Disabled bool
+	Compact  bool
 }
 
 // IconButton is a square button showing only an icon; label names its action.
@@ -121,10 +122,23 @@ func IconButton(c *ui.Context, icon *ui.SVG, label string, opts IconButtonOption
 	if label == "" {
 		panic("components: IconButton needs a label naming its action")
 	}
-	b := newc.IconButton(c, icon, label, newc.IconButtonPlain)
-	if opts.Disabled || opts.Loading {
-		b.Disabled(true)
+	t := c.Theme()
+	size, glyph := max(32, t.Rem(2)), t.Rem(1.25)
+	if opts.Compact {
+		size, glyph = max(20, t.Rem(1.25)), t.Rem(0.875)
 	}
+	b := ui.ButtonBase(c).Size(size, size).Radius(t.Radius).TextColor(t.TextMuted).
+		Label(label).Disabled(opts.Disabled || opts.Loading)
+	// Dialog exit animations can paint after this build's element expires.
+	switch {
+	case b.IsDisabled():
+	case b.Pressed():
+		b.Background(t.Text.Alpha(0.14))
+	case b.Hovered():
+		b.Background(t.Text.Alpha(0.08))
+	}
+	b.Children(func() { ui.Icon(c, icon).Size(glyph, glyph) })
+
 	tooltip := opts.Tooltip
 	if tooltip == "" {
 		tooltip = label
