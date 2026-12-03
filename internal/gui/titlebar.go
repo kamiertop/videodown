@@ -95,8 +95,8 @@ func (s *Shell) topNavigation(c *ui.Context) {
 
 func (s *Shell) githubButton(c *ui.Context) {
 	services := c.Services()
-	components.IconButton(c.Key("github"), assets.GitHub, "打开 GitHub 仓库", components.IconButtonOptions{}).
-		Size(32, 32).Tooltip("GitHub").OnClick(func() { services.OpenURL(assets.RepositoryURL) })
+	components.IconButton(c.Key("github"), assets.GitHub, "打开 GitHub 仓库", components.IconButtonOptions{Tooltip: "GitHub"}).
+		Size(32, 32).OnClick(func() { services.OpenURL(assets.RepositoryURL) })
 }
 
 var homeIcon = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z"/></svg>`))

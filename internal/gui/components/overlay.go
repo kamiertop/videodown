@@ -36,9 +36,9 @@ func Dialog(c *ui.Context, open *bool, opts DialogOptions, content func()) ui.El
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(style.SpaceSmall).Children(func() {
 				ui.Text(c, opts.Title).Grow(1).MinWidth(0).SingleLine().FontWeight(style.WeightSemibold).FontSize(style.Font(c, style.FontHeading))
 				if !opts.HideClose {
-					if newc.IconButton(c, lucide.X(), "关闭对话框", newc.IconButtonPlain).Clicked() {
+					IconButton(c.Key("close"), lucide.X(), "关闭对话框", IconButtonOptions{}).OnClick(func() {
 						*open = false
-					}
+					})
 				}
 			})
 			if opts.Description != "" {

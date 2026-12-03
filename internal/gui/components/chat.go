@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	newc "github.com/oneo-me/onevra/source/components"
 	"github.com/oneo-me/onevra/source/icons/lucide"
 
 	"github.com/kamiertop/videodown/internal/gui/style"
@@ -47,7 +46,7 @@ func CodeBlock(c *ui.Context, code string, opts CodeBlockOptions) ui.Element {
 			if st.wrap {
 				wrapName = "取消自动换行"
 			}
-			if newc.IconButton(c, wrapIcon, wrapName, newc.IconButtonCompact).Clicked() {
+			if IconButton(c.Key("wrap"), wrapIcon, wrapName, IconButtonOptions{Compact: true}).Clicked() {
 				st.wrap = !st.wrap
 			}
 			icon, name := lucide.Copy(), "复制代码"
@@ -55,7 +54,7 @@ func CodeBlock(c *ui.Context, code string, opts CodeBlockOptions) ui.Element {
 				icon, name = lucide.Check(), "已复制"
 				c.After(left)
 			}
-			if newc.IconButton(c, icon, name, newc.IconButtonCompact).Clicked() {
+			if IconButton(c.Key("copy"), icon, name, IconButtonOptions{Compact: true}).Clicked() {
 				c.WriteClipboard(code)
 				st.copiedAt = c.Now()
 			}
@@ -63,7 +62,7 @@ func CodeBlock(c *ui.Context, code string, opts CodeBlockOptions) ui.Element {
 			if st.collapsed {
 				fold, foldName = lucide.ChevronDown(), fmt.Sprintf("展开 %d 行", len(lines))
 			}
-			if newc.IconButton(c, fold, foldName, newc.IconButtonCompact).Clicked() {
+			if IconButton(c.Key("fold"), fold, foldName, IconButtonOptions{Compact: true}).Clicked() {
 				st.collapsed = !st.collapsed
 			}
 		})
