@@ -49,5 +49,6 @@ func Dialog(c *ui.Context, open *bool, opts DialogOptions, content func()) ui.El
 			}
 		})
 	})
+
 	return panel
 }

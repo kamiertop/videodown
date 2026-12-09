@@ -64,6 +64,7 @@ func (s *Shell) promptClose(action closing.Action, active int) {
 		s.win.Invalidate()
 	}
 }
+
 func (s *Shell) saveClosePreference(value bool, after func()) {
 	if s.closing.Saving {
 		return
@@ -82,6 +83,7 @@ func (s *Shell) saveClosePreference(value bool, after func()) {
 		}
 	})
 }
+
 func (s *Shell) chooseClose(hide bool) {
 	finish := func() {
 		s.closing.Open = false
@@ -99,6 +101,7 @@ func (s *Shell) chooseClose(hide bool) {
 		finish()
 	}
 }
+
 func (s *Shell) closeDialogs(c *ui.Context) {
 	state := s.closing
 	title, description := "关闭窗口", "你希望现在如何关闭窗口？"

@@ -46,6 +46,7 @@ func cupcakeTheme() *ui.Theme {
 	t.AccentText = ui.Hex("#123538")
 	t.Selection = ui.Hex("#D9EFEF")
 	t.Focus = t.Accent
+
 	return t
 }
 
@@ -60,5 +61,6 @@ func caramellatteTheme() *ui.Theme {
 	t.AccentText = ui.Hex("#FFF8EE")
 	t.Selection = ui.Hex("#F3DDC4")
 	t.Focus = t.Accent
+
 	return t
 }
