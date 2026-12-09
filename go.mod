@@ -3,7 +3,7 @@ module github.com/kamiertop/videodown
 go 1.27.3
 
 require (
-	github.com/dop251/goja v0.0.0-20261202220427-71e94f4462ff
+	github.com/dop251/goja v0.0.0-20261203221755-2444fb574d84
 	github.com/egoist/mygo v0.11.1
 	github.com/glebarez/go-sqlite v1.23.0
 	github.com/imroc/req/v3 v3.61.0
