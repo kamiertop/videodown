@@ -54,6 +54,8 @@ func (s *Shell) requestQuit() {
 		mygo.App.Quit()
 	case closing.ConfirmTasks:
 		s.promptClose(closing.ConfirmTasks, active)
+	default:
+		return
 	}
 }
 
