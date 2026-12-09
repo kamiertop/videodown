@@ -27,7 +27,7 @@ func TestFirstCloseDialog(t *testing.T) {
 	if !test.HasText("仍有 2 个任务正在下载") {
 		t.Fatal("active download warning missing")
 	}
-	if err := test.Click("取消"); err != nil {
+	if err = test.Click("取消"); err != nil {
 		t.Fatal(err)
 	}
 	test.Frame()
@@ -37,7 +37,7 @@ func TestFirstCloseDialog(t *testing.T) {
 	s.closing.Show(closing.Choose, 0)
 	test.Frame()
 	test.Advance(300 * time.Millisecond)
-	if err := test.Click("关闭对话框"); err != nil {
+	if err = test.Click("关闭对话框"); err != nil {
 		t.Fatal(err)
 	}
 	test.Advance(300 * time.Millisecond)
@@ -47,7 +47,7 @@ func TestFirstCloseDialog(t *testing.T) {
 	s.closing.Show(closing.Choose, 0)
 	test.Frame()
 	test.Advance(300 * time.Millisecond)
-	if err := test.Click("最小化到托盘"); err != nil {
+	if err = test.Click("最小化到托盘"); err != nil {
 		t.Fatal(err)
 	}
 	test.Frame()
@@ -57,11 +57,11 @@ func TestFirstCloseDialog(t *testing.T) {
 	s.closing.Show(closing.Choose, 0)
 	test.Frame()
 	test.Advance(300 * time.Millisecond)
-	if err := test.Click("记住选择，下次不再询问"); err != nil {
+	if err = test.Click("记住选择，下次不再询问"); err != nil {
 		t.Fatal(err)
 	}
 	test.Frame()
-	if err := test.Click("最小化到托盘"); err != nil {
+	if err = test.Click("最小化到托盘"); err != nil {
 		t.Fatal(err)
 	}
 	test.Frame()
@@ -88,7 +88,7 @@ func TestCloseBehaviorSwitchShowsSaveFeedback(t *testing.T) {
 	test := ui.NewTester(s.view, 1200, 1000)
 	test.Advance(300 * time.Millisecond)
 	for _, expected := range []bool{false, true} {
-		if err := test.Click("关闭时缩小到任务栏托盘开关"); err != nil {
+		if err = test.Click("关闭时缩小到任务栏托盘开关"); err != nil {
 			t.Fatal(err)
 		}
 		test.Frame()
