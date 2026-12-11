@@ -121,7 +121,7 @@ func (s *Shell) updateDialog() {
 			title = "发现正式版本"
 		}
 		components.Dialog(s.updateSignal(), components.DialogOptions{Title: title}, func() {
-			ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+			ui.Column().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
 				ui.DynamicOn(s.updateRevision.Get, func(_ uint64) {
 					ui.Text("最新版本：" + s.updateResult.LatestVersion).Style(mygostyle.TextColor(mygostyle.Palette.TextMuted))
 					current := s.updateResult.CurrentVersion
@@ -130,7 +130,7 @@ func (s *Shell) updateDialog() {
 					}
 					components.Muted("当前版本：" + current)
 					if s.updateResult.ReleaseNotes != "" {
-						components.ScrollArea(s.updateNotes, components.ScrollAreaOptions{}, func() { ui.Text(s.updateResult.ReleaseNotes).Style(mygostyle.Width(mygostyle.Fill)) }).Key("release-notes").Style(mygostyle.MaxHeight(180))
+						components.ScrollArea(s.updateNotes, components.ScrollAreaOptions{}, func() { ui.Text(s.updateResult.ReleaseNotes).Style(tokens.FillWidth) }).Key("release-notes").Style(mygostyle.MaxHeight(180))
 					}
 					if s.updateError != "" {
 						components.Muted(s.updateError)
@@ -148,13 +148,13 @@ func (s *Shell) updateDialog() {
 							// The server sent no Content-Length; only downloaded bytes are known.
 							components.Muted(fmt.Sprintf("正在下载更新 %.1f MB", mb(s.updateDone)))
 						}
-						ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Justify(mygostyle.End), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+						ui.Row().Style(tokens.FillWidth, mygostyle.Justify(mygostyle.End), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 							components.Button("取消", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(s.stopUpdateDownload)
 						})
 
 						return
 					}
-					ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Justify(mygostyle.End), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+					ui.Row().Style(tokens.FillWidth, mygostyle.Justify(mygostyle.End), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 						components.Button("稍后再说", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() { s.updateSignal().Set(false) })
 						components.Button("立即更新", components.ButtonOptions{Variant: components.ButtonPrimary}).OnClick(s.installUpdate)
 					})

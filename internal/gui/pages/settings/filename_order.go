@@ -33,11 +33,11 @@ func filenameParts(template string) []filenamePart {
 func (s *State) filenameOrder(template *ui.Signal[string], disabled bool) {
 	items := make(map[filenamePart]ui.Element)
 	region := ui.Column().Key("order").Label("文件名字段排序区").Style(
-		mygostyle.Width(mygostyle.Fill), mygostyle.MinHeight(52), mygostyle.Padding(8),
+		tokens.FillWidth, mygostyle.MinHeight(52), mygostyle.Padding(8),
 		mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(mygostyle.Palette.Border),
 		mygostyle.Radius(tokens.RadiusMenu)).Disabled(disabled)
 	region.Children(func() {
-		ui.Row().Key("fields").Style(mygostyle.Wrap(true), mygostyle.Width(mygostyle.Fill),
+		ui.Row().Key("fields").Style(mygostyle.Wrap(true), tokens.FillWidth,
 			mygostyle.MinHeight(tokens.InputHeight), mygostyle.Gap(8)).Children(func() {
 			ui.For(func() []filenamePart { return filenameParts(template.Get()) }, func(part filenamePart) filenamePart {
 				return part

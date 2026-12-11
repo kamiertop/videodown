@@ -55,7 +55,7 @@ func (s *State) ffmpegStatusCard(w Services) {
 
 // statusRow is the card's headline and its explanation.
 func statusRow(title, description string) {
-	ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(12)).Children(func() {
+	ui.Row().Style(tokens.FillWidth, mygostyle.Gap(12)).Children(func() {
 		ui.Text(title).Style(mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)), mygostyle.NoShrink(true))
 		ui.Column().Style(tokens.FlexFillX).Children(func() { components.Muted(description) })
 	})
@@ -82,7 +82,7 @@ func (s *State) ffmpegSettings(w Services) {
 	s.ffmpegStatusCard(w)
 	settingCard("自定义路径", "folder", func() {
 		components.Muted("自动检测不到时，可手动指定 FFmpeg 完整路径；也可将 ffmpeg 放到应用同目录或 bin/ 子目录。")
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(8)).Children(func() {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Gap(8)).Children(func() {
 			components.PathInput("ffmpeg", s.FFmpegPath(), "FFmpeg 路径", "例如 /usr/bin/ffmpeg 或 C:\\ffmpeg\\bin\\ffmpeg.exe").Style(tokens.FlexFillX)
 			components.Button("浏览", components.ButtonOptions{Disabled: w.BrowsingSettings || !w.SettingsAvailable}).Key("browse").OnClick(func() {
 				if w.BrowseFFmpeg != nil {
@@ -98,15 +98,15 @@ func (s *State) ffmpegSettings(w Services) {
 			ui.Text("从 ")
 			ui.Link("ffmpeg.org ↗", "https://ffmpeg.org/download.html").Style(mygostyle.Underline(true), mygostyle.TextColor(mygostyle.Palette.Accent)).Tooltip("打开 FFmpeg 官网下载页")
 			ui.Text(" 下载，将 ffmpeg.exe 放到应用同目录或 bin/ 子目录，或添加到系统 PATH。")
-		}).Style(mygostyle.Width(mygostyle.Fill), mygostyle.TextColor(mygostyle.Palette.TextMuted))
+		}).Style(tokens.FillWidth, mygostyle.TextColor(mygostyle.Palette.TextMuted))
 		ui.Text("macOS").Style(mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 
-		components.CodeBlock("brew install ffmpeg", codeBockOption).Key("macos-install").Style(mygostyle.Width(mygostyle.Fill)).Label("macOS 安装命令")
+		components.CodeBlock("brew install ffmpeg", codeBockOption).Key("macos-install").Style(tokens.FillWidth).Label("macOS 安装命令")
 		ui.Text("Linux").Style(mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 		components.Muted("Debian / Ubuntu")
-		components.CodeBlock("sudo apt install ffmpeg", codeBockOption).Key("apt-install").Style(mygostyle.Width(mygostyle.Fill)).Label("Debian / Ubuntu 安装命令")
+		components.CodeBlock("sudo apt install ffmpeg", codeBockOption).Key("apt-install").Style(tokens.FillWidth).Label("Debian / Ubuntu 安装命令")
 		components.Muted("Fedora / Rocky / Centos")
-		components.CodeBlock("sudo dnf install ffmpeg", codeBockOption).Key("dnf-install").Style(mygostyle.Width(mygostyle.Fill)).Label("Fedora 安装命令")
+		components.CodeBlock("sudo dnf install ffmpeg", codeBockOption).Key("dnf-install").Style(tokens.FillWidth).Label("Fedora 安装命令")
 	})
 }
 

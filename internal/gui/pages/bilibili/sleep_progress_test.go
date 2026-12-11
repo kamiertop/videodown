@@ -3,7 +3,6 @@ package bilibili
 import (
 	"testing"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	bilidownload "github.com/kamiertop/videodown/bilibili/download"
@@ -17,7 +16,7 @@ func TestSleepIndicatorStaysBelowProgressBar(t *testing.T) {
 	progress := bilidownload.Progress{Phase: "sleep", SleepTotal: 10, SleepRemaining: 3}
 	test := ui.NewTester(func() {
 		tokens.UseTheme()
-		ui.Column().Style(s.Width(s.Fill)).Children(func() {
+		ui.Column().Style(tokens.FillWidth).Children(func() {
 			ui.Text("卡片标题")
 			downloadProgress(progress)
 		})

@@ -91,7 +91,7 @@ func (s *State) Layout(path func() string, navigate func(string), content func()
 		ui.Column().Key("rail").Label("哔哩哔哩导航").Style(tokens.PlatformRail).Children(func() {
 			components.PlatformRailHeading("B 站")
 			components.ScrollArea(s.scroll("menu"), components.ScrollAreaOptions{}, func() {
-				ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(6)).Children(func() {
+				ui.Column().Style(tokens.FillWidth, mygostyle.Gap(6)).Children(func() {
 					names := []string{"download", "user", "play", "star", "history", "clock"}
 					labels := []string{"下载", "UP 主", "动态", "收藏 / 合集", "播放历史", "下载历史"}
 					for i, item := range p.Sections()[:6] {
@@ -111,7 +111,7 @@ func (s *State) Layout(path func() string, navigate func(string), content func()
 				return ""
 			}, func(face string) {
 				if face != "" {
-					ui.Column().Key("account-avatar").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Align(mygostyle.Center), mygostyle.Gap(4)).Children(func() { s.image(face, 32, 32, true) })
+					ui.Column().Key("account-avatar").Style(tokens.FillWidth, mygostyle.Align(mygostyle.Center), mygostyle.Gap(4)).Children(func() { s.image(face, 32, 32, true) })
 				}
 			})
 			navButton("账号", "账号", "user", func() bool { return section.Get() == "profile" }, func() { navigate("/bilibili/profile") })
@@ -145,7 +145,7 @@ func (s *State) Form(path string, navigate func(string), goBack func()) {
 		// download、history 与 up 自管内容滚动：up 的工具栏固定在顶部，
 		// 仅关注列表在面板内滚动；up 的深层路由（UP 主主页）走下面的 detail 分支。
 		if section == "download" || section == "history" || section == "up" && !detail {
-			ui.Column().Key(path).Style(tokens.FillPane, tokens.PageContent, mygostyle.FontSize(tokens.Body())).Children(func() {
+			ui.Column().Key(path).Style(tokens.FullFill, tokens.PageContent, mygostyle.FontSize(tokens.Body())).Children(func() {
 				switch section {
 				case "history":
 					s.watchHistorySearch()
@@ -160,20 +160,20 @@ func (s *State) Form(path string, navigate func(string), goBack func()) {
 			return
 		}
 		if detail {
-			ui.Column().Key(path).Style(tokens.FillPane, tokens.PageContent, mygostyle.FontSize(tokens.Body())).Children(func() {
+			ui.Column().Key(path).Style(tokens.FullFill, tokens.PageContent, mygostyle.FontSize(tokens.Body())).Children(func() {
 				s.authorRoute(mid, navigate, goBack)
 			})
 
 			return
 		}
 		ui.Show(detail, func() {
-			ui.Column().Key(path).Style(tokens.FillPane, tokens.PageContent, mygostyle.FontSize(tokens.Body())).Children(func() {
+			ui.Column().Key(path).Style(tokens.FullFill, tokens.PageContent, mygostyle.FontSize(tokens.Body())).Children(func() {
 				s.authorRoute(mid, navigate, goBack)
 			})
 		})
 		components.ScrollArea(s.scroll(path), components.ScrollAreaOptions{}, func() {
 			height := c.Size()
-			body := ui.Column().Key(section).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MinHeight(func() mygostyle.Length {
+			body := ui.Column().Key(section).Style(tokens.FillWidth, mygostyle.MinHeight(func() mygostyle.Length {
 				return mygostyle.Px(max(0, height.Get().Height-tokens.TitlebarHeight-2*tokens.BorderWidth))
 			}), tokens.PageContent, mygostyle.FontSize(tokens.Body()))
 			body.Children(func() {

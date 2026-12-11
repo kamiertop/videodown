@@ -137,14 +137,14 @@ func (s *State) authorsPage(navigate func(string)) {
 		type authorCardData struct {
 			uid, name, signature, avatar string
 		}
-		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+		ui.Column().Style(tokens.FillWidth, mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
 			columnsStyle := func() mygostyle.Attr {
 				width := c.Size().Get().Width
 				columns := max(1, min(tokens.AuthorGridMaxColumns, int((width-tokens.PlatformNavWidth-2*tokens.PagePadding)/tokens.AuthorCardMinWidth)))
 
 				return mygostyle.Columns(mygostyle.Repeat(columns, mygostyle.Fr(1)))
 			}
-			ui.Box().Style(mygostyle.Dynamic(columnsStyle), mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+			ui.Box().Style(mygostyle.Dynamic(columnsStyle), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
 				ui.For(func() []authorCardData {
 					s.resourceRevision.Get()
 					if strings.TrimSpace(s.followSearchInput.Get()) != "" {
@@ -211,7 +211,7 @@ func (s *State) authorCard(uid, name, signature, avatar string, navigate func(st
 	card.Style(mygostyle.Hover(mygostyle.Background(mygostyle.Palette.SurfaceHover)))
 	card.Children(func() {
 		s.image(avatar, tokens.AuthorAvatarSize, tokens.AuthorAvatarSize, true)
-		ui.Text(name).Style(mygostyle.Width(mygostyle.Fill), mygostyle.TextAlign(mygostyle.Center), mygostyle.MaxLines(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+		ui.Text(name).Style(tokens.FillWidth, mygostyle.TextAlign(mygostyle.Center), mygostyle.MaxLines(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 		caption(signature)
 	}).OnClick(func() { navigate("/douyin/user/" + url.PathEscape(uid)) })
 }

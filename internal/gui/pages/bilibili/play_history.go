@@ -201,7 +201,7 @@ func (s *State) playHistoryVideos(navigate func(string)) {
 		return
 	}
 	if s.play.items.Error != "" {
-		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceLarge)).Children(func() {
+		ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceLarge)).Children(func() {
 			s.errorRow(s.play.items.Error, func() { s.loadPlayHistory(false) })
 		})
 
@@ -213,11 +213,11 @@ func (s *State) playHistoryVideos(navigate func(string)) {
 	}
 	components.ScrollArea(s.scroll("play-history-videos"), components.ScrollAreaOptions{}, func() {
 		ui.Column().Style(
-			mygostyle.Width(mygostyle.Fill),
+			tokens.FillWidth,
 			mygostyle.Padding(tokens.SpaceMedium, tokens.ScrollbarGutter, tokens.SpaceMedium, tokens.SpaceMedium),
 			mygostyle.Gap(tokens.SpaceMedium),
 		).Children(func() {
-			ui.Box().Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(false), mygostyle.Fr(1))) }), mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+			ui.Box().Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(false), mygostyle.Fr(1))) }), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
 				for _, item := range items {
 					s.mediaCardWithSelection(item.History.Bvid, playHistoryTitle(item), item.Cover,
 						item.AuthorName, playHistoryDuration(item), 0, 0, item.ViewAt, uint64(max(int64(0), item.AuthorMid)), navigate,

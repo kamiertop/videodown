@@ -21,7 +21,7 @@ type ThumbnailOptions struct {
 func Thumbnail(opts ThumbnailOptions, bitmap func() *ui.Bitmap, onVisible func()) {
 	frame := ui.Box().Style(tokens.ImageFrame, s.Radius(opts.Radius))
 	if opts.Width == 0 {
-		frame.Style(s.Width(s.Fill), s.AspectRatio(opts.AspectRatio))
+		frame.Style(tokens.FillWidth, s.AspectRatio(opts.AspectRatio))
 	} else {
 		frame.Style(s.Width(opts.Width), s.Height(opts.Height))
 	}

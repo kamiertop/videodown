@@ -5,18 +5,39 @@ import s "github.com/egoist/mygo/style"
 // 命名样式包：总是同时出现的一组属性，声明一次，由所有用到它的元素共享。
 // 属性按顺序合并，后出现的覆盖先出现的，所以样式包可以和元素自己的 Style 属性组合。
 
-// FlexFill 让元素占用剩余空间，宽高最小值均为零。
-var FlexFill = s.Of(s.Grow(1), s.MinWidth(0), s.MinHeight(0))
+// ---- 尺寸原语 ----
+// 两个家族，区别在“尺寸从哪来”：
+//   Full*：Width/Height(Fill)，即父元素内容框的 100%；
+//   Flex*：Grow(1)，即平分主轴的剩余空间。
+// 两家都必须配 MinWidth(0)/MinHeight(0)。mygo 和 CSS 一样，flex 子项的默认最小尺寸是
+// “指定尺寸与内容尺寸中较小的那个”，不归零的话，旁边一旦有兄弟元素，Fill 项不会让位、
+// Grow 项缩不到比内容小——实测 Width(Fill) 的项会把兄弟挤出容器，加上 MinWidth(0) 才会让位。
+// 所以 Fill + Min(0) 这一对只在这里写一次，页面里直接用下面的名字，不要再手拆开写。
 
-// FlexFillX 和 FlexFillY 用于横排、竖排中允许收缩的弹性子元素
+// FillWidth / FillHeight 是裸的 100%，不带“可以缩小”：给不需要让位的元素用
+// （grid 单元格里的项、独生子），或作为 Full* 的原料。
+var (
+	FillWidth  = s.Width(s.Fill)
+	FillHeight = s.Height(s.Fill)
+)
+
+// Full* 撑满父元素，并允许在需要时缩到比这更小。
+var (
+	FullWidth  = s.Of(FillWidth, s.MinWidth(0))
+	FullHeight = s.Of(FillHeight, s.MinHeight(0))
+	FullFill   = s.Of(FullWidth, FullHeight)
+)
+
+// Flex* 占据主轴的剩余空间，并允许缩到比内容小；X / Y 指明哪条轴是主轴。
 var (
 	FlexFillX = s.Of(s.Grow(1), s.MinWidth(0))
 	FlexFillY = s.Of(s.Grow(1), s.MinHeight(0))
+	FlexFill  = s.Of(s.Grow(1), s.MinWidth(0), s.MinHeight(0))
 )
 
 // PlatformColumns 固定侧栏宽度，剩余宽度留给内容区。
 var PlatformColumns = s.Of(
-	FullFill, s.MinHeight(0),
+	FullFill,
 	s.Columns(s.Tracks(s.Fixed(PlatformNavWidth), s.Fr(1))),
 	s.Rows(s.Tracks(s.Fr(1))),
 )
@@ -34,8 +55,6 @@ var (
 	)
 )
 
-var FullFill = s.Of(FillWidth, s.Height(s.Fill))
-
 // MutedMeta 是一行次要信息：单行、元信息字号、弱化颜色。字号跟随窗口的文字缩放
 // （见 Font），所以它在窗口内按需创建，而不是包级变量。
 func MutedMeta() s.Attr {
@@ -46,15 +65,6 @@ func MutedMeta() s.Attr {
 func Metadata() s.Attr {
 	return s.Of(s.FontSize(Font(FontMeta)), s.TextColor(s.Palette.TextMuted))
 }
-
-// FullWidth fills the parent while allowing a flex item to shrink.
-var FullWidth = s.Of(FillWidth, s.MinWidth(0))
-
-// FillPane fills both axes without reserving intrinsic space.
-var FillPane = s.Of(FullWidth, s.Height(s.Fill), s.MinHeight(0))
-
-// FillWidth With(Fill)
-var FillWidth = s.Width(s.Fill)
 
 var Center = s.Of(s.Align(s.Center), s.Justify(s.Center))
 

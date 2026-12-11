@@ -140,24 +140,24 @@ func (s *Shell) closeDialogs() {
 			if state.Error != "" {
 				components.Muted(state.Error)
 			}
-			ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Radius(tokens.RadiusMenu), mygostyle.Gap(8)).
+			ui.Column().Style(tokens.FillWidth, mygostyle.Radius(tokens.RadiusMenu), mygostyle.Gap(8)).
 				Children(func() {
 					label := "最小化到托盘"
 					if state.Prompt == closing.ConfirmTasks {
 						label = "最小化到托盘，继续下载"
 					}
 					components.Button(label, components.ButtonOptions{Variant: components.ButtonOutline, Disabled: s.tray == nil || state.Saving}).Key("hide").
-						Style(mygostyle.Width(mygostyle.Fill), mygostyle.Radius(tokens.RadiusMenu)).
+						Style(tokens.FillWidth, mygostyle.Radius(tokens.RadiusMenu)).
 						OnClick(func() { s.chooseClose(true) })
 					label = "退出程序"
 					if state.Prompt == closing.ConfirmTasks {
 						label = "仍要退出"
 					}
 					components.Button(label, components.ButtonOptions{Variant: components.ButtonGhost, Loading: state.Saving}).Key("exit").
-						Style(mygostyle.Width(mygostyle.Fill), mygostyle.Radius(tokens.RadiusMenu)).
+						Style(tokens.FillWidth, mygostyle.Radius(tokens.RadiusMenu)).
 						OnClick(func() { s.chooseClose(false) })
 					components.Button("取消", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: state.Saving}).Key("cancel").
-						Style(mygostyle.Width(mygostyle.Fill), mygostyle.Radius(tokens.RadiusMenu)).
+						Style(tokens.FillWidth, mygostyle.Radius(tokens.RadiusMenu)).
 						OnClick(func() { open.Set(false); state.Remember = false })
 				})
 		})

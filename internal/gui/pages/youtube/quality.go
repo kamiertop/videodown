@@ -50,7 +50,7 @@ func qualitySelect(value *int, formats []yt.Format, compactWidth float32, contro
 	}
 	components.SelectPopup(sel, func(panel ui.Element) {
 		panel.Label(popupLabel).Style(mygostyle.Width(compactWidth), mygostyle.Radius(tokens.RadiusMenu))
-		ui.ScrollView().Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxHeight(320)).Children(func() {
+		ui.ScrollView().Style(tokens.FillWidth, mygostyle.MaxHeight(320)).Children(func() {
 			for _, format := range formats {
 				row := components.SelectItem(sel, format.ID, selected)
 				row.Label(format.Label).Style(tokens.FullWidth, mygostyle.Padding(8), mygostyle.Gap(8), mygostyle.Align(mygostyle.Center), mygostyle.Radius(tokens.RadiusControl))
@@ -59,7 +59,7 @@ func qualitySelect(value *int, formats []yt.Format, compactWidth float32, contro
 					ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(3)).Children(func() {
 						ui.Text(heading).Style(tokens.MediaTitle)
 						if details != "" {
-							ui.Text(details).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxLines(3), tokens.Metadata())
+							ui.Text(details).Style(tokens.FillWidth, mygostyle.MaxLines(3), tokens.Metadata())
 						}
 					})
 				})

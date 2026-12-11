@@ -8,6 +8,7 @@ import (
 
 	dyapi "github.com/kamiertop/videodown/douyin/api"
 	"github.com/kamiertop/videodown/douyin/model"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 // TestSectionBackNavigationReusesData pins the reported flow: visiting
@@ -130,7 +131,7 @@ func TestHistoryBackNavigationSkipsReload(t *testing.T) {
 func layOutScroll(state *ui.ScrollState, y float32) {
 	state.ScrollTo(0, y)
 	test := ui.NewTester(func() {
-		ui.ScrollView().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill)).TrackScroll(state).Children(func() {
+		ui.ScrollView().Style(tokens.FillWidth, tokens.FillHeight).TrackScroll(state).Children(func() {
 			ui.Box().Style(mygostyle.Height(1200), mygostyle.NoShrink(true))
 		})
 	}, 240, 160)

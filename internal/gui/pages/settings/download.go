@@ -35,7 +35,7 @@ func (s *State) downloadSettings(w Services) {
 			return fmt.Sprintf("每个视频下载完成后随机休眠 [0-%d] 秒", int(value.Get()))
 		}).
 			Style(mygostyle.TextColor(mygostyle.Palette.TextMuted))
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(12)).Children(func() {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Gap(12)).Children(func() {
 			components.Slider(sliderValue, components.SliderOptions{Label: "下载后休眠滑块", Min: 0, Max: 600, Step: 5}).
 				Key("sleep").Style(tokens.FlexFillX).OnChange(func() { save(sliderValue.Get()) })
 			components.NumberInput(value, components.NumberInputOptions{Label: "下载后休眠秒数", Min: 0, Max: 3600, Step: 1}).
@@ -52,7 +52,7 @@ func presets(value *ui.Signal[float64], values []int, key string, save func(floa
 	if columns > 6 {
 		columns = 5
 	}
-	ui.Box().Key(key+"-presets").Style(mygostyle.Columns(mygostyle.Repeat(columns, mygostyle.Fr(1))), mygostyle.Width(mygostyle.Fill),
+	ui.Box().Key(key+"-presets").Style(mygostyle.Columns(mygostyle.Repeat(columns, mygostyle.Fr(1))), tokens.FillWidth,
 		mygostyle.AlignSelf(mygostyle.Stretch), mygostyle.Radius(tokens.RadiusMenu), mygostyle.BorderWidth(tokens.BorderWidth),
 		mygostyle.BorderColor(mygostyle.Palette.Border), mygostyle.Background(mygostyle.Palette.Surface), mygostyle.Padding(4), mygostyle.Gap(4)).
 		Role(ui.RoleGroup).Label("休眠快捷选项").FocusGroup(ui.Horizontal).Children(func() {

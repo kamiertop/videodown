@@ -16,7 +16,7 @@ func (s *State) videoCard(v model.AwemeItem, navigate func(string)) {
 	card := ui.ButtonBase().Label("选择抖音作品：" + title(v)).Style(tokens.MediaCard).FocusRing(true)
 
 	card.Children(func() {
-		ui.Box().Label("抖音作品封面").Style(mygostyle.Width(mygostyle.Fill), mygostyle.AspectRatio(tokens.DouyinMediaAspectRatio), mygostyle.NoShrink(true), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
+		ui.Box().Label("抖音作品封面").Style(tokens.FillWidth, mygostyle.AspectRatio(tokens.DouyinMediaAspectRatio), mygostyle.NoShrink(true), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
 			s.imageWithAspect(cover(v), 0, 0, false, tokens.RadiusMedia, tokens.DouyinMediaAspectRatio)
 			if v.IsTop != 0 {
 				ui.Text("置顶").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.InsetStart(tokens.SpaceSmall), mygostyle.Top(tokens.SpaceSmall), mygostyle.Padding(3, 6), mygostyle.Radius(tokens.RadiusChrome), mygostyle.Background(mygostyle.Palette.Selection), mygostyle.TextColor(mygostyle.Palette.Accent), mygostyle.FontSize(tokens.Font(tokens.FontMeta)))
@@ -34,7 +34,7 @@ func (s *State) videoCard(v model.AwemeItem, navigate func(string)) {
 					icon, label = assets.DouyinLivePhoto, "动图"
 				}
 				ui.Box().Label(label).
-					Style(mygostyle.Position(mygostyle.Absolute), mygostyle.InsetEnd(tokens.SpaceSmall), mygostyle.Top(tokens.SpaceSmall), mygostyle.Width(tokens.DouyinMediaBadgeSize), mygostyle.Height(tokens.DouyinMediaBadgeSize), mygostyle.Radius(tokens.RadiusControl), mygostyle.Background(mygostyle.RGB(0, 0, 0).Alpha(.55)), mygostyle.BorderWidth(1), mygostyle.BorderColor(mygostyle.RGB(255, 255, 255).Alpha(.2)), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).
+					Style(mygostyle.Position(mygostyle.Absolute), mygostyle.InsetEnd(tokens.SpaceSmall), mygostyle.Top(tokens.SpaceSmall), mygostyle.Width(tokens.DouyinMediaBadgeSize), mygostyle.Height(tokens.DouyinMediaBadgeSize), mygostyle.Radius(tokens.RadiusControl), mygostyle.Background(mygostyle.RGB(0, 0, 0).Alpha(.55)), mygostyle.BorderWidth(1), mygostyle.BorderColor(mygostyle.RGB(255, 255, 255).Alpha(.2)), tokens.Center).
 					Children(func() {
 						ui.Icon(icon).Style(mygostyle.Width(tokens.DouyinMediaBadgeIconSize), mygostyle.Height(tokens.DouyinMediaBadgeIconSize), mygostyle.TextColor(mygostyle.RGB(255, 255, 255)))
 					})

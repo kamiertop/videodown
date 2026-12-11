@@ -211,7 +211,7 @@ func (s *Shell) view() {
 
 	c.Root().Style(mygostyle.Background(mygostyle.Palette.Background), mygostyle.Radius(radius), mygostyle.Overflow(mygostyle.Clip), mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(mygostyle.Palette.Border.Alpha(0.5)))
 	ui.Column().
-		Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill)).
+		Style(tokens.FillWidth, tokens.FillHeight).
 		Children(func() {
 			s.titleBar()
 			s.content()

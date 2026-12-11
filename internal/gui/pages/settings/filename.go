@@ -57,7 +57,7 @@ var filenameGroupingRules = []filenameGroupingRule{
 	{"date", "下载日期"},
 }
 
-var filenameChoices = mygostyle.Of(mygostyle.Width(mygostyle.Fill), mygostyle.Wrap(true), mygostyle.Gap(8))
+var filenameChoices = mygostyle.Of(tokens.FillWidth, mygostyle.Wrap(true), mygostyle.Gap(8))
 
 func (s *State) filenameSettings(w Services) {
 	template := ui.NewSignal(s.Config.Filename)
@@ -67,7 +67,7 @@ func (s *State) filenameSettings(w Services) {
 	settingCard("", "file-text", func() {
 		ui.Text("选择文件名内容").Style(mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 		ui.Box().
-			Style(mygostyle.Width(mygostyle.Fill), mygostyle.Columns(mygostyle.Repeat(2, mygostyle.Fr(1))), mygostyle.Gap(8)).
+			Style(tokens.FillWidth, mygostyle.Columns(mygostyle.Repeat(2, mygostyle.Fr(1))), mygostyle.Gap(8)).
 			Children(func() {
 				ui.For(filenameFields,
 					func(field filenameField) string { return field.token },
@@ -115,14 +115,14 @@ func (s *State) filenameSettings(w Services) {
 		})
 		previewBox("文件名预览", func() string { return filenamePreview(template.Get()) })
 		components.Muted("超长文件名处理：超过 200 字节时自动改用视频 ID 命名；抖音标题尾部的话题标签会先去除。")
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(12)).Children(func() {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Gap(12)).Children(func() {
 			ui.Text("直接编辑模板").Style(mygostyle.NoShrink(true), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 			field := components.TextInput(template, components.TextInputOptions{Label: "文件名模板", Placeholder: "{title}", Disabled: w.SettingsBusy})
 			field.Key("filename").Style(tokens.FlexFillX)
 			field.OnChange(func() { s.Config.Filename = template.Get() }).OnSubmit(func() { s.saveFilename(w) })
 		})
 		ui.Column().
-			Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(16), mygostyle.Gap(16), mygostyle.Radius(tokens.RadiusPanel), mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(mygostyle.Palette.
+			Style(tokens.FillWidth, mygostyle.Padding(16), mygostyle.Gap(16), mygostyle.Radius(tokens.RadiusPanel), mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(mygostyle.Palette.
 				Border)).
 			Children(func() {
 				insetToggle("目录分组规则", "选择下载文件的目录组织方式", &s.Config.Grouping, w.SettingsBusy, func() { grouping.Set(s.Config.Grouping) })
@@ -147,7 +147,7 @@ func (s *State) filenameSettings(w Services) {
 				})
 			})
 		components.Button("保存模板", components.ButtonOptions{Loading: w.SettingsBusy}).Key("save-template").
-			Style(mygostyle.Radius(tokens.RadiusMenu), mygostyle.Width(mygostyle.Fill)).
+			Style(mygostyle.Radius(tokens.RadiusMenu), tokens.FillWidth).
 			OnClick(func() { s.saveFilename(w) })
 	})
 }
@@ -169,9 +169,9 @@ func (s *State) toggleFilenameField(token string) {
 }
 
 func previewBox[V ui.StringValue](label string, value V) {
-	ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(16), mygostyle.Gap(8), mygostyle.Radius(tokens.RadiusPanel), mygostyle.Background(mygostyle.Palette.Background), mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(mygostyle.Palette.Border)).Children(func() {
+	ui.Column().Style(tokens.FillWidth, mygostyle.Padding(16), mygostyle.Gap(8), mygostyle.Radius(tokens.RadiusPanel), mygostyle.Background(mygostyle.Palette.Background), mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(mygostyle.Palette.Border)).Children(func() {
 		components.Muted(label)
-		ui.Text(value).Style(mygostyle.Width(mygostyle.Fill), mygostyle.TextColor(mygostyle.Palette.Accent))
+		ui.Text(value).Style(tokens.FillWidth, mygostyle.TextColor(mygostyle.Palette.Accent))
 	})
 }
 

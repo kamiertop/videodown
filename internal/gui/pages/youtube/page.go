@@ -34,7 +34,7 @@ func (s *State) Form(path string, scroll *ui.ScrollState) {
 	}
 	ui.Column().
 		Label("YouTube 下载页面").
-		Style(tokens.FillPane, tokens.PageContent).
+		Style(tokens.FullFill, tokens.PageContent).
 		Children(func() {
 			ui.Row().Label("YouTube 视频输入栏").Style(tokens.Toolbar, mygostyle.MinWidth(0), tokens.PanelSurface).
 				Children(func() {
@@ -72,9 +72,9 @@ func (s *State) downloadCard() {
 			}
 		})
 		ui.Column().Style(tokens.FlexFillX, mygostyle.MinHeight(81), mygostyle.Gap(4)).Children(func() {
-			ui.Column().Style(tokens.FlexFill, mygostyle.Width(mygostyle.Fill), mygostyle.Gap(4)).Children(func() {
-				ui.Text(s.video.Title).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxLines(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold))).Tooltip(s.video.Title)
-				ui.Textf("%s · %s", s.video.Author, s.video.Duration.Round(1e9)).Style(mygostyle.Width(mygostyle.Fill), tokens.MutedMeta())
+			ui.Column().Style(tokens.FlexFill, tokens.FillWidth, mygostyle.Gap(4)).Children(func() {
+				ui.Text(s.video.Title).Style(tokens.FillWidth, mygostyle.MaxLines(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold))).Tooltip(s.video.Title)
+				ui.Textf("%s · %s", s.video.Author, s.video.Duration.Round(1e9)).Style(tokens.FillWidth, tokens.MutedMeta())
 			})
 			ui.Row().Key("actions").
 				Style(tokens.FullWidth, mygostyle.NoShrink(true), mygostyle.Wrap(true), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Align(mygostyle.Center)).

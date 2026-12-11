@@ -8,8 +8,8 @@ import (
 )
 
 var platformNavButton = s.Of(
-	s.Width(s.Fill), s.Height(tokens.PlatformNavItemHeight),
-	s.Direction(s.Vertical), s.Align(s.Center), s.Justify(s.Center),
+	tokens.FillWidth, s.Height(tokens.PlatformNavItemHeight),
+	s.Direction(s.Vertical), tokens.Center,
 	s.Gap(7), s.Padding(4), s.BorderWidth(tokens.BorderWidth),
 	s.BorderColor(s.Palette.Border), s.Background(s.Palette.Background),
 )

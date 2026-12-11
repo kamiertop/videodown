@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/internal/gui/icons"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 // ScrollAreaOptions configure a ScrollArea.
@@ -35,15 +36,15 @@ func ScrollArea(state *ui.ScrollState, opts ScrollAreaOptions, children func()) 
 func Disclosure(title func() string, open *ui.Signal[bool], content func()) ui.Element {
 	c := ui.Current()
 
-	return ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+	return ui.Column().Style(tokens.FullWidth, s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
 		ui.ButtonBase().Key("header").Label(title).Expanded(open).FocusRing(true).
-			Style(s.Width(s.Fill), s.MinWidth(0), s.Align(s.Center), s.Hover(s.Background(s.Palette.SurfaceHover)),
+			Style(tokens.FullWidth, s.Align(s.Center), s.Hover(s.Background(s.Palette.SurfaceHover)),
 				s.Dynamic(func() s.Attr {
 					space := c.Theme().Space(2)
 					return s.Of(s.Padding(space), s.Gap(space))
 				})).
 			Children(func() {
-				ui.Text(title).Style(s.Grow(1), s.MinWidth(0))
+				ui.Text(title).Style(tokens.FlexFillX)
 				ui.Icon(func() *ui.SVG {
 					if open.Get() {
 						return icons.Must("chevron-down")
@@ -53,7 +54,7 @@ func Disclosure(title func() string, open *ui.Signal[bool], content func()) ui.E
 				}).Style(s.Width(16), s.Height(16), s.NoShrink(true))
 			}).OnClick(func() { open.Update(func(v bool) bool { return !v }) })
 		ui.Show(open, func() {
-			ui.Column().Key("body").Style(s.Width(s.Fill), s.MinWidth(0),
+			ui.Column().Key("body").Style(tokens.FullWidth,
 				s.Dynamic(func() s.Attr { return s.Padding(c.Theme().Space(2)) })).Children(content)
 		})
 	})

@@ -62,6 +62,46 @@ func TestPlatformColumnsFillTheirCells(t *testing.T) {
 	requireRect(t, tester, "PANE-TEXT", ui.Rect{X: PlatformNavWidth, W: w - PlatformNavWidth, H: h})
 }
 
+// TestFullPacksYieldToSiblings pins why Full* carry MinWidth(0)/MinHeight(0):
+// a flex item's default minimum is the lesser of its given size and its
+// content, so a Width(Fill) item keeps its 100% and pushes a sibling out of
+// the row; with the minimum at 0 it shrinks to make room. Dropping the mins
+// from these packs as "redundant with Fill" brings that back.
+func TestFullPacksYieldToSiblings(t *testing.T) {
+	tester := ui.NewTester(func() {
+		UseTheme()
+		ui.Row().Style(s.Width(200), s.Height(100)).Children(func() {
+			ui.Column().Label("wide").Style(FullWidth).Children(func() {
+				ui.Text("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA").Style(s.NoWrap(true))
+			})
+			ui.Box().Label("fixed").Style(s.Width(50), s.Height(s.Fill))
+		})
+	}, 200, 100)
+	tester.Frame()
+	// A Row centers its items across the axis by default, so only the
+	// horizontal facts are pinned: the Fill item gave up 50 to the sibling.
+	wide, _ := tester.Find("wide")
+	fixed, _ := tester.Find("fixed")
+	if !near(wide.W, 150) || !near(fixed.X, 150) || !near(fixed.W, 50) {
+		t.Errorf("wide shows at %v and fixed at %v, want wide 150 wide and fixed at x=150", wide, fixed)
+	}
+
+	tester = ui.NewTester(func() {
+		UseTheme()
+		ui.Column().Style(s.Width(200), s.Height(100)).Children(func() {
+			ui.Box().Label("tall").Style(FullFill).Children(func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(400))
+			})
+			ui.Box().Label("foot").Style(s.Width(s.Fill), s.Height(50))
+		})
+	}, 200, 100)
+	tester.Frame()
+	// Both items are Width(Fill), so their full rects are pinned: tall shrank
+	// from 100 to 50 above the foot.
+	requireRect(t, tester, "tall", ui.Rect{W: 200, H: 50})
+	requireRect(t, tester, "foot", ui.Rect{Y: 50, W: 200, H: 50})
+}
+
 // TestMediaCardFillsItsCell pins the video tile: it stretches to its grid cell
 // and may shrink below its content, as a MinWidth(0) says. A Width(0) there
 // made every card zero wide, with its text wrapping down the edge.

@@ -50,7 +50,7 @@ type historyRow struct {
 }
 
 func (s *State) historyPage(scroll *ui.ScrollState) {
-	ui.Column().Label("YouTube 下载历史页面").Style(tokens.FillPane, tokens.PageContent).Children(func() {
+	ui.Column().Label("YouTube 下载历史页面").Style(tokens.FullFill, tokens.PageContent).Children(func() {
 		search := s.historyQuery
 		applied := ui.NewSignal(strings.TrimSpace(search.Peek()))
 		var cancel func()
@@ -115,7 +115,7 @@ func (s *State) historyPage(scroll *ui.ScrollState) {
 				components.Button("清除搜索", components.ButtonOptions{Variant: components.ButtonGhost}).Key("clear-search").Style(mygostyle.Shrink(0)).Disabled(func() bool { return search.Get() == "" }).OnClick(func() { search.Set("") })
 			})
 		ui.Show(func() bool { return s.actionError.Get() != "" }, func() {
-			ui.Text(s.actionError).Style(mygostyle.Width(mygostyle.Fill), mygostyle.FontSize(tokens.Font(tokens.FontMeta)), mygostyle.TextColor(mygostyle.Palette.Danger))
+			ui.Text(s.actionError).Style(tokens.FillWidth, mygostyle.FontSize(tokens.Font(tokens.FontMeta)), mygostyle.TextColor(mygostyle.Palette.Danger))
 		})
 		components.ScrollArea(scroll, components.ScrollAreaOptions{}, func() {
 			ui.Show(func() bool { return len(rows.Get()) != 0 }, func() {
@@ -131,7 +131,7 @@ func (s *State) historyPage(scroll *ui.ScrollState) {
 					}
 
 					return "暂无下载记录"
-				}).Style(mygostyle.Width(mygostyle.Fill), mygostyle.FontSize(tokens.Body()), mygostyle.LineHeight(tokens.LineHeight), mygostyle.TextColor(mygostyle.Palette.TextMuted))
+				}).Style(tokens.FillWidth, mygostyle.FontSize(tokens.Body()), mygostyle.LineHeight(tokens.LineHeight), mygostyle.TextColor(mygostyle.Palette.TextMuted))
 			})
 		}).Key("history-scroll").Style(tokens.FlexFill)
 	})
@@ -188,7 +188,7 @@ func (s *State) historyCard(item yt.History, divider func() bool) {
 			if path == "" {
 				path = "未记录保存路径"
 			}
-			ui.Text(path).Style(mygostyle.Width(mygostyle.Fill), tokens.MutedMeta()).Tooltip(path)
+			ui.Text(path).Style(tokens.FillWidth, tokens.MutedMeta()).Tooltip(path)
 		})
 	})
 }

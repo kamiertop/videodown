@@ -14,11 +14,11 @@ func (s *State) aboutSettings() {
 	// One page root keeps the settings form's Gap from adding space between
 	// these sections. Card spacing and the footer margin are controlled here.
 	c := ui.Current()
-	ui.Column().Style(mygostyle.Width(mygostyle.Fill)).Children(func() {
+	ui.Column().Style(tokens.FillWidth).Children(func() {
 		ui.Column().
-			Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(20)).
+			Style(tokens.FillWidth, mygostyle.Gap(20)).
 			Children(func() {
-				ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Align(mygostyle.Center), mygostyle.Gap(4)).
+				ui.Column().Style(tokens.FillWidth, mygostyle.Align(mygostyle.Center), mygostyle.Gap(4)).
 					Children(
 						func() {
 							ui.Image(assets.AppIcon).Style(mygostyle.Width(80), mygostyle.Height(80))
@@ -39,7 +39,7 @@ func (s *State) aboutSettings() {
 				})
 			})
 		ui.Column().
-			Style(mygostyle.Width(mygostyle.Fill), mygostyle.Align(mygostyle.Center), mygostyle.Margin(4, 0, 0, 0)).
+			Style(tokens.FillWidth, mygostyle.Align(mygostyle.Center), mygostyle.Margin(4, 0, 0, 0)).
 			Children(func() {
 				components.Button("GitHub", components.ButtonOptions{Variant: components.ButtonGhost, Icon: assets.GitHub}).Key("source").
 					OnClick(func() { c.OpenURL(assets.RepositoryURL) })

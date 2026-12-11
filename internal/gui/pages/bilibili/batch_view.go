@@ -97,7 +97,7 @@ func (s *State) batchDownloadCardBody(b *batchSession) {
 				components.CompactDownloadButton("关闭", components.ButtonOptions{Variant: components.ButtonGhost, Label: fmt.Sprintf("关闭批量：%d", b.ID)}).OnClick(func() { s.dismissBatch(b) })
 			}
 		})
-		ui.Row().Key("summary").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Wrap(true), mygostyle.Padding(0, tokens.SpaceMedium, tokens.SpaceSmall)).Children(func() {
+		ui.Row().Key("summary").Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall), mygostyle.Wrap(true), mygostyle.Padding(0, tokens.SpaceMedium, tokens.SpaceSmall)).Children(func() {
 			if b.Active && b.Status != "queued" {
 				components.Spinner(components.SpinnerOptions{Size: 14, LabelFunc: func() string { return batchStatus(b, liveProgress) }})
 			}
@@ -105,7 +105,7 @@ func (s *State) batchDownloadCardBody(b *batchSession) {
 			ui.Textf("已加载 %d/%d · 已完成 %d · 跳过 %d · 失败 %d", len(b.Items), max(b.Total, len(b.Items)), b.Done, b.Skipped, b.Failed).Style(tokens.Metadata())
 		})
 		disclosure.Panel(func(_ ui.Element) {
-			ui.Column().Key("items").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Padding(0, tokens.SpaceSmall, tokens.SpaceSmall)).Children(func() {
+			ui.Column().Key("items").Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall), mygostyle.Padding(0, tokens.SpaceSmall, tokens.SpaceSmall)).Children(func() {
 				if b.Error != "" {
 					s.errorRow(b.Error, nil)
 				}
@@ -115,12 +115,12 @@ func (s *State) batchDownloadCardBody(b *batchSession) {
 						continue
 					}
 					pending++
-					ui.Row().Key(index).Label(fmt.Sprintf("批量视频：%d:%s", b.ID, item.Task.Bvid)).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Radius(tokens.RadiusControl), mygostyle.Background(mygostyle.Palette.Background), mygostyle.Align(mygostyle.Start)).Children(func() {
+					ui.Row().Key(index).Label(fmt.Sprintf("批量视频：%d:%s", b.ID, item.Task.Bvid)).Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Radius(tokens.RadiusControl), mygostyle.Background(mygostyle.Palette.Background), mygostyle.Align(mygostyle.Start)).Children(func() {
 						s.image(item.Task.Cover, tokens.BatchItemCoverWidth, tokens.BatchItemCoverHeight, false)
 						ui.Column().Key("info").Style(tokens.FlexFillX, mygostyle.Gap(4)).Children(func() {
 							ui.Text(item.Task.Title).Style(tokens.MediaTitle)
 							if item.Error != "" {
-								ui.Text(item.Error).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxLines(2), mygostyle.TextColor(mygostyle.Palette.Danger), mygostyle.FontSize(tokens.Font(tokens.FontMeta)))
+								ui.Text(item.Error).Style(tokens.FillWidth, mygostyle.MaxLines(2), mygostyle.TextColor(mygostyle.Palette.Danger), mygostyle.FontSize(tokens.Font(tokens.FontMeta)))
 							} else if item.Status == "downloading" {
 								progress := item.progressSignal()
 								// The row changes shape once, from resolving to the first
