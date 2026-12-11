@@ -129,7 +129,6 @@ enable = [
     "nolintlint", # //nolint 指令本身要规范
     "unconvert", # 多余的类型转换
     "whitespace", # 块开头/结尾的多余空行
-    "wsl_v5", # [-A-] 空行规则；只开 return 前空行一条（见 settings.wsl_v5）
 
     "zerologlint", # [---] zerolog 忘记调用 .Send() / .Msg()
 
@@ -186,6 +185,9 @@ enable = [
 # ---- 评估过、有意不启用的（避免以后重复讨论）----
 # noctx：要求 exec.Command→CommandContext、db.Exec→ExecContext。本仓库没有贯穿
 # 的 context 传递链，开了只会逼出一堆 context.Background()。当前 13 个。
+# wsl_v5 / nlreturn（return 前空行）：小众风格，不采用。Go 标准库里 return 前有空行的只有 5%，
+# mygo 自己是 0.3%，Uber、Google 的 style guide 都没有这条规则。曾开过 wsl_v5 的 return 规则
+# （默认阈值下 67% 的 return 被插了空行），已去掉。函数之间的空行由 gofumpt 管。
 
 # 显式禁用：除 enable 之外的全部 linter，按字母序。default: none 时这个列表在语义上是冗余的
 # （不开也不会启用），它的作用是让每个 linter 都在本文件里出现且恰好一次——想启用某个，
@@ -228,7 +230,7 @@ disable = [
     "maintidx", # [F--] 函数的可维护性指数；设置
     "mnd", # [F--] 魔法数字；设置
     "nestif", # [F--] if 嵌套过深；设置
-    "nlreturn", # [FA-] return 和分支语句前要空行；需求已由 wsl_v5 的 return 规则覆盖，不重复开
+    "nlreturn", # [FA-] return 和分支语句前要空行；设置（小众风格，见上方“评估过”）
     "noctx", # [---] 缺少 context 传递（exec.Command、db.Exec 等）
     "noinlineerr", # [-A-] 禁止 if err := ...; err != nil 式的内联错误处理
     "nonamedreturns", # [---] 命名返回值；设置
@@ -245,6 +247,7 @@ disable = [
     "wastedassign", # [---] 无效赋值（与 ineffassign 重叠）
     "wrapcheck", # [---] 外部包返回的 error 应被包装；设置
     "wsl", # [FAD] 空行增删规则的 v4（已弃用，用 wsl_v5）；设置
+    "wsl_v5", # [-A-] 空行增删规则（whitespace 的更严格版）；设置（return 那条见上方“评估过”）
 ]
 
 [linters.settings]
@@ -423,15 +426,6 @@ comparison = true  # 用 == 比较 error 而非 errors.Is
 [linters.settings.whitespace]
 multi-if = false
 multi-func = false
-
-[linters.settings.wsl_v5]
-# 只开 return 前空行这一条。必须显式写 none：默认的 "default" 集会连各种 cuddle 规则
-# （赋值只能和赋件贴、if 上面只能有一句等）一起报，几百条，不是本项目要的。
-default = "none"
-enable = ["return"]
-# 块超过 2 行时才要求 return 前空行；1–2 行的小函数（x := f(); return x）不强制。
-# 设 0 = 只要有语句在 return 上面就一律要求。
-branch-max-lines = 2
 
 [linters.settings.copyloopvar]
 # 连 `y := x` 这种循环变量别名拷贝也报（Go 1.22+ 不再需要）。开启。
@@ -1220,7 +1214,6 @@ linters = [
     "nolintlint",
     "unconvert",
     "whitespace",
-    "wsl_v5",
 ]
 severity = "warning"
 
