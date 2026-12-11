@@ -8,6 +8,7 @@ type HistoryResponse struct {
 	StatusMsg  string        `json:"status_msg"`  // 状态信息，成功时为""
 	AwemeList  []HistoryItem `json:"aweme_list"`  // 观看历史列表
 }
+
 type HistoryItem struct {
 	Author      Author          `json:"author"`
 	AwemeId     string          `json:"aweme_id"`      // 视频ID

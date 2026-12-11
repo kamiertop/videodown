@@ -3,6 +3,9 @@ package douyin
 import (
 	"testing"
 
+	mygostyle "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
 	dyapi "github.com/kamiertop/videodown/douyin/api"
 	"github.com/kamiertop/videodown/douyin/model"
 )
@@ -31,7 +34,7 @@ func TestSectionBackNavigationReusesData(t *testing.T) {
 	}
 	s.dynamicFeed.videos.Loaded = true
 	s.dynamicFeed.videos.Data = videoPage{Items: testItems("dyn-1", "dyn-2"), Next: 10, More: true}
-	s.scroll("videos/dynamic").Y = 240
+	layOutScroll(s.scroll("videos/dynamic"), 240)
 
 	// 进入收藏：独立列表再次请求（数据不同），模拟完成。
 	s.enter("/douyin/favorite")
@@ -51,7 +54,7 @@ func TestSectionBackNavigationReusesData(t *testing.T) {
 		list.videos.Data.Items[0].AwemeId != "dyn-1" || !list.videos.Data.More {
 		t.Fatal("dynamic list was not restored in place")
 	}
-	if got := s.scroll("videos/dynamic").Y; got != 240 {
+	if got := s.scroll("videos/dynamic").Y(); got != 240 {
 		t.Fatalf("scroll position lost on back navigation: %.1f", got)
 	}
 
@@ -120,4 +123,16 @@ func TestHistoryBackNavigationSkipsReload(t *testing.T) {
 	if !s.history.Loaded || s.history.Data.Total != 3 {
 		t.Fatal("history state was dropped on back navigation")
 	}
+}
+
+// ScrollTo applies after layout. Mount enough content to measure the cached
+// position before testing route changes.
+func layOutScroll(state *ui.ScrollState, y float32) {
+	state.ScrollTo(0, y)
+	test := ui.NewTester(func() {
+		ui.ScrollView().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill)).TrackScroll(state).Children(func() {
+			ui.Box().Style(mygostyle.Height(1200), mygostyle.NoShrink(true))
+		})
+	}, 240, 160)
+	test.Frame()
 }

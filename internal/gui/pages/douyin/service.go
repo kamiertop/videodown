@@ -57,6 +57,7 @@ func (f *folderCatalog) sourceKind() string {
 	if f.kind == "series" {
 		return "collection"
 	}
+
 	return f.kind
 }
 
@@ -73,23 +74,28 @@ type listSection struct {
 }
 
 type State struct {
-	api                                    *dyapi.Douyin
-	backend                                *dyDownload.Service
-	runtime                                guiruntime.Runtime
-	apiMu                                  sync.Mutex
-	ctx                                    context.Context
-	cancel                                 context.CancelFunc
-	started, stopped                       bool
-	epoch                                  uint64
-	activePath                             string
-	profile                                resource[model.User]
-	cookie, link, authorInput              string
-	notice, actionError                    string
+	selectionRevision *ui.Signal[uint64]
+	resourceRevision  *ui.Signal[uint64]
+	api               *dyapi.Douyin
+	backend           *dyDownload.Service
+	runtime           guiruntime.Runtime
+	apiMu             sync.Mutex
+	ctx               context.Context
+	cancel            context.CancelFunc
+	started, stopped  bool
+	epoch             uint64
+	activePath        string
+	profile           resource[model.User]
+	// 输入草稿与账号编辑态是信号，由视图直接绑定，页面重建后保留。
+	cookie, link, authorInput              *ui.Signal[string]
+	notice                                 string
+	actionError                            *ui.Signal[string]
 	authBusy, parsing                      bool
 	authSeq, parseSeq, authorSeq           uint64
-	editCookie                             bool
+	editCookie                             *ui.Signal[bool]
 	follows                                resource[model.FollowResponse]
-	followSearchInput, followQuery         string
+	followSearchInput                      *ui.Signal[string]
+	followQuery                            string
 	followResults                          resource[[]model.SearchFollowResponse]
 	followSearchPending, followAutoPending bool
 	followGeneration                       uint64
@@ -100,45 +106,55 @@ type State struct {
 	authorTab                              string
 	pendingFolder                          string
 	// 每板块独立的视频列表，替代旧的单个共享列表 + 来源切换。
-	dynamicFeed            listSection // 关注动态
-	favoriteFeed           listSection // 收藏视频（基础列表）
-	playHistoryFeed        listSection // 播放历史
-	folderFeed             listSection // 当前打开的收藏夹 / 合集 / 系列
-	authorFeed             listSection // 当前打开的用户作品
-	scrolls                map[string]*ui.ScrollState
-	images                 imagecache.Cache
-	selected               map[string]bool
-	downloadList           ui.ListState
-	staged                 []*queuedVideo
-	groups                 []*downloadGroup
-	nextGroup              uint64
-	history                resource[dyDownload.HistoryPage]
-	historyMore            resource[dyDownload.HistoryPage]
-	historyQuery           string
-	historySearch          string
-	historyBusy, clearOpen bool
+	dynamicFeed          listSection // 关注动态
+	favoriteFeed         listSection // 收藏视频（基础列表）
+	playHistoryFeed      listSection // 播放历史
+	folderFeed           listSection // 当前打开的收藏夹 / 合集 / 系列
+	authorFeed           listSection // 当前打开的用户作品
+	scrolls              map[string]*ui.ScrollState
+	images               imagecache.Cache
+	selected             map[string]bool
+	downloadList         *ui.ListElement[downloadRow, any]
+	downloadRevision     *ui.Signal[uint64]
+	staged               []*queuedVideo
+	groups               []*downloadGroup
+	nextGroup            uint64
+	history              resource[dyDownload.HistoryPage]
+	historyMore          resource[dyDownload.HistoryPage]
+	historySearch        *ui.Signal[string]
+	historyQuery         string
+	historySearchPending bool
+	historyBusy          bool
+	clearOpen            *ui.Signal[bool]
 }
 
 func NewState() *State {
-	s := &State{selected: map[string]bool{}, scrolls: map[string]*ui.ScrollState{}, images: imagecache.Cache{}, libraryTab: "favorite"}
+	s := &State{
+		selectionRevision: ui.NewSignal(uint64(0)), downloadRevision: ui.NewSignal(uint64(0)), resourceRevision: ui.NewSignal(uint64(0)), actionError: ui.NewSignal(""), clearOpen: ui.NewSignal(false),
+		cookie: ui.NewSignal(""), link: ui.NewSignal(""), authorInput: ui.NewSignal(""), historySearch: ui.NewSignal(""), followSearchInput: ui.NewSignal(""), editCookie: ui.NewSignal(false), selected: map[string]bool{}, scrolls: map[string]*ui.ScrollState{}, images: imagecache.Cache{}, libraryTab: "favorite",
+	}
 	s.dynamicFeed.scrollKey = "videos/dynamic"
 	s.favoriteFeed.scrollKey = "videos/favorite"
 	s.playHistoryFeed.scrollKey = "videos/play-history"
 	s.folderFeed.scrollKey = "videos/folder"
 	s.authorFeed.scrollKey = "videos/user"
+
 	return s
 }
 
 func (s *State) Configure(api *dyapi.Douyin, backend *dyDownload.Service, runtime guiruntime.Runtime) {
-	s.api, s.backend, s.runtime = api, backend, runtime
+	s.api, s.backend = api, backend
+	s.runtime = runtime.OnComplete(s.refreshResources)
 }
 
-func (s *State) Link() *string { return &s.link }
+// Link is the share-link draft, shared with typed input across platforms.
+func (s *State) Link() *ui.Signal[string] { return s.link }
 
 func (s *State) scroll(key string) *ui.ScrollState {
 	if s.scrolls[key] == nil {
-		s.scrolls[key] = &ui.ScrollState{}
+		s.scrolls[key] = ui.NewScrollState()
 	}
+
 	return s.scrolls[key]
 }
 
@@ -187,10 +203,12 @@ func load[T any](s *State, r *resource[T], work func() (T, error), done func(T))
 		}
 	})
 }
+
 func status(code int) error {
 	if code != 0 {
 		return fmt.Errorf("抖音接口返回错误：%d，请检查 Cookie 或稍后重试", code)
 	}
+
 	return nil
 }
 
@@ -211,6 +229,7 @@ func (s *State) loadProfile() {
 		if err == nil && result.User.Uid == "" && result.User.SecUid == "" {
 			err = errors.New("cookie 未登录或已失效")
 		}
+
 		return result.User, err
 	}, func(model.User) {
 		if path := s.activePath; path != "" {
@@ -226,21 +245,21 @@ func (s *State) cancelEditCookie() {
 	if s.authBusy {
 		return
 	}
-	s.editCookie = false
-	s.cookie = ""
+	s.editCookie.Set(false)
+	s.cookie.Set("")
 }
 
-func (s *State) saveCookie(clear bool) {
+func (s *State) saveCookie(logout bool) {
 	if s.authBusy || s.api == nil || s.runtime.Run == nil || s.PendingDownloadCount() > 0 {
 		return
 	}
-	cookie := s.cookie
-	if clear {
+	cookie := s.cookie.Get()
+	if logout {
 		cookie = ""
 	}
 	s.notice = ""
 	s.authBusy = true
-	s.actionError = ""
+	s.actionError.Set("")
 	s.authSeq++
 	seq, epoch := s.authSeq, s.epoch
 	api := s.api
@@ -262,7 +281,8 @@ func (s *State) saveCookie(clear bool) {
 		if s.cancelFollowSearch != nil {
 			s.cancelFollowSearch()
 		}
-		s.followSearchInput, s.followQuery = "", ""
+		s.followSearchInput.Set("")
+		s.followQuery = ""
 		s.followResults = resource[[]model.SearchFollowResponse]{}
 		s.followSearchPending, s.followAutoPending = false, false
 		s.followGeneration++
@@ -271,8 +291,23 @@ func (s *State) saveCookie(clear bool) {
 		s.clearLists()
 		s.groups = nil
 		s.staged = nil
-		s.cookie = ""
-		s.editCookie = false
+		s.cookie.Set("")
+		s.editCookie.Set(false)
 		s.loadProfile()
 	})
+}
+
+func (s *State) refreshResources() {
+	s.resourceRevision.Update(func(v uint64) uint64 { return v + 1 })
+	s.refreshDownloads()
+}
+
+// Enter updates resources for the current route.
+func (s *State) Enter(path string) { s.enter(path) }
+
+// Leave invalidates callbacks that belong to the outgoing route.
+func (s *State) Leave() { s.activePath = "" }
+
+func (s *State) refreshSelection() {
+	s.selectionRevision.Update(func(v uint64) uint64 { return v + 1 })
 }

@@ -13,9 +13,11 @@ import (
 	"sync"
 )
 
-var templateToken = regexp.MustCompile(`\{(title|author|source|folder|collection|publish_date|date|time|id|author_id)\}`)
-var unsupportedToken = regexp.MustCompile(`\{[^{}]*\}`)
-var emptyFieldSeparator = regexp.MustCompile(`\s*[-_|]\s*\x00(?:\s*[-_|]\s*\x00)*|\x00\s*[-_|]\s*`)
+var (
+	templateToken       = regexp.MustCompile(`\{(title|author|source|folder|collection|publish_date|date|time|id|author_id)\}`)
+	unsupportedToken    = regexp.MustCompile(`\{[^{}]*\}`)
+	emptyFieldSeparator = regexp.MustCompile(`\s*[-_|]\s*\x00(?:\s*[-_|]\s*\x00)*|\x00\s*[-_|]\s*`)
+)
 
 // ApplyFilenameTemplate replaces supported tokens and sanitizes the result.
 func ApplyFilenameTemplate(template string, values map[string]string) string {
@@ -24,6 +26,7 @@ func ApplyFilenameTemplate(template string, values map[string]string) string {
 		if strings.TrimSpace(value) == "" {
 			return "\x00"
 		}
+
 		return value
 	})
 	// Remove unknown placeholders instead of writing them into filenames.
@@ -126,6 +129,7 @@ func PublishFile(tempPath, targetPath string) (string, error) {
 	publishMu.Lock()
 	defer publishMu.Unlock()
 	path := UniqueFilePath(targetPath)
+
 	return path, os.Rename(tempPath, path)
 }
 
@@ -160,6 +164,7 @@ func ImageExtFromResponse(rawURL string, resp *http.Response) string {
 			if ext == ".jpeg" {
 				return ".jpg"
 			}
+
 			return ext
 		}
 	}
@@ -172,6 +177,7 @@ func ImageExtFromResponse(rawURL string, resp *http.Response) string {
 				if ext == ".jpeg" || ext == ".jpe" {
 					return ".jpg"
 				}
+
 				return ext
 			}
 		}
@@ -189,6 +195,7 @@ func HistoryPathExists(path string) (bool, error) {
 		if errors.Is(err, os.ErrNotExist) {
 			return false, nil
 		}
+
 		return false, fmt.Errorf("检查历史下载路径: %w", err)
 	}
 

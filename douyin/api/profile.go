@@ -29,7 +29,6 @@ func (d *Douyin) Profile() (model.MyInfoResponse, error) {
 		SetHeader("Uifid", queryParams["uifid"].(string)).
 		Do().
 		Into(&resp)
-
 	if err != nil {
 		d.logger.Errorf("request info api error: %v", err)
 		return resp, err

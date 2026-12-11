@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 	"github.com/kamiertop/videodown/internal/storage"
 	yt "github.com/kamiertop/videodown/youtube"
 )
@@ -32,9 +32,9 @@ func TestLinkInputClearAndEnter(t *testing.T) {
 			t.Cleanup(s.Stop)
 			value := tc.value(s)
 			*value = "old link"
-			test := ui.NewTester(func(c *ui.Context) {
-				style.UseTheme(c)
-				s.Form(c, tc.page, nil)
+			test := ui.NewTester(func() {
+				tokens.UseTheme()
+				s.Form(tc.page, nil)
 			}, 800, 650)
 			test.Frame()
 			if err = test.Click(tc.field); err != nil {
@@ -74,10 +74,10 @@ func TestLinkInputClearAndEnter(t *testing.T) {
 
 func TestAccountCookieGuideOpensWiki(t *testing.T) {
 	s := NewState()
-	scroll := &ui.ScrollState{}
-	test := ui.NewTester(func(c *ui.Context) {
-		style.UseTheme(c)
-		s.Form(c, "/youtube/profile", scroll)
+	scroll := ui.NewScrollState()
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
+		s.Form("/youtube/profile", scroll)
 	}, 1200, 760)
 	test.Frame()
 	notice, noticeVisible := test.Find("Cookie 可能很快失效")
@@ -94,11 +94,30 @@ func TestAccountCookieGuideOpensWiki(t *testing.T) {
 		t.Fatalf("opened %v, want the yt-dlp Cookie guide", urls)
 	}
 
-	test.SetSize(680, 980)
+	test.Resize(float32(680), float32(980))
 	test.Frame()
 	guide, guideVisible = test.Find("普通公开视频和公开播放列表无需 Cookie")
 	editor, editorVisible = test.Find("YouTube Cookie")
 	if !guideVisible || !editorVisible || guide.Y <= editor.Y || guide.X != editor.X {
 		t.Fatalf("expected stacked panels, got guide=%+v editor=%+v", guide, editor)
+	}
+}
+
+func TestProxyDraftKeepsFocusWhenAccountUpdates(t *testing.T) {
+	state := NewState()
+	state.api = yt.New(nil)
+	tester := ui.NewTester(func() {
+		tokens.UseTheme()
+		state.Form("/youtube/profile", ui.NewScrollState())
+	}, 1200, 880)
+	if err := tester.Click("YouTube 代理服务器"); err != nil {
+		t.Fatal(err)
+	}
+	tester.Type("http://")
+	state.refreshResults()
+	tester.Frame()
+	tester.Type("localhost")
+	if state.proxy != "http://localhost" {
+		t.Fatalf("account update interrupted the proxy editor: %q", state.proxy)
 	}
 }

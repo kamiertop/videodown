@@ -3,12 +3,11 @@ module github.com/kamiertop/videodown
 go 1.27.3
 
 require (
-	github.com/dop251/goja v0.0.0-20261203221755-2444fb574d84
-	github.com/egoist/mygo v0.11.1
+	github.com/dop251/goja v0.0.0-20261210182859-bc3d2a2b584b
+	github.com/egoist/mygo v1.0.0-beta.11
 	github.com/glebarez/go-sqlite v1.23.0
 	github.com/imroc/req/v3 v3.61.0
 	github.com/jmoiron/sqlx v1.4.0
-	github.com/oneo-me/onevra/source v0.2026.19
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/rs/zerolog v1.35.1
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
@@ -27,7 +26,7 @@ require (
 	github.com/go-sourcemap/sourcemap v2.1.4+incompatible // indirect
 	github.com/go-text/typesetting v0.3.5 // indirect
 	github.com/google/go-querystring v1.2.0 // indirect
-	github.com/google/pprof v0.0.0-20261202234627-4b15199a2382 // indirect
+	github.com/google/pprof v0.0.0-20261211003111-86669d442c0a // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/icholy/digest v1.2.0 // indirect
 	github.com/klauspost/compress v1.20.4 // indirect
@@ -43,7 +42,7 @@ require (
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	modernc.org/libc v1.74.4 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.11.0 // indirect

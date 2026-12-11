@@ -14,6 +14,7 @@ import (
 func (b *BiliBili) SeasonsSeriesList(upMid string, pageSize, pageNum int) (model.SeasonsSeriesData, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.SeasonsSeriesData `json:"data"`
 	}
 	cookies, err := b.getCookies()
@@ -49,6 +50,7 @@ func (b *BiliBili) SeasonsSeriesList(upMid string, pageSize, pageNum int) (model
 func (b *BiliBili) SeasonsArchivesList(upMid uint64, pageSize, pageNum, seasonId int) (model.SeasonsArchivesData, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.SeasonsArchivesData `json:"data"`
 	}
 	cookies, err := b.getCookies()
@@ -86,6 +88,7 @@ func (b *BiliBili) SeasonsArchivesList(upMid uint64, pageSize, pageNum, seasonId
 func (b *BiliBili) SeriesList(upMid uint64, ps, pn, seriesId int) (model.SeriesArchivesData, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.SeriesArchivesData `json:"data"`
 	}
 	cookies, err := b.getCookies()

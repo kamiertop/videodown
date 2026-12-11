@@ -9,7 +9,7 @@ import (
 	"github.com/skip2/go-qrcode"
 
 	"github.com/kamiertop/videodown/bilibili/model"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 // authState 汇总登录与会话状态：扫码二维码、轮询、账号资料与登录错误。
@@ -43,6 +43,7 @@ func (s *State) checkAccount() {
 		_, refreshError = s.api.RefreshCookie()
 		var err error
 		profile, err = s.api.MyInfo()
+
 		return err
 	}, func(err error) {
 		if s.stopped || epoch != s.epoch {
@@ -72,6 +73,7 @@ func (s *State) stopPoll() {
 		s.auth.cancelPoll = nil
 	}
 }
+
 func (s *State) newQRCode() {
 	if s.api == nil || s.auth.qr.Loading || s.auth.checking || s.auth.loggingOut || s.auth.loggedIn {
 		return
@@ -85,6 +87,7 @@ func (s *State) newQRCode() {
 		if err == nil && (strings.TrimSpace(data.Url) == "" || strings.TrimSpace(data.QRCodeKey) == "") {
 			err = errors.New("二维码响应为空")
 		}
+
 		return data, err
 	}, func(data model.QRCodeData) {
 		qr, err := qrcode.New(data.Url, qrcode.Medium)
@@ -92,13 +95,14 @@ func (s *State) newQRCode() {
 			s.auth.qr.Error = err.Error()
 			return
 		}
-		s.auth.qrImage = ui.NewBitmap(qr.Image(int(style.QRCodeSize))).Pixelated()
+		s.auth.qrImage = ui.NewBitmap(qr.Image(int(tokens.QRCodeSize))).Pixelated()
 		s.auth.qrStatus = "请使用 B 站 App 扫码"
 		if s.section == "profile" {
 			s.schedulePoll()
 		}
 	})
 }
+
 func (s *State) schedulePoll() {
 	if s.runtime.After == nil || s.stopped || s.section != "profile" || s.auth.loggedIn || s.auth.qrExpired {
 		return
@@ -113,6 +117,7 @@ func (s *State) schedulePoll() {
 		s.pollQRCode(seq)
 	})
 }
+
 func (s *State) pollQRCode(seq uint64) {
 	key, epoch := s.auth.qr.Data.QRCodeKey, s.epoch
 	if key == "" {

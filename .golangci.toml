@@ -1,0 +1,1231 @@
+# golangci-lint 配置（v2 格式，本机 v2.15.0）。
+# 键名与默认值以二进制内嵌的 JSON Schema 为准（golangci-lint config verify 用的就是它）。
+# 本地运行：golangci-lint run ./...（自动识别本文件）。Justfile / pre-commit 集成待本文件定稿后再加。
+#
+# 排版约定：带注释的实际配置项是当前生效的；缩进注释掉的示例是按需开启的候选项，
+# 并注明了在本仓库上的影响（例如"当前会多出 N 个发现"）。
+
+version = "2"
+
+# =====================================================================================
+# run：分析过程的通用选项
+# =====================================================================================
+[run]
+# 单次分析的超时。默认 1m，冷缓存时不够（首次要编译所有依赖的类型信息），放宽到 5m。
+timeout = "5m"
+
+# 分析目标 Go 版本。留空则读 go.mod 的 go 指令，这里不需要显式指定。
+# 注意：golangci-lint 自身的构建 Go 版本必须 >= 这个值，否则直接拒绝运行；
+# 所以升级 Go 之后要用新工具链重新 go install（以后接 CI 时同理：从源码构建，别用预编译二进制）。
+# go = "1.27"
+
+# 是否分析 _test.go 文件。测试代码同样要过 lint（只是部分规则在下面 exclusions 里放宽）。
+tests = true
+
+# 传给所有 linter 的构建标签。本项目没有 build tag 约定的文件，留空。
+# build-tags = ["integration"]
+
+# 传给 `go list -mod=` 的参数。readonly 禁止 lint 过程改写 go.mod / go.sum，
+# 缺依赖时直接报错而不是悄悄下载——和 just check 里其他命令的行为一致。
+modules-download-mode = "readonly"
+
+# 允许多个 golangci-lint 实例同时运行。IDE 插件后台跑一个、终端 golangci-lint run 再跑一个
+# 是常态；关掉的话第二个实例会因为文件锁失败。
+allow-parallel-runners = true
+
+# 允许多个实例运行但串行化等锁。和上一项互斥场景，不需要。
+# allow-serial-runners = false
+
+# 并发数。默认等于 CPU 核数，不手动指定。
+# concurrency = 8
+
+# 有发现时的退出码。pre-commit 靠非零退出码拦截提交，保持 1。
+issues-exit-code = 1
+
+# 输出里文件路径的基准：gomod（相对模块根）| gitroot | cfg（相对本文件）| wd（相对工作目录）。
+# 默认 gomod，输出形如 internal/storage/store.go，和 go test 的路径风格一致。
+relative-path-mode = "gomod"
+
+# 注入 -buildvcs 标志（把 VCS 信息编进二进制）。只影响类型检查的构建参数，无必要。
+# enable-build-vcs = false
+
+# 传给分析进程的环境变量。
+# env = ["GOPRIVATE=*"]
+
+# =====================================================================================
+# output：结果如何呈现
+# =====================================================================================
+[output]
+# 发现的排序键，可选 linter | file | severity，按列表顺序依次排序。
+# 先按文件再按 linter，和 go test 的输出习惯一致，便于从头到尾过一遍。
+sort-order = ["file", "linter"]
+
+# 末尾打印每个 linter 的发现数统计（"* errcheck: 3" 那几行）。
+show-stats = true
+
+# 给输出里的文件路径加前缀。供编辑器把路径解析到工作区根目录时用，CLI 下留空。
+# path-prefix = ""
+
+# 输出里的文件路径是否转为绝对路径：留空按 run.relative-path-mode 的相对路径；
+# absolute 输出绝对路径，供不认识工作区根目录的外部工具消费。CLI 下留空。
+# path-mode = ""
+
+[output.formats]
+# 终端可读格式，本地和 pre-commit 用这个。
+[output.formats.text]
+# stdout | stderr | 文件路径
+path = "stdout"
+# 每条发现末尾标注来源 linter，例如 "(errcheck)"。
+print-linter-name = true
+# 打印出问题的源代码行。
+print-issued-lines = true
+# 终端着色。pre-commit 会捕获输出，颜色码会原样显示，但便于终端里直接看。
+colors = true
+
+# 其余格式都是机器可读的，接 CI / 编辑器时再启用；每种都只有 path 一个选项，
+# 个别有额外开关（见注释）。完整的 9 种：
+# text          上面用的
+# json          通用 JSON，一行一个对象
+# tab           制表符分隔；额外 print-linter-name、colors
+# html          自包含 HTML 报告
+# checkstyle    Checkstyle XML
+# code-climate  Code Climate JSON
+# junit-xml     JUnit XML；extended: true 额外输出 lint 文件名等字段
+# teamcity      TeamCity 消息
+# sarif         GitHub Code Scanning 用，以后接 action 时配合 upload-sarif
+# [output.formats.json]
+# path = "stdout"
+# [output.formats.junit-xml]
+# path = "report.xml"
+# extended = false
+# [output.formats.sarif]
+# path = "golangci.sarif"
+
+# =====================================================================================
+# linters：启用哪些、怎么配、排除什么
+# =====================================================================================
+[linters]
+# none + 显式 enable：清单即文档，新增 golangci-lint 版本不会悄悄带进新 linter。
+# 可选 standard（官方默认 5 个）| all | none | fast（只跑快速的）。
+default = "none"
+
+enable = [
+    # ---- 官方默认集：错误检查、vet、静态分析、死代码 ----
+    "errcheck", # 函数返回的 error 未检查
+    "govet", # go vet 的全部分析器（下面额外开 shadow）
+    "ineffassign", # 无效赋值（赋值后立刻被覆盖或从未使用）
+    "staticcheck", # Go 静态分析的事实标准（SA 类是真正的 bug 检测）
+    "unused", # 未使用的函数、类型、字段、变量（死代码）
+
+    # ---- 错误处理与资源 ----
+    "bodyclose", # http.Response.Body 未关闭
+    "copyloopvar", # Go 1.22+ 已不需要的循环变量拷贝
+    "errorlint", # error 用法：fmt.Errorf 该用 %w、errors.Is/As 的类型错误等
+    "nilerr", # err != nil 的分支里返回 nil（吞错误）
+
+    # ---- 代码质量 ----
+    "gocritic", # 通用批评器，几十条启发式检查
+    "misspell", # 英文拼写错误（注释和字符串）
+    "nolintlint", # //nolint 指令本身要规范
+    "unconvert", # 多余的类型转换
+    "whitespace", # 块开头/结尾的多余空行
+    "wsl_v5", # [-A-] 空行规则；只开 return 前空行一条（见 settings.wsl_v5）
+
+    "zerologlint", # [---] zerolog 忘记调用 .Send() / .Msg()
+
+    # ---- 额外的正确性、兼容性与现代 Go 检查 ----
+    "asasalint", # [---] 把 []any 直接传给可变参数 func(...any) 的误用；设置
+    "asciicheck", # [F--] 标识符含非 ASCII 字符
+    "bidichk", # [F--] 危险的 Unicode 双向控制字符（Trojan Source 攻击）；设置
+    "canonicalheader", # [-A-] http.Header 的 key 必须是规范形式（Content-Type 而非 content-type）；设置
+    "contextcheck", # [---] 函数用了自己新建的 context 而不是传进来的
+    "dogsled", # [F--] 赋值里有太多空白标识符（x, _, _, _ := f()）；设置
+    "dupword", # [FA-] 源码里相邻的重复单词（"the the"）；设置
+    "durationcheck", # [---] 两个 time.Duration 相乘
+    "embeddedstructfieldcheck", # [F--] 嵌入类型应放在字段列表顶部并与普通字段隔空行；设置
+    "errchkjson", # [---] 传给 json.Marshal 的类型是否可序列化；返回的 error 是否可不检查；设置
+    "errname", # [---] 哨兵错误以 Err 开头，错误类型以 Error 结尾
+    "exhaustive", # [---] switch / 类型 switch 是否覆盖全部枚举成员；设置
+    "exptostd", # [-A-] golang.org/x/exp 里已被标准库吸收的函数
+    "fatcontext", # [-A-] 循环和闭包里嵌套创建的 context；设置
+    "gocheckcompilerdirectives", # [F--] //go: 编译指令是否合法
+    "gochecksumtype", # [---] sum type 的 switch 穷尽性；设置
+    "gomoddirectives", # [F--] go.mod 里 replace / retract / exclude 指令的写法；设置
+    "goprintffuncname", # [F--] printf 风格的函数名应以 f 结尾
+    "gosec", # [---] 安全问题扫描；设置
+    "iface", # [-A-] 接口污染：过大或可合并的接口定义；设置
+    "inamedparam", # [F--] 接口方法的参数应有名字；设置
+    "intrange", # [-A-] for i := 0; i < n; i++ 可改为 for i := range n（Go 1.22+）
+    "iotamixing", # [F--] const 块里 iota 与非 iota 声明混用；设置
+    "loggercheck", # [---] 日志库（zap / slog / kitlog / klog / logr）key-value 参数是否配对；设置
+    "makezero", # [---] 切片以非零长度初始化后又 append；设置
+    "mirror", # [-A-] bytes.* 与 strings.* 用错对象
+    "modernize", # [-A-] 建议用现代 Go 语法和标准库简化代码（官方 analyzer 套件）；设置
+    "musttag", # [---] 参与（反）序列化的结构体字段必须有 tag；设置
+    "nakedret", # [FA-] 裸 return 的长度限制；设置
+    "nilnesserr", # [---] 检查了 err != nil 却返回了另一个 nil error
+    "nilnil", # [---] 同时返回 nil error 和无效值（nil 指针）；设置
+    "nosprintfhostport", # [F--] 用 Sprintf 拼 host:port
+    "perfsprint", # [-A-] fmt.Sprintf 可用 strconv 等更快方式替代；设置
+    "prealloc", # [---] 切片可预分配容量；设置
+    "predeclared", # [---] 遮蔽 Go 预声明标识符（len、new、min 等）；设置
+    "reassign", # [---] 包级变量不应被重新赋值；设置
+    "recvcheck", # [---] 同一类型的值 / 指针 receiver 混用；设置
+    "revive", # [-A-] golint 的继任者，规则可配置；设置
+    "rowserrcheck", # [---] sql.Rows.Err() 未检查；设置
+    "sqlclosecheck", # [---] sql.Rows / sql.Stmt / pgx.Query 未关闭
+    "testableexamples", # [F--] Example 函数要有 // Output: 才可测试
+    "testifylint", # [-A-] testify 的使用规范；设置
+    "thelper", # [---] 测试辅助函数应以 t.Helper() 开头；设置
+    "tparallel", # [---] t.Parallel() 的不当使用
+    "unparam", # [---] 未使用的函数参数 / 永远相同的参数值；设置
+    "usestdlibvars", # [FA-] 可用标准库常量替代的字面量（http.StatusOK 代替 200）；设置
+    "usetesting", # [-A-] 测试里可用 testing 包函数替代（t.TempDir() 代替 os.MkdirTemp）；设置
+]
+
+# ---- 评估过、有意不启用的（避免以后重复讨论）----
+# noctx：要求 exec.Command→CommandContext、db.Exec→ExecContext。本仓库没有贯穿
+# 的 context 传递链，开了只会逼出一堆 context.Background()。当前 13 个。
+
+# 显式禁用：除 enable 之外的全部 linter，按字母序。default: none 时这个列表在语义上是冗余的
+# （不开也不会启用），它的作用是让每个 linter 都在本文件里出现且恰好一次——想启用某个，
+# 把它从这里剪到 enable 即可；若将来把 default 改成 standard/all，这里就成了排除清单。
+# 行尾：F=fast（不依赖类型信息、快）；A=auto-fix（golangci-lint run --fix 可自动修）；
+# D=deprecated；"设置"=有可配项，见下方 settings。
+disable = [
+    "arangolint", # [---] ArangoDB 客户端的最佳实践
+    "clickhouselint", # [---] ClickHouse 原生驱动的常见误用
+    "containedctx", # [---] 结构体里不应存放 context.Context 字段
+    "cyclop", # [F--] 函数和包的圈复杂度；设置
+    "decorder", # [F--] 类型/常量/变量/函数的声明顺序和数量；设置
+    "depguard", # [F--] 包导入的白名单/黑名单；设置
+    "dupl", # [F--] 重复的代码片段；设置
+    "err113", # [-A-] 函数内动态创建的 error（errors.New / 不带 %w 的 Errorf）应改为哨兵错误或错误类型
+    "exhaustruct", # [--D] 结构体字面量必须初始化全部字段（已弃用，用 exhaustruct_v5）；设置
+    "exhaustruct_v5", # [---] 结构体字面量必须初始化全部字段；设置
+    "forbidigo", # [---] 禁止使用的标识符（如 fmt.Println）；设置
+    "forcetypeassert", # [---] 无 ok 的强制类型断言 x.(T)；与 errcheck.check-type-assertions 重叠
+    "funcorder", # [F--] 函数、方法、构造函数的排列顺序；设置
+    "funlen", # [F--] 函数过长；设置
+    "ginkgolinter", # [-A-] ginkgo / gomega 的使用规范；设置
+    "gochecknoglobals", # [---] 不允许全局变量
+    "gochecknoinits", # [F--] 不允许 init() 函数
+    "gocognit", # [F--] 函数的认知复杂度；设置
+    "goconst", # [---] 重复出现的字符串应提成常量；设置
+    "gocyclo", # [F--] 函数的圈复杂度（cyclop 的前身）；设置
+    "godoclint", # [F--] godoc 文档写法规范；设置
+    "godot", # [FA-] 注释要以句号结尾；设置
+    "godox", # [F--] 注释里的 FIXME / TODO 等关键词；设置
+    "goheader", # [FA-] 文件头注释（license）匹配模板；设置
+    "gomodguard", # [F-D] 直接依赖的 Go 模块白/黑名单（已弃用，用 gomodguard_v2）；设置
+    "gomodguard_v2", # [F--] 直接依赖的 Go 模块白/黑名单；设置
+    "gosmopolitan", # [---] i18n / l10n 反模式（硬编码时区、区域等）；设置
+    "grouper", # [F--] 表达式分组方式（import、var 块的组织）；设置
+    "importas", # [-A-] import 别名一致性；设置
+    "interfacebloat", # [F--] 接口方法过多；设置
+    "ireturn", # [---] 函数应返回具体类型而不是接口；设置
+    "lll", # [F--] 行过长；设置
+    "maintidx", # [F--] 函数的可维护性指数；设置
+    "mnd", # [F--] 魔法数字；设置
+    "nestif", # [F--] if 嵌套过深；设置
+    "nlreturn", # [FA-] return 和分支语句前要空行；需求已由 wsl_v5 的 return 规则覆盖，不重复开
+    "noctx", # [---] 缺少 context 传递（exec.Command、db.Exec 等）
+    "noinlineerr", # [-A-] 禁止 if err := ...; err != nil 式的内联错误处理
+    "nonamedreturns", # [---] 命名返回值；设置
+    "paralleltest", # [---] 测试缺少 t.Parallel()；设置
+    "promlinter", # [F--] Prometheus 指标命名规范；设置
+    "protogetter", # [-A-] protobuf 消息字段应通过 getter 读取；设置
+    "sloglint", # [-A-] log/slog 的使用风格；设置
+    "spancheck", # [---] OpenTelemetry span 的误用；设置
+    "tagalign", # [FA-] struct tag 对齐；设置
+    "tagliatelle", # [---] struct tag 命名规范（如 json 用 snake_case）；设置
+    "testpackage", # [F--] 测试应放在单独的 _test 包里；设置
+    "unqueryvet", # [F--] SQL 里的 SELECT *；设置
+    "varnamelen", # [---] 变量名长度应与作用域匹配；设置
+    "wastedassign", # [---] 无效赋值（与 ineffassign 重叠）
+    "wrapcheck", # [---] 外部包返回的 error 应被包装；设置
+    "wsl", # [FAD] 空行增删规则的 v4（已弃用，用 wsl_v5）；设置
+]
+
+[linters.settings]
+
+[linters.settings.gosec]
+# 检查凭证泄漏、不安全转换、注入和不安全的网络配置。下载路径、外部命令与协议指定
+# 的签名算法由对应业务边界审查，它们不属于此处启用的规则集。
+includes = [
+    "G101", "G102", "G106", "G108", "G109", "G112", "G114", "G115",
+    "G117", "G118", "G119", "G120", "G121", "G124", "G201", "G202",
+    "G203", "G305", "G402", "G403", "G406", "G407", "G602",
+]
+
+[linters.settings.revive]
+# 启用行为检查，避免和 staticcheck 重复要求包注释与导出符号注释。
+enable-default-rules = false
+
+[[linters.settings.revive.rules]]
+name = "atomic"
+[[linters.settings.revive.rules]]
+name = "bool-literal-in-expr"
+[[linters.settings.revive.rules]]
+name = "constant-logical-expr"
+[[linters.settings.revive.rules]]
+name = "context-as-argument"
+[[linters.settings.revive.rules]]
+name = "duplicated-imports"
+[[linters.settings.revive.rules]]
+name = "if-return"
+[[linters.settings.revive.rules]]
+name = "range-val-address"
+[[linters.settings.revive.rules]]
+name = "struct-tag"
+[[linters.settings.revive.rules]]
+name = "time-equal"
+[[linters.settings.revive.rules]]
+name = "unconditional-recursion"
+
+[linters.settings.errcheck]
+# 对这些函数不检查返回值。bytes.Buffer 的写方法文档保证 err 永远为 nil
+# （只会 panic ErrTooLarge），让调用方写 `_, _ =` 纯属噪音。
+exclude-functions = [
+    "(*bytes.Buffer).Write",
+    "(*bytes.Buffer).WriteByte",
+    "(*bytes.Buffer).WriteString",
+    "(*bytes.Buffer).WriteRune",
+]
+
+# 检查 `x := y.(T)` 这种无 ok 的类型断言。当前会多出 19 个，多为确信不会失败的断言；
+# 想开的话先把它们改成 `x, ok :=` 形式。
+# check-type-assertions = false
+
+# 连 `_ = f()` 这种显式丢弃也报。项目用 `_ =` 表达"明知有返回值但有意忽略"，不应报。
+# check-blank = false
+
+# 关闭 errcheck 内置的默认排除（当前为空）。保持 false。
+# disable-default-exclusions = false
+
+[linters.settings.govet]
+# 在 go vet 默认分析器之外额外开启的：
+enable = [
+    # 变量遮蔽。单独关注它的原因：命名返回值 + defer 的组合下，块内遮蔽 err
+    # 会让 defer 里的 err 赋值静默失效
+    "shadow",
+]
+
+# 额外关闭的 govet 分析器（默认集里不想要的）。
+# disable = ["fieldalignment"]
+
+# 打开/关闭 go vet 的全部分析器，再在上面的 enable/disable 里微调。
+# enable-all = false
+# disable-all = false
+
+# 传给单个分析器的参数。shadow 的 strict 模式会把更多无害的遮蔽也算进来，
+# 当前不需要。
+# [linters.settings.govet.settings]
+# [linters.settings.govet.settings.shadow]
+# strict = false
+
+[linters.settings.staticcheck]
+# 以 all 为基础，减去下面列出的风格项。SA（真 bug）、其余 ST、所有非 QF 建议都保持开启。
+checks = [
+    "all",
+    # 风格类，与项目既有风格冲突：
+    "-ST1000", # 每个包都要有 doc comment
+    "-ST1003", # 命名：下划线、全大写缩写、常见拼写
+    "-ST1016", # 同一类型的多个方法 receiver 名必须一致
+    "-ST1020", # 导出函数必须有 doc comment
+    "-ST1021", # 导出类型必须有 doc comment
+    "-ST1022", # 导出变量/常量必须有 doc comment
+    # QF 整族是"quickfix"风格建议（De Morgan 改写、if-else 改 switch、省略嵌入字段名），
+    # 不是正确性问题，而且项目里 if-else 链是既有写法。
+    "-QF*",
+]
+
+# ST1013（建议用 http.StatusXxx 常量代替数字字面量）放行的状态码，默认这四个。不需要动。
+# http-status-code-whitelist = ...   ["200", "400", "404", "500"]
+
+# dot-import 白名单。项目没有 dot-import。
+# dot-import-whitelist = ...   []
+
+# ST1003 的额外缩写词表（例如 ID、HTTP），让命名检查接受这些大写。
+# initialisms = ...   ["ID", "HTTP", "URL"]
+
+[linters.settings.gocritic]
+# 关掉的两条：
+disabled-checks = [
+    # append 的目标切片和源变量名不同。本项目多处用 `previous := s.xxx.Data` 做别名快照再
+    # append，报告出来的 5 个全是误报。
+    "appendAssign",
+    # if-else 链建议改 switch。项目既有风格，且与 staticcheck 的 QF1003 重复。
+    "ifElseChain",
+]
+
+# 按标签整体开关一组检查（performance、style、diagnostic、experimental……）。
+# enabled-tags = ["performance"]
+# disabled-tags = ["experimental"]
+
+# 单条检查的阈值参数，默认值够用，列在这里备查：
+# [linters.settings.gocritic.settings]
+# [linters.settings.gocritic.settings.hugeParam]
+# sizeThreshold = 80  # 参数结构体超过 80 字节建议传指针  # 参数结构体超过 80 字节建议传指针
+# [linters.settings.gocritic.settings.rangeValCopy]
+# sizeThreshold = 128  # range 值拷贝超过 128 字节报警  # range 值拷贝超过 128 字节报警
+# [linters.settings.gocritic.settings.nestingReduce]
+# bodyWidth = 5  # 嵌套块行数超过 5 行建议提取  # 嵌套块行数超过 5 行建议提取
+# [linters.settings.gocritic.settings.tooManyResultsChecker]
+# maxResults = 5  # 函数最多返回 5 个值  # 函数最多返回 5 个值
+# [linters.settings.gocritic.settings.commentedOutCode]
+# minLength = 15  # 超过 15 字符的注释掉的代码报警  # 超过 15 字符的注释掉的代码报警
+
+[linters.settings.misspell]
+# restricted 只检查注释；default 检查注释和字符串字面量。取后者，错误信息里的拼写也要管。
+mode = "default"
+
+# 拼写变体：US | UK。不设置则两种拼写都接受。
+# 本仓库含英式拼写（Cancelled）和 B 站 API 字段名（labour），设 US 会误报 3 处。
+# locale = "US"
+
+# 手动忽略的词（例如领域术语）。
+# ignore-rules = ["videodown"]
+
+# 自定义更正规则。
+# [[linters.settings.misspell.extra-words]]
+# typo = "recieve"
+# correction = "receive"
+
+[linters.settings.nolintlint]
+# 允许存在没起作用的 //nolint（例如为未启用的 linter 写的指令）。
+# 仓库里有一条 //nolint:gosec 而 gosec 未启用，所以必须允许。
+allow-unused = true
+
+# //nolint 必须带理由：`//nolint:gosec // 原因`
+require-explanation = true
+
+# 必须写明具体 linter：`//nolint:gosec`，不允许笼统的 `//nolint`。
+require-specific = true
+
+# 允许哪些 linter 不写理由（是 require-explanation 的例外名单）。
+# allow-no-explanation = ...   []
+
+[linters.settings.errorlint]
+# 四类检查，全部保持默认开启：
+errorf = true  # fmt.Errorf 用 %v/%s 包 error 而非 %w
+errorf-multi = true  # 允许一个 fmt.Errorf 里有多个 %w（Go 1.20+ 合法）；false 则报，仅在需兼容旧 Go 时改
+asserts = true  # errors.As 的目标类型不对（传的是 error 而非 *MyErr）
+comparison = true  # 用 == 比较 error 而非 errors.Is
+# 允许用 == 比较的特定 error（例如 io.EOF）。
+# [[linters.settings.errorlint.allowed-errors]]
+# err = "io.EOF"
+# fun = "fmt.Errorf"
+# [[linters.settings.errorlint.allowed-errors-wildcard]]
+# err = "github.com/kamiertop/videodown/*"
+# fun = ""
+
+[linters.settings.whitespace]
+multi-if = false
+multi-func = false
+
+[linters.settings.wsl_v5]
+# 只开 return 前空行这一条。必须显式写 none：默认的 "default" 集会连各种 cuddle 规则
+# （赋值只能和赋件贴、if 上面只能有一句等）一起报，几百条，不是本项目要的。
+default = "none"
+enable = ["return"]
+# 块超过 2 行时才要求 return 前空行；1–2 行的小函数（x := f(); return x）不强制。
+# 设 0 = 只要有语句在 return 上面就一律要求。
+branch-max-lines = 2
+
+[linters.settings.copyloopvar]
+# 连 `y := x` 这种循环变量别名拷贝也报（Go 1.22+ 不再需要）。开启。
+check-alias = true
+
+[linters.settings.bodyclose]
+# 要求 Body 不仅被关闭、还要被读完（io.Copy/io.ReadAll 到 EOF），否则连接无法复用。
+# 当前 live_test.go 里有 2 处只关不读，暂不开启。
+check-consumption = false
+
+[linters.settings.ineffassign]
+# 对逃逸的 error 也检查无效赋值。会多一些误报，保持默认。
+check-escaping-errors = false
+
+[linters.settings.unused]
+# 字段"只写不读"算不算使用。默认 true 会把只写不读的字段当作已使用而漏掉；
+# 设 false 一并报出——写了从来没人读的字段，多半是重构后的残留。
+field-writes-are-uses = false
+# 其余开关保持宽松默认：导出字段、参数、局部变量、生成代码都视为"已使用"。
+# exported-fields-are-used = true
+# parameters-are-used = true
+# local-variables-are-used = true
+# generated-is-used = true
+# post-statements-are-reads = false
+
+[linters.settings.unconvert]
+# fast-math / safe 两个模式针对浮点和类型别名场景的误报，默认即可。
+fast-math = false
+safe = false
+
+
+# =================================================================================
+# 以下：未启用 linter 的全部可配项（来自 schema，值为默认值）。
+# 整块取消注释即可生效；键名已按 v2.15.0 校验，golangci-lint 升级后以 config verify 为准。
+# =================================================================================
+
+# [linters.settings.asasalint]
+# exclude = ...   [list]  To specify a set of function names to exclude.
+# use-builtin-exclusions = true   [boolean]  To enable/disable the asasalint builtin exclusions of function names.
+
+# [linters.settings.bidichk]
+# left-to-right-embedding = false   [boolean]  Disallow: LEFT-TO-RIGHT-EMBEDDING
+# right-to-left-embedding = false   [boolean]  Disallow: RIGHT-TO-LEFT-EMBEDDING
+# pop-directional-formatting = false   [boolean]  Disallow: POP-DIRECTIONAL-FORMATTING
+# left-to-right-override = false   [boolean]  Disallow: LEFT-TO-RIGHT-OVERRIDE
+# right-to-left-override = false   [boolean]  Disallow: RIGHT-TO-LEFT-OVERRIDE
+# left-to-right-isolate = false   [boolean]  Disallow: LEFT-TO-RIGHT-ISOLATE
+# right-to-left-isolate = false   [boolean]  Disallow: RIGHT-TO-LEFT-ISOLATE
+# first-strong-isolate = false   [boolean]  Disallow: FIRST-STRONG-ISOLATE
+# pop-directional-isolate = false   [boolean]  Disallow: POP-DIRECTIONAL-ISOLATE
+
+# [linters.settings.canonicalheader]
+# use-default-exclusions = true   [boolean]
+# exclusions = ...   [list]
+
+# [linters.settings.cyclop]
+# max-complexity = 10   [integer]  Max complexity the function can have
+# package-average = 0   [number]  Max average complexity in package
+
+# [linters.settings.decorder]
+# dec-order = [["type", "const", "var", "func"]]   [list]
+# ignore-underscore-vars = true   [boolean]  Underscore vars (vars with "_" as the name) will be ignored at all checks
+# disable-dec-order-check = true   [boolean]  Order of declarations is not checked
+# disable-init-func-first-check = true   [boolean]  Allow init func to be anywhere in file
+# disable-dec-num-check = true   [boolean]  Multiple global type, const and var declarations are allowed
+# disable-type-dec-num-check = true   [boolean]  Type declarations will be ignored for dec num check
+# disable-const-dec-num-check = true   [boolean]  Const declarations will be ignored for dec num check
+# disable-var-dec-num-check = true   [boolean]  Var declarations will be ignored for dec num check
+
+# [linters.settings.depguard]
+# rules = ...  # object，键为自定义名（如规则名），每项的字段：
+# list-mode = "original"   [original/strict/lax]  Used to determine the package matching priority.
+# files = ...   [list]  List of file globs that will match this list of settings to compare against.
+# allow = ...   [list]  List of allowed packages.
+# deny = ...  # 列表，每项的字段：
+# desc = ...   [string]  Description
+# pkg = ...   [string]  Package
+
+# [linters.settings.dogsled]
+# max-blank-identifiers = 2   [integer]  Check assignments with too many blank identifiers.
+
+# [linters.settings.dupl]
+# threshold = 150   [integer]  Tokens count to trigger issue.
+
+# [linters.settings.dupword]
+# keywords = ...   [list]  Keywords for detecting duplicate words. If this list is not empty, only the words defined in this list will be detected.
+# ignore = ...   [list]  Keywords used to ignore detection.
+# comments-only = false   [boolean]  Checks only comments, skip strings.
+# skip-raw-strings = false   [boolean]  Skip raw string literals (backtick-delimited) from duplicate word checking.
+
+# [linters.settings.embeddedstructfieldcheck]
+# empty-line = false   [boolean]  Checks that there is an empty space between the embedded fields and regular fields.
+# forbid-mutex = false   [boolean]  Checks that sync.Mutex and sync.RWMutex are not used as embedded fields.
+
+# [linters.settings.errchkjson]
+# check-error-free-encoding = false   [boolean]
+# report-no-exported = false   [boolean]  Issue on struct that doesn't have exported fields.
+
+# [linters.settings.exhaustive]
+# check = ...   [list]  Program elements to check for exhaustiveness.
+# explicit-exhaustive-switch = false   [boolean]  Only run exhaustive check on switches with "//exhaustive:enforce" comment.
+# explicit-exhaustive-map = false   [boolean]  Only run exhaustive check on map literals with "//exhaustive:enforce" comment.
+# default-case-required = false   [boolean]  Switch statement requires default case even if exhaustive.
+# default-signifies-exhaustive = false   [boolean]  Presence of `default` case in switch statements satisfies exhaustiveness, even if all enum members are not listed.
+# ignore-enum-members = ...   [string]  Enum members matching `regex` do not have to be listed in switch statements to satisfy exhaustiveness
+# ignore-enum-types = ...   [string]  Enum types matching the supplied regex do not have to be listed in switch statements to satisfy exhaustiveness.
+# package-scope-only = false   [boolean]  Consider enums only in package scopes, not in inner scopes.
+
+# [linters.settings.exhaustruct]
+# include = ...   [list]  List of regular expressions to match struct packages and names.
+# exclude = ...   [list]  List of regular expressions to exclude struct packages and names from check.
+# allow-empty = false   [boolean]  Allows empty structures, effectively excluding them from the check.
+# allow-empty-rx = ...   [list]  List of regular expressions to match type names that should be allowed to be empty.
+# allow-empty-returns = false   [boolean]  Allows empty structures in return statements.
+# allow-empty-declarations = false   [boolean]  Allows empty structures in variable declarations.
+
+# [linters.settings.exhaustruct_v5]
+# enforce-patterns = ...   [list]  List of regular expressions to match type names that should be checked.
+# ignore-patterns = ...   [list]  List of regular expressions to match type names that should be skipped from checking.
+# optional-patterns = ...   [list]  List of regular expressions to match type names where all fields are treated as optional.
+# allow-empty = false   [boolean]  Allows empty structures, effectively excluding them from the check.
+# allow-empty-patterns = ...   [list]  List of regular expressions to match type names that should be allowed to be empty.
+# allow-empty-returns = false   [boolean]  Allows empty structures in return statements.
+# allow-empty-declarations = false   [boolean]  Allows empty structures in variable declarations.
+# allow-empty-blank-assignments = false   [boolean]  Allow empty literals the blank identifier receives.
+# explicit-mode = false   [boolean]  When true, only types marked with //exhaustruct:enforce directive or matching enforce-rx patterns are checked.
+
+# [linters.settings.fatcontext]
+# check-struct-pointers = false   [boolean]  Check for potential fat contexts in struct pointers.
+# check-loops = true   [boolean]  Disable detection of fat contexts in function literals.
+# check-function-literals = true   [boolean]  Disable detection of fat contexts in function literals.
+
+# [linters.settings.forbidigo]
+# exclude-godoc-examples = true   [boolean]  Exclude code in godoc examples.
+# analyze-types = true   [boolean]  Instead of matching the literal source code, use type information to replace expressions with strings that contain the package name and (for methods and fields) the type name.
+# forbid = ...  # 列表，每项的字段：
+# pattern = ...   [string]  Pattern
+# pkg = ...   [string]  Package
+# msg = ...   [string]  Message
+
+# [linters.settings.funcorder]
+# constructor = true   [boolean]  Checks that constructors are placed after the structure declaration.
+# struct-method = true   [boolean]  Checks if the exported methods of a structure are placed before the non-exported ones.
+# alphabetical = false   [boolean]  Checks if the constructors and/or structure methods are sorted alphabetically.
+# function = false   [boolean]  Checks that exported functions are placed before unexported functions.
+
+# [linters.settings.funlen]
+# lines = 60   [integer]  Limit lines number per function.
+# statements = 40   [integer]  Limit statements number per function.
+# ignore-comments = true   [boolean]  Ignore comments when counting lines.
+
+# [linters.settings.ginkgolinter]
+# suppress-len-assertion = false   [boolean]  Suppress the wrong length assertion warning.
+# suppress-nil-assertion = false   [boolean]  Suppress the wrong nil assertion warning.
+# suppress-err-assertion = false   [boolean]  Suppress the wrong error assertion warning.
+# suppress-compare-assertion = false   [boolean]  Suppress the wrong comparison assertion warning.
+# suppress-async-assertion = false   [boolean]  Suppress the function all in async assertion warning.
+# suppress-type-compare-assertion = false   [boolean]  Suppress warning for comparing values from different types, like int32 and uint32.
+# forbid-focus-container = false   [boolean]  Trigger warning for ginkgo focus containers like FDescribe, FContext, FWhen or FIt.
+# allow-havelen-zero = false   [boolean]  Don't trigger warnings for HaveLen(0).
+# force-expect-to = false   [boolean]  Force using `Expect` with `To`, `ToNot` or `NotTo`
+# validate-async-intervals = false   [boolean]  Best effort validation of async intervals (timeout and polling).
+# forbid-spec-pollution = false   [boolean]  Trigger a warning for variable assignments in ginkgo containers like `Describe`, `Context` and `When`, instead of in `BeforeEach()`.
+# force-succeed = false   [boolean]  Force using the Succeed matcher for error functions, and the HaveOccurred matcher for non-function error values.
+# force-assertion-description = false   [boolean]  Force adding assertion descriptions to gomega matchers.
+# force-tonot = false   [boolean]  Force using `ToNot`, `ShouldNot` instead of `To(Not())`.
+
+# [linters.settings.gochecksumtype]
+# default-signifies-exhaustive = true   [boolean]  Presence of `default` case in switch statements satisfies exhaustiveness, if all members are not listed.
+# include-shared-interfaces = false   [boolean]  Include shared interfaces in the exhaustiviness check.
+
+# [linters.settings.gocognit]
+# min-complexity = 30   [integer]  Minimal code complexity to report (we recommend 10-20).
+
+# [linters.settings.goconst]
+# match-constant = true   [boolean]  Look for existing constants matching the values
+# min-len = 3   [integer]  Minimum length of string constant.
+# min-occurrences = 3   [integer]  Minimum occurrences count to trigger.
+# exclude-types = ...   [list]
+# ignore-calls = true   [boolean]  Ignore when constant is not used as function argument
+# ignore-string-values = ...   [list]  Exclude strings matching the given regular expression
+# numbers = false   [boolean]  Search also for duplicated numbers.
+# min = 3   [integer]  Minimum value, only works with `numbers`
+# max = 3   [integer]  Maximum value, only works with `numbers`
+# find-duplicates = false   [boolean]  Detects constants with identical values
+# eval-const-expressions = false   [boolean]  Evaluates of constant expressions like Prefix + "suffix"
+# ignore-tests = false   [boolean]  Ignore strings from test files
+# ignore-functions = ...   [list]
+# ignore-map-keys = ...   [boolean]  Ignore string literals used as map keys
+
+# [linters.settings.gocyclo]
+# min-complexity = 30   [integer]  Minimum code complexity to report (we recommend 10-20).
+
+# [linters.settings.godoclint]
+# default = "basic"   [all/basic/none]  Default set of rules to enable.
+# enable = ...   [list]  List of rules to enable in addition to the default set.
+# disable = ...   [list]  List of rules to disable.
+# [linters.settings.godoclint.options]
+# [linters.settings.godoclint.options.max-len]
+# length = 77   [integer]  Maximum line length for godocs, not including the `//`, `/*` or `*/` tokens.
+# [linters.settings.godoclint.options.require-doc]
+# ignore-exported = false   [boolean]  Ignore exported (public) symbols when applying the `require-doc` rule.
+# ignore-unexported = true   [boolean]  Ignore unexported (private) symbols when applying the `require-doc` rule.
+# [linters.settings.godoclint.options.start-with-name]
+# include-unexported = false   [boolean]  Include unexported symbols when applying the `start-with-name` rule.
+
+# [linters.settings.godot]
+# scope = "declarations"   [declarations/toplevel/all/noinline]  Comments to be checked.
+# exclude = ...   [list]  List of regexps for excluding particular comment lines from check.
+# period = true   [boolean]  Check that each sentence ends with a period.
+# capital = false   [boolean]  Check that each sentence starts with a capital letter.
+# check-all = false   [boolean]  DEPRECATED: Check all top-level comments, not only declarations.
+
+# [linters.settings.godox]
+# keywords = ...   ["TODO", "BUG", "FIXME"]  [list]  Report any comments starting with one of these keywords. This is useful for TODO or FIXME comments that might be left in the code accidentally and should be resolved before merging.
+
+# [linters.settings.goheader]
+# [linters.settings.goheader.values]
+# const = ...   [object]  Constants to use in the template.
+# regexp = ...   [object]  Regular expressions to use in your template.
+# template = ...   [string]  Template to put on top of every file.
+# template-path = ...   [string]  Path to the file containing the template source.
+
+# [linters.settings.gomoddirectives]
+# replace-local = true   [boolean]  Allow local `replace` directives.
+# replace-allow-list = ...   [list]  List of allowed `replace` directives.
+# replace-allow-all = false   [boolean]  Allow all `replace` directives.
+# retract-allow-no-explanation = false   [boolean]  Allow to not explain why the version has been retracted in the `retract` directives.
+# exclude-forbidden = false   [boolean]  Forbid the use of the `exclude` directives.
+# ignore-forbidden = false   [boolean]  Forbid the use of the `ignore` directives. (>= go1.25)
+# toolchain-forbidden = false   [boolean]  Forbid the use of the `toolchain` directive.
+# toolchain-pattern = ...   [string]  Defines a pattern to validate `toolchain` directive.
+# tool-forbidden = false   [boolean]  Forbid the use of the `tool` directives.
+# go-debug-forbidden = false   [boolean]  Forbid the use of the `godebug` directive.
+# go-version-pattern = ""   [string]  Defines a pattern to validate `go` minimum version directive.
+# check-module-path = false   [boolean]  Check the validity of the module path.
+
+# [linters.settings.gomodguard]
+# [linters.settings.gomodguard.allowed]
+# modules = ...   [list]  List of allowed modules.
+# domains = ...   [list]  List of allowed module domains.
+# [linters.settings.gomodguard.blocked]
+# modules = ...  # 列表，每项的字段：
+# versions = ...  # 列表，每项的字段：
+# local-replace-directives = true   [boolean]  Raise lint issues if loading local path with replace directive
+
+# [linters.settings.gomodguard_v2]
+# local-replace-directives = ...   [boolean]
+# allowed = ...  # 列表，每项的字段：
+# module = ...   [string]
+# version = ...   [string]
+# match-type = "exact"   [''/exact/prefix/regex]
+# blocked = ...  # 列表，每项的字段：
+# module = ...   [string]
+# version = ...   [string]
+# match-type = ...   [string]
+# reason = ...   [string]
+# recommendations = ...   [list]
+
+# [linters.settings.gosec]
+# includes = ...   [list]  To select a subset of rules to run
+# excludes = ...   [list]  To specify a set of rules to explicitly exclude
+# severity = "low"   [low/medium/high]  Filter out the issues with a lower severity than the given value
+# confidence = "low"   [low/medium/high]  Filter out the issues with a lower confidence than the given value
+# config = ...   [object]  To specify the configuration of rules
+# concurrency = ...   [integer]  Concurrency value
+
+# [linters.settings.gosmopolitan]
+# allow-time-local = false   [boolean]  Allow and ignore `time.Local` usages.
+# escape-hatches = ...   [list]  List of fully qualified names in the `full/pkg/path.name` form, to act as "i18n escape hatches".
+# watch-for-scripts = ...   [list]  List of Unicode scripts to watch for any usage in string literals.
+
+# [linters.settings.grouper]
+# const-require-single-const = false   [boolean]
+# const-require-grouping = false   [boolean]
+# import-require-single-import = false   [boolean]
+# import-require-grouping = false   [boolean]
+# type-require-single-type = false   [boolean]
+# type-require-grouping = false   [boolean]
+# var-require-single-var = false   [boolean]
+# var-require-grouping = false   [boolean]
+
+# [linters.settings.iface]
+# enable = ...   [list]  Enable analyzers by name.
+# [linters.settings.iface.settings]
+# [linters.settings.iface.settings.unused]
+# exclude = ...   [list]
+# [linters.settings.iface.settings.unusedmethod]
+# exclude = ...   [list]
+
+# [linters.settings.importas]
+# no-unaliased = false   [boolean]  Do not allow unaliased imports of aliased packages.
+# no-extra-aliases = false   [boolean]  Do not allow non-required aliases.
+# alias = ...  # 列表，每项的字段：
+# pkg = ...   [string]  Package path e.g. knative.dev/serving/pkg/apis/autoscaling/v1alpha1
+# alias = ...   [string]  Package alias e.g. autoscalingv1alpha1
+
+# [linters.settings.inamedparam]
+# skip-single-param = false   [boolean]  Skips check for interface methods with only a single parameter.
+
+# [linters.settings.interfacebloat]
+# max = ...   [integer]  The maximum number of methods allowed for an interface.
+
+# [linters.settings.iotamixing]
+# report-individual = false   [boolean]  Whether to report individual consts rather than just the const block.
+
+# [linters.settings.ireturn]
+# allow = ...   [list]
+# reject = ...   [list]
+
+# [linters.settings.lll]
+# tab-width = 1   [integer]  Width of "\t" in spaces.
+# line-length = 120   [integer]  Maximum allowed line length, lines longer will be reported.
+
+# [linters.settings.loggercheck]
+# kitlog = true   [boolean]  Allow check for the github.com/go-kit/log library.
+# klog = true   [boolean]  Allow check for the k8s.io/klog/v2 library.
+# logr = true   [boolean]  Allow check for the github.com/go-logr/logr library.
+# slog = true   [boolean]  Allow check for the log/slog library.
+# zap = true   [boolean]  Allow check for the "sugar logger" from go.uber.org/zap library.
+# require-string-key = false   [boolean]  Require all logging keys to be inlined constant strings.
+# no-printf-like = false   [boolean]  Require printf-like format specifier (%s, %d for example) not present.
+# rules = ...   [list]  List of custom rules to check against, where each rule is a single logger pattern, useful for wrapped loggers.
+
+# [linters.settings.maintidx]
+# under = 20   [number]  Minimum accatpable maintainability index level (see https://docs.microsoft.com/en-us/visualstudio/code-quality/code-metrics-maintainability-index-range-and-meaning?view=vs-2022)
+
+# [linters.settings.makezero]
+# always = false   [boolean]  Allow only slices initialized with a length of zero.
+
+# [linters.settings.mnd]
+# ignored-files = ...   [list]  List of file patterns to exclude from analysis.
+# ignored-functions = ...   [list]  Comma-separated list of function patterns to exclude from the analysis.
+# ignored-numbers = ...   [list]  List of numbers to exclude from analysis.
+# checks = ...   [list]  The list of enabled checks, see https://github.com/tommy-muehle/go-mnd/#checks for description.
+
+# [linters.settings.modernize]
+# disable = ...   [list]  List of analyzers to disable.
+
+# [linters.settings.musttag]
+# functions = ...  # 列表，每项的字段：
+# name = ...   [string]
+# tag = ...   [string]
+# arg-pos = ...   [integer]
+
+# [linters.settings.nakedret]
+# max-func-lines = 30   [integer]  Report if a function has more lines of code than this value and it has naked returns.
+
+# [linters.settings.nestif]
+# min-complexity = 5   [integer]  Minimum complexity of "if" statements to report.
+
+# [linters.settings.nilnil]
+# only-two = true   [boolean]  To check functions with only two return values.
+# detect-opposite = false   [boolean]  In addition, detect opposite situation (simultaneous return of non-nil error and valid value).
+# checked-types = ...   ["chan", "func", "iface", "map", "ptr", "uintptr", "unsafeptr"]  [list]  List of return types to check.
+
+# [linters.settings.nlreturn]
+# block-size = 0   [number]  set block size that is still ok
+
+# [linters.settings.nonamedreturns]
+# report-error-in-defer = false   [boolean]  Report named error if it is assigned inside defer.
+# allow-unused-named-returns = false   [boolean]  Allow named returns in the signature but report them if referenced in the body or used by a naked return.
+
+# [linters.settings.paralleltest]
+# ignore-missing = false   [boolean]  Ignore missing calls to `t.Parallel()` and only report incorrect uses of it.
+# ignore-missing-subtests = false   [boolean]  Ignore missing calls to `t.Parallel()` in subtests. Top-level tests are still required to have `t.Parallel`, but subtests are allowed to skip it.
+# check-cleanup = false   [boolean]  Check that defer is not used with t.Parallel (use t.Cleanup instead).
+
+# [linters.settings.perfsprint]
+# integer-format = true   [boolean]  Enable/disable optimization of integer formatting.
+# int-conversion = true   [boolean]  Optimizes even if it requires an int or uint type cast.
+# error-format = true   [boolean]  Enable/disable optimization of error formatting.
+# err-error = false   [boolean]  Optimizes into `err.Error()` even if it is only equivalent for non-nil errors.
+# errorf = true   [boolean]  Optimizes `fmt.Errorf`.
+# string-format = true   [boolean]  Enable/disable optimization of string formatting.
+# sprintf1 = true   [boolean]  Optimizes `fmt.Sprintf` with only one argument.
+# strconcat = true   [boolean]  Optimizes into strings concatenation.
+# bool-format = true   [boolean]  Enable/disable optimization of bool formatting.
+# hex-format = true   [boolean]  Enable/disable optimization of hex formatting.
+# concat-loop = true   [boolean]  Enable/disable optimization of concat loop.
+# loop-other-ops = false   [boolean]  Optimization of `concat-loop` even with other operations.
+
+# [linters.settings.prealloc]
+# simple = true   [boolean]  Report preallocation suggestions only on simple loops that have no returns/breaks/continues/gotos in them.
+# range-loops = true   [boolean]  Report preallocation suggestions on range loops.
+# for-loops = false   [boolean]  Report preallocation suggestions on for loops.
+
+# [linters.settings.predeclared]
+# ignore = ...   [list]  List of predeclared identifiers to not report on.
+# qualified-name = false   [boolean]  Include method names and field names in checks.
+
+# [linters.settings.promlinter]
+# strict = ...
+# disabled-linters = ...   [list]
+
+# [linters.settings.protogetter]
+# skip-generated-by = ...   [list]
+# skip-files = ...   [list]
+# skip-any-generated = false   [boolean]  Skip any generated files from the checking.
+# replace-first-arg-in-append = false   [boolean]  Skip first argument of append function.
+
+# [linters.settings.reassign]
+# patterns = ...   [list]
+
+# [linters.settings.recvcheck]
+# disable-builtin = true   [boolean]  Disables the built-in method exclusions.
+# exclusions = ...   [list]  User-defined method exclusions.
+
+# [linters.settings.revive]
+# max-open-files = ...   [integer]
+# confidence = ...   [number]
+# severity = ...   [warning/error]
+# enable-all-rules = false   [boolean]
+# enable-default-rules = false   [boolean]
+# directives = ...  # 列表，每项的字段：
+# name = ...   [specify-disable-reason/specify-disable-rule]
+# severity = ...   [warning/error]
+# exclude = ...   [list]
+# arguments = ...   [list]
+# rules = ...  # 列表，每项的字段：
+# name = ...   [add-constant/argument-limit/atomic/banned-characters/bare-return/blank-imports/bool-literal-in-expr/call-to-gc/…（共 105 个）]
+# disabled = ...   [boolean]
+# severity = ...   [warning/error]
+# exclude = ...   [list]
+# arguments = ...   [list]
+
+# [linters.settings.rowserrcheck]
+# packages = ...   [list]
+
+# [linters.settings.sloglint]
+# no-global = ""   [''/all/default]  Report the use of global loggers.
+# context = ""   [''/all/scope]  Report the use of functions without a context.Context.
+# static-msg = false   [boolean]  Report dynamic log messages, such as those that are built with fmt.Sprintf.
+# msg-style = ""   [''/lowercased/capitalized]  Report log messages that do not match a particular style.
+# no-mixed-args = true   [boolean]  Report the use of both key-value pairs and attributes within a single function call.
+# kv-only = false   [boolean]  Report any use of attributes as function call arguments.
+# attr-only = false   [boolean]  Report any use of key-value pairs as function call arguments.
+# args-on-sep-lines = false   [boolean]  Report two or more arguments on the same line.
+# no-raw-keys = false   [boolean]  Report the use of string literals as log keys.
+# allowed-keys = ...   [list]  Report the use of log keys that are not explicitly allowed.
+# forbidden-keys = ...   [list]  Report the use of forbidden log keys.
+# key-naming-case = ...   [snake/kebab/camel/pascal]  Report log keys that do not match a particular naming case.
+# custom-funcs = ...  # 列表，每项的字段：
+# name = ...   [string]  The full name of the function, including the package. If the function is a method, the receiver type must be wrapped in parentheses.
+# msg-pos = ...   [integer]  The position of the "msg string" argument in the function signature, starting from 0. If there is no message in the function, a negative value must be passed.
+# args-pos = ...   [integer]  The position of the "args ...any" argument in the function signature, starting from 0. If there are no arguments in the function, a negative value must be passed.
+
+# [linters.settings.spancheck]
+# checks = ...   [list]  Checks to enable.
+# ignore-check-signatures = ...   [list]  A list of regexes for function signatures that silence `record-error` and `set-status` reports if found in the call path to a returned error.
+# extra-start-span-signatures = ...   [list]  A list of regexes for additional function signatures that create spans.
+
+# [linters.settings.tagalign]
+# align = true   [boolean]  Align and sort can be used together or separately.
+# sort = true   [boolean]  Whether enable tags sort.
+# order = ...   []  [list]  Specify the order of tags, the other tags will be sorted by name.
+# strict = false   [boolean]  Whether enable strict style.
+
+# [linters.settings.tagliatelle]
+# [linters.settings.tagliatelle.case]
+# use-field-name = false   [boolean]  Use the struct field name to check the name of the struct tag.
+# ignored-fields = ...   [list]  The field names to ignore.
+# rules = ...   [object]
+# extended-rules = ...  # object，键为自定义名（如规则名），每项的字段：
+# case = ...   [''/camel/pascal/kebab/snake/goCamel/goPascal/goKebab/…（共 13 个）]
+# extra-initialisms = false   [boolean]
+# initialism-overrides = ...   [object]
+# overrides = ...  # 列表，每项的字段：
+# pkg = ...   [string]  A package path.
+# use-field-name = false   [boolean]  Use the struct field name to check the name of the struct tag.
+# ignored-fields = ...   [list]  The field names to ignore.
+# ignore = false   [boolean]  Ignore the package (takes precedence over all other configurations).
+# rules = ...   [object]
+# extended-rules = ...  # object，键为自定义名（如规则名），每项的字段：
+# case = ...   [''/camel/pascal/kebab/snake/goCamel/goPascal/goKebab/…（共 13 个）]
+# extra-initialisms = false   [boolean]
+# initialism-overrides = ...   [object]
+
+# [linters.settings.testifylint]
+# enable-all = false   [boolean]  Enable all checkers.
+# disable-all = false   [boolean]  Disable all checkers.
+# enable = ...   ["blank-import", "bool-compare", "compares", "contains", "empty", "encoded-compare", "equal-values", "error-is-as", "error-nil", "expected-actual", "float-compare", "formatter", "go-require", "len", "negative-positive", "nil-compare", "regexp", "require-error", "suite-broken-parallel", "suite-dont-use-pkg", "suite-extra-assert-call", "suite-method-signature", "suite-subtest-run", "useless-assert"]  [list]  Enable specific checkers.
+# disable = ...   [list]  Disable specific checkers.
+# [linters.settings.testifylint.bool-compare]
+# ignore-custom-types = false   [boolean]  To ignore user defined types (over builtin bool).
+# [linters.settings.testifylint.expected-actual]
+# pattern = "(^(exp(ected)?|want(ed)?)([A-Z]\\w*)?$)|(^(\\w*[a-z])?(Exp(ected)?|Want(ed)?)$)"   [string]  Regexp for expected variable name.
+# [linters.settings.testifylint.formatter]
+# check-format-string = true   [boolean]  To enable go vet's printf checks.
+# require-f-funcs = false   [boolean]  To require f-assertions (e.g. assert.Equalf) if format string is used, even if there are no variable-length variables.
+# require-string-msg = true   [boolean]  To require that the first element of msgAndArgs (msg) has a string type.
+# [linters.settings.testifylint.go-require]
+# ignore-http-handlers = false   [boolean]  To ignore HTTP handlers (like http.HandlerFunc).
+# [linters.settings.testifylint.require-error]
+# fn-pattern = ""   [string]  Regexp for assertions to analyze. If defined, then only matched error assertions will be reported.
+# [linters.settings.testifylint.suite-extra-assert-call]
+# mode = "remove"   [remove/require]  To require or remove extra Assert() call?
+
+# [linters.settings.testpackage]
+# skip-regexp = ...   [string]  Files with names matching this regular expression are skipped.
+# allow-packages = ...   [list]  List of packages that don't end with _test that tests are allowed to be in.
+
+# [linters.settings.thelper]
+# [linters.settings.thelper.test]
+# begin = true   [boolean]  Check if `t.Helper()` begins helper function.
+# first = true   [boolean]  Check if *testing.T is first param of helper function.
+# name = true   [boolean]  Check if *testing.T param has t name.
+# [linters.settings.thelper.benchmark]
+# begin = true   [boolean]  Check if `b.Helper()` begins helper function.
+# first = true   [boolean]  Check if *testing.B is first param of helper function.
+# name = true   [boolean]  Check if *testing.B param has b name.
+# [linters.settings.thelper.tb]
+# begin = true   [boolean]  Check if `tb.Helper()` begins helper function.
+# first = true   [boolean]  Check if *testing.TB is first param of helper function.
+# name = true   [boolean]  Check if *testing.TB param has tb name.
+# [linters.settings.thelper.fuzz]
+# begin = true   [boolean]  Check if `f.Helper()` begins helper function.
+# first = true   [boolean]  Check if *testing.F is first param of helper function.
+# name = true   [boolean]  Check if *testing.F param has f name.
+
+# [linters.settings.unparam]
+# check-exported = false   [boolean]  Inspect exported functions. Set to true if no external program/library imports your code. WARNING: if you enable this setting, unparam will report a lot of false-positives in text editors: if it's called for subdir of a project it can't find external interfaces. All text editor integrations with golangci-lint call it on a directory with the changed file.
+
+# [linters.settings.unqueryvet]
+# check-sql-builders = true   [boolean]  Enable SQL builder checking.
+# check-aliased-wildcard = true   [boolean]  Enable aliased wildcard detection like SELECT t.*.
+# check-string-concat = true   [boolean]  Enable string concatenation analysis.
+# check-format-strings = true   [boolean]  Enable format string analysis like fmt.Sprintf.
+# check-string-builder = true   [boolean]  Enable strings.Builder analysis.
+# check-subqueries = true   [boolean]  Enable subquery analysis.
+# check-n1 = false   [boolean]
+# check-sql-injection = false   [boolean]
+# check-tx-leaks = false   [boolean]
+# allowed-patterns = ...   [list]  Regex patterns for acceptable SELECT * usage.
+# allow = ...   [list]  Allow is a list of SQL patterns to allow (whitelist).
+# ignored-functions = ...   [list]  Functions to ignore.
+# [linters.settings.unqueryvet.sql-builders]
+# squirrel = true   [boolean]
+# gorm = true   [boolean]
+# sqlx = true   [boolean]
+# ent = true   [boolean]
+# pgx = true   [boolean]
+# bun = true   [boolean]
+# sqlboiler = true   [boolean]
+# jet = true   [boolean]
+# custom-rules = ...  # 列表，每项的字段：
+# id = ...   [string]
+# pattern = ...   [string]
+# patterns = ...   [list]
+# when = ...   [string]
+# message = ...   [string]
+# action = ...   [string]
+
+# [linters.settings.usestdlibvars]
+# http-method = true   [boolean]  Suggest the use of http.MethodXX.
+# http-status-code = true   [boolean]  Suggest the use of http.StatusXX.
+# time-weekday = false   [boolean]  Suggest the use of time.Weekday.String().
+# time-month = false   [boolean]  Suggest the use of time.Month.String().
+# time-layout = false   [boolean]  Suggest the use of time.Layout.
+# time-date-month = false   [boolean]  Suggest the use of time.Month in time.Date.
+# crypto-hash = false   [boolean]  Suggest the use of crypto.Hash.String().
+# default-rpc-path = false   [boolean]  Suggest the use of rpc.DefaultXXPath.
+# sql-isolation-level = false   [boolean]  Suggest the use of sql.LevelXX.String().
+# tls-signature-scheme = false   [boolean]  Suggest the use of tls.SignatureScheme.String().
+# constant-kind = false   [boolean]  Suggest the use of constant.Kind.String().
+
+# [linters.settings.usetesting]
+# context-background = false   [boolean]
+# context-todo = false   [boolean]
+# os-chdir = true   [boolean]
+# os-mkdir-temp = true   [boolean]
+# os-setenv = true   [boolean]
+# os-create-temp = true   [boolean]
+# os-temp-dir = false   [boolean]
+
+# [linters.settings.varnamelen]
+# max-distance = 5   [integer]  Variables used in at most this N-many lines will be ignored.
+# min-name-length = 3   [integer]  The minimum length of a variable's name that is considered `long`.
+# check-receiver = false   [boolean]  Check method receiver names.
+# check-return = false   [boolean]  Check named return values.
+# check-type-param = false   [boolean]  Check type parameters.
+# ignore-type-assert-ok = false   [boolean]  Ignore `ok` variables that hold the bool return value of a type assertion
+# ignore-map-index-ok = false   [boolean]  Ignore `ok` variables that hold the bool return value of a map index.
+# ignore-chan-recv-ok = false   [boolean]  Ignore `ok` variables that hold the bool return value of a channel receive.
+# ignore-names = [[]]   [list]  Optional list of variable names that should be ignored completely.
+# ignore-decls = ...   [list]  Optional list of variable declarations that should be ignored completely.
+
+# [linters.settings.wrapcheck]
+# extra-ignore-sigs = ...   [".CustomError(", ".SpecificWrap("]  [list]  An array of strings specifying additional substrings of signatures to ignore.
+# ignore-sigs = ...   [".Errorf(", "errors.New(", "errors.Unwrap(", ".Wrap(", ".Wrapf(", ".WithMessage(", ".WithMessagef(", ".WithStack("]  [list]  An array of strings which specify substrings of signatures to ignore.
+# ignore-sig-regexps = ...   [""]  [list]  An array of strings which specify regular expressions of signatures to ignore.
+# ignore-package-globs = ...   [""]  [list]  An array of glob patterns which, if any match the package of the function returning the error, will skip wrapcheck analysis for this error.
+# ignore-interface-regexps = ...   [""]  [list]  An array of glob patterns which, if matched to an underlying interface name, will ignore unwrapped errors returned from a function whose call is defined on the given interface.
+# report-internal-errors = false   [boolean]  Determines whether wrapcheck should report errors returned from inside the package.
+
+# [linters.settings.wsl]
+# allow-assign-and-anything = false   [boolean]  Controls if you may cuddle assignments and anything without needing an empty line between them.
+# allow-assign-and-call = true   [boolean]  Allow calls and assignments to be cuddled as long as the lines have any matching variables, fields or types.
+# allow-cuddle-declarations = false   [boolean]  Allow declarations (var) to be cuddled.
+# allow-cuddle-with-calls = ...   [list]  A list of call idents that everything can be cuddled with.
+# allow-cuddle-with-rhs = ...   [list]  AllowCuddleWithRHS is a list of right hand side variables that is allowed to be cuddled with anything.
+# allow-cuddle-used-in-block = false   [boolean]  Allow cuddling with any block as long as the variable is used somewhere in the block
+# allow-multiline-assign = true   [boolean]  Allow multiline assignments to be cuddled.
+# allow-separated-leading-comment = false   [boolean]  Allow leading comments to be separated with empty lines.
+# allow-trailing-comment = false   [boolean]  Allow trailing comments in ending of blocks.
+# error-variable-names = ...   [list]  When force-err-cuddling is enabled this is a list of names used for error variables to check for in the conditional.
+# force-case-trailing-whitespace = 0   [integer]  Force newlines in end of case at this limit (0 = never).
+# force-err-cuddling = false   [boolean]  Causes an error when an If statement that checks an error variable doesn't cuddle with the assignment of that variable.
+# force-short-decl-cuddling = false   [boolean]  Causes an error if a short declaration (:=) cuddles with anything other than another short declaration.
+# strict-append = true   [boolean]  If true, append is only allowed to be cuddled if appending value is matching variables, fields or types on line above.
+
+[linters.exclusions]
+# 生成文件的处理。lax：文件头注释里含 "code generated" / "do not edit" 等任一标记
+# 即视为生成文件（匹配面更宽）；strict：只认 go.dev/s/generatedcode 的标准格式
+# `^// Code generated .* DO NOT EDIT\.$`；disable：不跳过任何文件。
+# 本仓库没有生成代码；lax 更能防止将来引入的生成文件被误报。
+generated = "lax"
+
+# 排除规则如果一条也没匹配上，打一条警告。防止规则因路径改名而静默失效。
+warn-unused = true
+
+# 预置排除集，按需启用。注意 std-error-handling 会排除所有 *.Close / *.Flush /
+# os.Remove 的未检查返回值——那正是本仓库最想抓的一类问题，所以不要开。
+# comments              注释掉的不是 Go 代码的内容
+# std-error-handling    Close/Flush/Print/Remove 等的返回值不检查
+# common-false-positives 已知的误报模式（如 gosec 对 0644 权限、errcheck 对某些测试断言）
+# legacy                 v1 遗留规则
+# presets = ["comments", "common-false-positives"]
+
+# 自定义排除规则。每条规则内 path/linters/text/source 同时满足才排除（AND）。
+# 测试里允许 defer x.Close() 不检查返回值——t.Cleanup 和 defer 清理是测试的常态。
+[[linters.exclusions.rules]]
+path = '_test\.go'
+linters = ["errcheck"]
+
+# 测试里 t.Run 闭包内的 err 遮蔽无害：闭包内都是显式 return，不存在命名返回值 + defer 的陷阱。
+# 只放宽 govet 的 shadow 这一条，其余 vet 检查在测试里照常。
+[[linters.exclusions.rules]]
+path = '_test\.go'
+linters = ["govet"]
+text = "^shadow:"
+
+# 规则可用的匹配字段：path / path-except（正则，二选一）、linters、text（消息正则）、source（源码正则）。
+# 按源码片段排除的示例（path-except 表示"除了这个文件以外都排除"）：
+# [[linters.exclusions.rules]]
+# path-except = 'internal/gui/pages/bilibili/data\.go'
+# linters = ["errcheck"]
+# source = '\.\(\*.*\)'
+
+# 按消息排除（text 是正则）。示例：
+# [[linters.exclusions.rules]]
+# linters = ["staticcheck"]
+# text = "SA1019: .*deprecated"
+
+# 整文件/整目录排除（不含正则，是路径前缀匹配）。示例：第三方移植代码。
+# paths = ["third_party"]
+
+# paths 的反向形式：只对匹配路径以外的地方生效。
+# paths-except = ["internal/legacy"]
+
+# =====================================================================================
+# formatters：格式器。v2 把它们单独分组：`golangci-lint fmt` 统一应用，settings/exclusions 也独立。
+# =====================================================================================
+[formatters]
+enable = [
+    "gofmt", # 标准 gofmt，另开 -s 简化（见 settings.gofmt.simplify）
+    "gci", # import 分组：标准库 / 外部库 / 本模块（见 settings.gci.sections）
+    "gofumpt", # gofmt 的超集；主要是要它"多行顶层声明之间必须空一行"（函数之间空行）这条
+]
+
+# 有意不启用：
+# goimports  分组只有 local-prefixes 一个开关（单个前缀，"标准库 / 其余 / 该前缀"），
+# 而且只在原有空行分组的基础上排序、不合并重组，比 gci 宽松；加上它的工作
+# 方式是自己增删 import，作为检查器不够可预测。分组需求已由 gci 覆盖。
+# golines    按最大行长拆分长链式调用
+#
+# 关于 gofumpt：它不可只开单条规则，接受它就等于接受全部——除了目标的那条
+# （多行函数/类型之间补空行），还会把 var x = y 改成 x := y、0600 改成 0o600、
+# 空 struct {\n} 合成 {}、相邻顶层 var 合成 var (…) 组、多行复合字面量换行。
+# 这些都是语义等价的机械改写，而且它默认开了 -s，所以上面的 gofmt 其实已被它包含，
+# 保留只是为了少改一处既有配置。
+
+[formatters.settings]
+[formatters.settings.gofmt]
+# 等价于 gofmt -s，多做几步 AST 简化：`for i, _ := range`→`for i := range`、
+# `s[a:len(s)]`→`s[a:]`、省略已知类型的复合字面量类型。纯机械、零风险，保持开启。
+simplify = true
+
+# 格式化前先做 AST 重写（示例：把 interface{} 改成 any）。
+# [[formatters.settings.gofmt.rewrite-rules]]
+# pattern = "interface{}"
+# replacement = "any"
+
+[formatters.settings.gci]
+# 分组顺序：标准库 → 外部库 → 本模块。各组内按字典序，组间空一行。
+# 可用的 section 类型：
+# standard         Go 标准库
+# default          其余全部（即外部库）
+# prefix(<路径>)   按路径前缀归组，多个前缀用逗号分隔可并为一组
+# blank / dot / alias / localmodule  本项目不需要
+# 用 prefix(...) 而不用 localmodule：后者读的是"当前工作目录"的 go.mod，
+# 在子目录里跑 golangci-lint 会失效；prefix 显式且不依赖 cwd。
+sections = ["standard", "default", "prefix(github.com/kamiertop/videodown)"]
+# 不开时 gci 按 fixed 顺序 standard > default > custom > blank > dot > alias > localmodule
+# 排列，列表顺序被忽略；开了才以下面的 sections 顺序为准，以后调整顺序只改列表。
+custom-order = true
+# 组内不按字典序、完全手动。不需要。
+no-lex-order = false
+# 禁止 import 行尾的行内注释 / import 上方的注释。本项目 import 块里没有注释，保持允许。
+no-inline-comments = false
+no-prefix-comments = false
+
+[formatters.settings.gofumpt]
+# 本模块路径，gofumpt 用它判断哪些 import 属于本模块（和 gci 的 prefix 一致）。
+module-path = "github.com/kamiertop/videodown"
+# 额外规则组（group-params 等）比默认集更激进，不开。
+extra-rules = false
+
+# [formatters.settings.golines]
+# max-len = 100
+# tab-len = 4
+# shorten-comments = false
+# reformat-tags = true
+# chain-split-dots = true
+
+[formatters.exclusions]
+# 同 linters.exclusions.generated。格式器不应该改生成文件。
+generated = "lax"
+
+# 同 linters.exclusions.warn-unused。
+warn-unused = true
+
+# 整文件/目录排除（formatters 没有 rules，只有 paths）。
+# paths = ["youtube/internal/extractor"]
+
+# =====================================================================================
+# issues：发现的数量与范围
+# =====================================================================================
+[issues]
+# 每个 linter 最多报多少条。默认 50 会截断，调试时看不到全貌；设 0 不限。
+max-issues-per-linter = 0
+
+# 同样文本的发现最多报多少条。默认 3——这会让 errcheck 的 "resp.Body.Close is not checked"
+# 只显示前 3 处，其余被吞掉。设 0 不限。
+max-same-issues = 0
+
+# 同一行上有多条发现时只报第一条。关掉：实测两个 formatter 同时启用时（gofmt + gci），
+# 同一文件里 gofmt 在第 69 行的发现会被 gci 在第 6 行的发现吞掉——去重的粒度不是想象中的
+# "同行"，代价是偶尔同一行看到两条相似报告，比漏报划算。
+uniq-by-line = false
+
+# 只报相对于某个基线的新发现。本地全量跑不需要；CI 上按 PR 增量时再开。
+# new = false
+# 与 HEAD 的 merge-base 比较，适合 PR 检查：
+# new-from-merge-base = "HEAD"
+# 与指定 revision 比较：
+# new-from-rev = "origin/main"
+# 只看某个 patch 文件里的改动：
+# new-from-patch = "changes.patch"
+
+# 配合 new-from-* 时，报出改动文件里的全部问题而不只是改动行。
+# whole-files = false
+
+# 自动应用 linter/格式器能修的发现。不要在配置里开——否则每次 `golangci-lint run` 都会直接改文件；
+# 需要时用命令行 `golangci-lint run --fix`，显式且可控。
+fix = false
+
+# =====================================================================================
+# severity：严重级别。只对支持 severity 的输出格式生效（json、sarif、checkstyle、code-climate 等），
+# text 输出不显示，退出码也不受影响。现在定好，接 CI 时直接可用。
+# =====================================================================================
+[severity]
+# 未命中任何规则的发现默认为 error。
+default = "error"
+
+# 规则内的字段（linters/path/text/source）是 AND 关系，和 exclusions.rules 一致。
+# 只允许每个规则一个 matcher 字段类型（path 和 path-except 不同时写）。
+# 风格类：不影响正确性，CI 里作为 warning 不阻塞。
+[[severity.rules]]
+linters = [
+    "gocritic",
+    "gci",
+    "gofmt",
+    "gofumpt",
+    "misspell",
+    "nolintlint",
+    "unconvert",
+    "whitespace",
+    "wsl_v5",
+]
+severity = "warning"
+
+# 按路径定级的示例：测试里的发现降级。
+# [[severity.rules]]
+# path = '_test\.go'
+# linters = ["govet"]
+# severity = "info"

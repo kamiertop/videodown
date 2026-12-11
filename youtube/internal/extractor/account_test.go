@@ -29,8 +29,10 @@ func accountClient(t *testing.T, menuBody, homeBody string, menuStatus int) (*Cl
 		if strings.HasSuffix(r.URL.Path, "/account/account_menu") {
 			data, status = menuBody, menuStatus
 		}
+
 		return &http.Response{StatusCode: status, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(data)), Request: r}, nil
 	}))}
+
 	return c, requests
 }
 

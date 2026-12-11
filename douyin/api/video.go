@@ -19,6 +19,7 @@ func (d *Douyin) ParseVideo(text string) (string, error) {
 	if numericID(text) {
 		return text, nil
 	}
+
 	return d.resolveShare(text, func(u *url.URL) string {
 		if id := u.Query().Get("modal_id"); numericID(id) {
 			return id
@@ -29,6 +30,7 @@ func (d *Douyin) ParseVideo(text string) (string, error) {
 				return parts[i+1]
 			}
 		}
+
 		return ""
 	})
 }
@@ -42,6 +44,7 @@ func numericID(s string) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -79,6 +82,7 @@ func (d *Douyin) resolveShare(text string, extract func(*url.URL) string) (strin
 		}
 		current = current.ResolveReference(next)
 	}
+
 	return "", errors.New("分享链接跳转次数过多")
 }
 

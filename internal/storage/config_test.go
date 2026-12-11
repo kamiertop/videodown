@@ -29,6 +29,7 @@ func TestStructuredConfigRoundTripAndDefaults(t *testing.T) {
 		c.Download.Grouping = false
 		c.Download.SkipDownloaded = false
 		c.Bilibili.Auth = BilibiliAuth{Cookie: "test-cookie", CSRF: "test-csrf", UID: 42, RefreshToken: "test-token"}
+
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -112,7 +113,7 @@ func TestTypedConfigUpdatesAreAtomicAndIndependent(t *testing.T) {
 func TestStructuredConfigOverlayAndRejectsLegacyMap(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "config.toml")
-	if err := os.WriteFile(file, []byte("[app]\ntheme='dark'\n[download]\nsleep_seconds=0\nskip_downloaded=false\n"), 0600); err != nil {
+	if err := os.WriteFile(file, []byte("[app]\ntheme='dark'\n[download]\nsleep_seconds=0\nskip_downloaded=false\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s, err := Open(dir)
@@ -125,7 +126,7 @@ func TestStructuredConfigOverlayAndRejectsLegacyMap(t *testing.T) {
 		t.Fatal("omitted fields and explicit zero/false were confused")
 	}
 	legacy := []byte("[settings]\ntheme='dark'\nbilibili_cookies='do-not-log-cookie'\n")
-	if err = os.WriteFile(file, legacy, 0600); err != nil {
+	if err = os.WriteFile(file, legacy, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if s, err = Open(dir); err == nil {

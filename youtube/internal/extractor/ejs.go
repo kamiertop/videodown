@@ -18,6 +18,7 @@ var ejsSource string
 
 var preparedPlayers = struct {
 	sync.Mutex
+
 	code map[[32]byte]string
 }{code: map[[32]byte]string{}}
 
@@ -37,6 +38,7 @@ func solvePlayerChallenge(ctx context.Context, config playerConfig, kind, challe
 
 	return runChallengeContext(ctx, request, challenge)
 }
+
 func runChallenge(request any, challenge string) (string, error) {
 	return runChallengeContext(context.Background(), request, challenge)
 }
@@ -58,6 +60,7 @@ func runChallengeContext(ctx context.Context, request any, challenge string) (st
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
+
 		return "", fmt.Errorf("加载播放器求解器失败：%w", loadErr)
 	}
 	if setErr := vm.Set("__requestJSON", string(data)); setErr != nil {
@@ -68,6 +71,7 @@ func runChallengeContext(ctx context.Context, request any, challenge string) (st
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
+
 		return "", fmt.Errorf("播放器签名计算失败：%w", err)
 	}
 	var result struct {
@@ -110,5 +114,6 @@ func runChallengeContext(ctx context.Context, request any, challenge string) (st
 	if decoded == "" {
 		return "", errors.New("播放器签名为空")
 	}
+
 	return decoded, nil
 }

@@ -11,6 +11,7 @@ import (
 func (b *BiliBili) FavoritesList() (model.FavoritesData, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.FavoritesData `json:"data"`
 	}
 	cookie, err := b.getCookies()
@@ -53,6 +54,7 @@ func (b *BiliBili) FavoritesList() (model.FavoritesData, error) {
 func (b *BiliBili) Favorites(mediaId, pn, ps int) (model.FavoriteData, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.FavoriteData `json:"data"`
 	}
 	cookies, err := b.getCookies()

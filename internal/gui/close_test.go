@@ -20,7 +20,7 @@ func TestFirstCloseDialog(t *testing.T) {
 	s := NewShellWithOptions(Options{Preferences: store})
 	s.tray = &mygo.Tray{}
 	s.runJob = func(work func() error, done func(error)) { done(work()) }
-	s.closing.Show(closing.Choose, 2)
+	s.promptClose(closing.Choose, 2)
 	test := ui.NewTester(s.view, 760, 600)
 	test.Frame()
 	test.Advance(300 * time.Millisecond)
@@ -34,7 +34,7 @@ func TestFirstCloseDialog(t *testing.T) {
 	if s.closing.Open || s.closing.Configured {
 		t.Fatal("cancel must not save a preference")
 	}
-	s.closing.Show(closing.Choose, 0)
+	s.promptClose(closing.Choose, 0)
 	test.Frame()
 	test.Advance(300 * time.Millisecond)
 	if err = test.Click("关闭对话框"); err != nil {
@@ -44,7 +44,7 @@ func TestFirstCloseDialog(t *testing.T) {
 	if s.closing.Open || s.closing.Configured {
 		t.Fatal("closing the dialog must dismiss it without saving a preference")
 	}
-	s.closing.Show(closing.Choose, 0)
+	s.promptClose(closing.Choose, 0)
 	test.Frame()
 	test.Advance(300 * time.Millisecond)
 	if err = test.Click("最小化到托盘"); err != nil {
@@ -54,7 +54,7 @@ func TestFirstCloseDialog(t *testing.T) {
 	if _, configured, _ := store.CloseToTray(); configured {
 		t.Fatal("one-time choice was persisted")
 	}
-	s.closing.Show(closing.Choose, 0)
+	s.promptClose(closing.Choose, 0)
 	test.Frame()
 	test.Advance(300 * time.Millisecond)
 	if err = test.Click("记住选择，下次不再询问"); err != nil {

@@ -6,20 +6,21 @@ import (
 	"path/filepath"
 	"testing"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	biliapi "github.com/kamiertop/videodown/bilibili/api"
 	bilidownload "github.com/kamiertop/videodown/bilibili/download"
 	"github.com/kamiertop/videodown/bilibili/model"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 	"github.com/kamiertop/videodown/internal/storage"
 	"github.com/kamiertop/videodown/logger"
 )
 
 func downloadTester(s *State) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		style.UseTheme(c)
-		s.download(c)
+	return ui.NewTester(func() {
+		tokens.UseTheme()
+		s.download()
 	}, 1200, 880)
 }
 
@@ -31,7 +32,7 @@ func stageTestUploads(s *State, count int) {
 
 func TestDownloadHasSingleClearLinkAction(t *testing.T) {
 	s := NewState()
-	s.link = "BV1xx411c7mD"
+	s.link.Set("BV1xx411c7mD")
 	test := downloadTester(s)
 	test.Frame()
 	if _, ok := test.Find("清除BiliBili视频链接"); ok {
@@ -40,8 +41,8 @@ func TestDownloadHasSingleClearLinkAction(t *testing.T) {
 	if err := test.Click("清空"); err != nil {
 		t.Fatal(err)
 	}
-	if s.link != "" {
-		t.Fatalf("clear left the link %q", s.link)
+	if link := s.link.Get(); link != "" {
+		t.Fatalf("clear left the link %q", link)
 	}
 }
 
@@ -79,7 +80,7 @@ func TestDownloadListVirtualizesAndKeepsAnchor(t *testing.T) {
 		t.Fatal("distant card was built before scrolling")
 	}
 
-	s.downloadList.ScrollTo(50, ui.Start)
+	s.downloadList.ScrollTo(50, mygostyle.Start)
 	tester.Frame()
 	first, _ := s.downloadList.Visible()
 	if first != 50 {
@@ -91,7 +92,7 @@ func TestDownloadListVirtualizesAndKeepsAnchor(t *testing.T) {
 	s.removeStaged("BV0")
 	tester.Frame()
 	first, _ = s.downloadList.Visible()
-	if first != 49 || s.downloadList.Key(first) != "BV50" {
+	if first != 49 || s.downloadKeys[first] != "BV50" {
 		t.Fatalf("first visible row = %d, want the original card at 49", first)
 	}
 }
@@ -101,14 +102,14 @@ func TestDownloadListRevealsNewParsedGroup(t *testing.T) {
 	stageTestUploads(s, 20)
 	tester := downloadTester(s)
 	tester.Frame()
-	s.downloadList.ScrollTo(10, ui.Start)
+	s.downloadList.ScrollTo(10, mygostyle.Start)
 	tester.Frame()
 
-	s.manual.group = &parsedVideoGroup{
+	s.setParsedGroup(&parsedVideoGroup{
 		Kind: "合集", Title: "解析测试",
 		Items: []manualVideo{{Key: "BVpart", Title: "分 P"}},
-		Open:  true,
-	}
+		Open:  ui.NewSignal(true),
+	})
 	tester.Frame()
 	first, _ := s.downloadList.Visible()
 	if first != 0 {
@@ -118,7 +119,7 @@ func TestDownloadListRevealsNewParsedGroup(t *testing.T) {
 		t.Fatal("parsed group actions missing")
 	}
 
-	s.downloadList.ScrollTo(10, ui.Start)
+	s.downloadList.ScrollTo(10, mygostyle.Start)
 	tester.Frame()
 	first, _ = s.downloadList.Visible()
 	if first != 10 {
@@ -139,7 +140,7 @@ func TestDownloadListShowsBatchWithStagedTasks(t *testing.T) {
 			t.Fatalf("missing row %q", label)
 		}
 	}
-	if s.downloadList.Key(0) != uint64(1) || s.downloadList.Key(1) != "BV0" {
+	if s.downloadKeys[0] != uint64(1) || s.downloadKeys[1] != "BV0" {
 		t.Fatal("batch should precede staged task")
 	}
 	if err := tester.Click("关闭批量：1"); err != nil {
@@ -190,6 +191,7 @@ func TestBatchSkipsLocalVideoBeforeResolvingPlayback(t *testing.T) {
 		c.Download.GroupingRule = "author"
 		c.Download.FilenameTemplate = "{title}"
 		c.Download.SkipDownloaded = true
+
 		return nil
 	}); err != nil {
 		t.Fatal(err)

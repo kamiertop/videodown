@@ -31,5 +31,6 @@ func bestAuthorStreams(play *model.VideoURLData) (videoURL, audioURL string) {
 			audioURL, audioBandwidth = url, stream.Bandwidth
 		}
 	}
+
 	return videoURL, audioURL
 }

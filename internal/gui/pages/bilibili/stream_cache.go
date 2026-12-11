@@ -49,5 +49,6 @@ func streamValidity(resolvedAt time.Time, streams ...string) time.Time {
 			until = signedDeadline
 		}
 	}
+
 	return until
 }

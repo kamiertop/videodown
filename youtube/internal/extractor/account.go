@@ -90,13 +90,15 @@ func (c *Client) GetAccountContext(ctx context.Context) (*Account, error) {
 	if known && !loggedIn {
 		return nil, ErrCookieNotLoggedIn
 	}
+
 	return nil, ErrAccountUnverified
 }
 
 func accountRequestError(operation string, err error) error {
-	if status, ok := errors.AsType[ErrUnexpectedStatusCode](err); ok {
+	if status, ok := errors.AsType[UnexpectedStatusCodeError](err); ok {
 		return fmt.Errorf("%w（%s：HTTP %d）", ErrAccountUnverified, operation, int(status))
 	}
+
 	return fmt.Errorf("%w：%s", ErrAccountNetwork, networkErrorText(err))
 }
 
@@ -152,5 +154,6 @@ func parseAccountItem(m map[string]any) *Account {
 	if account.Name == "" && account.Email == "" && account.Avatar == "" {
 		return nil
 	}
+
 	return account
 }

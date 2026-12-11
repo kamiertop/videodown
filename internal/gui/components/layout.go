@@ -1,9 +1,11 @@
-// Package components 滚动区域：基于 Onevra ScrollView，绑定应用管理的滚动状态。
+// Package components 滚动区域：绑定应用管理的滚动状态。
 package components
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	newc "github.com/oneo-me/onevra/source/components"
+
+	"github.com/kamiertop/videodown/internal/gui/icons"
 )
 
 // ScrollAreaOptions configure a ScrollArea.
@@ -12,19 +14,47 @@ type ScrollAreaOptions struct {
 	Label string
 }
 
-// ScrollArea scrolls children; state keeps and sets the offset, nil keeps it by place.
-func ScrollArea(c *ui.Context, state *ui.ScrollState, opts ScrollAreaOptions, children func()) ui.Element {
+// ScrollArea scrolls children, optionally exposing the offset to its caller.
+func ScrollArea(state *ui.ScrollState, opts ScrollAreaOptions, children func()) ui.Element {
 	if children == nil {
 		panic("layout: ScrollArea needs children")
 	}
-	e := newc.ScrollView(c, newc.ScrollViewOptions{})
-	if state == nil {
-		state = ui.Local(e, "scroll_area.state", func() ui.ScrollState { return ui.ScrollState{} })
+	view := ui.ScrollView()
+	if state != nil {
+		view.TrackScroll(state)
 	}
-	e.TrackScroll(state)
 	if opts.Label != "" {
-		e.Label(opts.Label)
+		view.Label(opts.Label)
 	}
 
-	return e.Children(children)
+	return view.Children(children)
+}
+
+// Disclosure shows or hides content under a keyboard-accessible header. The
+// title is followed, so a count in it changes with what it counts.
+func Disclosure(title func() string, open *ui.Signal[bool], content func()) ui.Element {
+	c := ui.Current()
+
+	return ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+		ui.ButtonBase().Key("header").Label(title).Expanded(open).FocusRing(true).
+			Style(s.Width(s.Fill), s.MinWidth(0), s.Align(s.Center), s.Hover(s.Background(s.Palette.SurfaceHover)),
+				s.Dynamic(func() s.Attr {
+					space := c.Theme().Space(2)
+					return s.Of(s.Padding(space), s.Gap(space))
+				})).
+			Children(func() {
+				ui.Text(title).Style(s.Grow(1), s.MinWidth(0))
+				ui.Icon(func() *ui.SVG {
+					if open.Get() {
+						return icons.Must("chevron-down")
+					}
+
+					return icons.Must("chevron-right")
+				}).Style(s.Width(16), s.Height(16), s.NoShrink(true))
+			}).OnClick(func() { open.Update(func(v bool) bool { return !v }) })
+		ui.Show(open, func() {
+			ui.Column().Key("body").Style(s.Width(s.Fill), s.MinWidth(0),
+				s.Dynamic(func() s.Attr { return s.Padding(c.Theme().Space(2)) })).Children(content)
+		})
+	})
 }

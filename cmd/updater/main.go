@@ -19,8 +19,10 @@ import (
 	"github.com/kamiertop/videodown/internal/apppaths"
 )
 
-var packagePath = flag.String("package", "", "Path to downloaded update package.")
-var targetPath = flag.String("target", "", "Path of the application to update.")
+var (
+	packagePath = flag.String("package", "", "Path to downloaded update package.")
+	targetPath  = flag.String("target", "", "Path of the application to update.")
+)
 
 func main() {
 	flag.Parse()
@@ -81,6 +83,7 @@ func run() error {
 	if err = cmd.Start(); err != nil {
 		return fmt.Errorf("restart application: %w", err)
 	}
+
 	return nil
 }
 
@@ -99,6 +102,7 @@ func extract(archivePath, baseDir string) (filePath string, err error) {
 	if strings.HasSuffix(archivePath, ".zip") {
 		return extractZip(archivePath, dir)
 	}
+
 	return extractTarGz(archivePath, dir)
 }
 
@@ -126,18 +130,21 @@ func extractZip(path, dir string) (filePath string, err error) {
 		copyErr := func() (err error) {
 			_, copyErr := io.Copy(out, in)
 			err = errors.Join(copyErr, in.Close(), out.Close())
+
 			return err
 		}()
 		if copyErr != nil {
 			return "", fmt.Errorf("write extracted file: %w", copyErr)
 		}
 		if runtime.GOOS != "windows" {
-			if chmodErr := os.Chmod(outPath, 0755); chmodErr != nil {
+			if chmodErr := os.Chmod(outPath, 0o755); chmodErr != nil {
 				return "", fmt.Errorf("set executable permission: %w", chmodErr)
 			}
 		}
+
 		return outPath, nil
 	}
+
 	return "", errors.New("application binary not found in archive")
 }
 
@@ -176,7 +183,7 @@ func extractTarGz(path, dir string) (outPath string, err error) {
 			continue
 		}
 		outPath = filepath.Join(dir, name)
-		out, err := os.OpenFile(outPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
+		out, err := os.OpenFile(outPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
 		if err != nil {
 			return "", err
 		}
@@ -187,6 +194,7 @@ func extractTarGz(path, dir string) (outPath string, err error) {
 		if copyErr != nil {
 			return "", copyErr
 		}
+
 		return outPath, nil
 	}
 
@@ -210,22 +218,26 @@ func replace(target, source string) error {
 				if removeErr := os.Remove(backup); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
 					return fmt.Errorf("remove old backup: %w", removeErr)
 				}
+
 				return nil
 			} else {
 				if restoreErr := os.Rename(backup, target); restoreErr != nil {
 					return fmt.Errorf("install update across filesystems: %w (restore backup: %w)", copyErr, restoreErr)
 				}
+
 				return fmt.Errorf("install update across filesystems: %w", copyErr)
 			}
 		}
 		if restoreErr := os.Rename(backup, target); restoreErr != nil {
 			return fmt.Errorf("install update: %w (restore backup: %w)", err, restoreErr)
 		}
+
 		return fmt.Errorf("install update: %w", err)
 	}
 	if err := os.Remove(backup); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("remove old backup: %w", err)
 	}
+
 	return nil
 }
 

@@ -21,6 +21,7 @@ func (a *CloseAction) UnmarshalText(text []byte) error {
 	default:
 		return errors.New("无效的关闭窗口行为")
 	}
+
 	return nil
 }
 
@@ -28,6 +29,7 @@ func closeAction(toTray bool) CloseAction {
 	if toTray {
 		return CloseActionTray
 	}
+
 	return CloseActionExit
 }
 

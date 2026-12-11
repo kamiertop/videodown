@@ -79,6 +79,7 @@ func (u *Updater) checkOnStartup(parent context.Context) {
 		if !errors.Is(err, context.Canceled) {
 			u.logger.Errorf("check update: %v", err)
 		}
+
 		return
 	}
 	u.setResult(result)
@@ -116,6 +117,7 @@ func CurrentVersion() string {
 
 	return version
 }
+
 func newerRelease(latest string) bool {
 	current := CurrentVersion()
 
@@ -139,6 +141,7 @@ func (u *Updater) check(ctx context.Context) (Result, error) {
 			u.logger.Debugf("GitHub API returned invalid version: %q", release.TagName)
 		} else {
 			u.logger.Infof("latest release: %s, current version: %s", release.TagName, Version)
+
 			return Result{
 				Available:      newerRelease(release.TagName),
 				CurrentVersion: CurrentVersion(),
@@ -156,6 +159,7 @@ func (u *Updater) check(ctx context.Context) (Result, error) {
 	if !semver.IsValid(latestVersion) {
 		return Result{}, fmt.Errorf("invalid release version %q", latestVersion)
 	}
+
 	return Result{
 		Available:      newerRelease(latestVersion),
 		CurrentVersion: CurrentVersion(),
@@ -224,7 +228,7 @@ func (u *Updater) InstallUpdate(packagePath string) (err error) {
 	if err != nil {
 		return err
 	}
-	if logFile, logErr := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644); logErr == nil {
+	if logFile, logErr := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); logErr == nil {
 		defer func() {
 			err = errors.Join(err, logFile.Close())
 		}()
@@ -352,5 +356,6 @@ func (u *Updater) LatestResult() *Result {
 		return nil
 	}
 	result := *u.result
+
 	return &result
 }

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	dyDownload "github.com/kamiertop/videodown/douyin/download"
 	"github.com/kamiertop/videodown/douyin/model"
 )
@@ -17,7 +19,23 @@ type queuedVideo struct {
 	Track         int
 	Status, Error string
 	Progress      dyDownload.Progress
-	ResolvedAt    time.Time
+	// progress is what the card's bar binds to; Progress is the same report for logic.
+	progress   *ui.Signal[dyDownload.Progress]
+	ResolvedAt time.Time
+}
+
+// setProgress records a report and moves the card's bar with it.
+func (item *queuedVideo) setProgress(p dyDownload.Progress) {
+	item.Progress = p
+	item.progressSignal().Set(p)
+}
+
+func (item *queuedVideo) progressSignal() *ui.Signal[dyDownload.Progress] {
+	if item.progress == nil {
+		item.progress = ui.NewSignal(dyDownload.Progress{})
+	}
+
+	return item.progress
 }
 
 type downloadGroup struct {
@@ -39,6 +57,7 @@ func first(urls []string) string {
 			return u
 		}
 	}
+
 	return ""
 }
 
@@ -62,6 +81,7 @@ func downloadQualityLabel(track model.BitRateItem) string {
 	if track.BitRate > 0 {
 		label += fmt.Sprintf(" · %.1f Mbps", float64(track.BitRate)/1e6)
 	}
+
 	return label
 }
 
@@ -71,6 +91,7 @@ func title(v model.AwemeItem) string {
 			return strings.TrimSpace(s)
 		}
 	}
+
 	return "未命名作品"
 }
 
@@ -83,6 +104,7 @@ func cover(v model.AwemeItem) string {
 	if len(v.Images) > 0 {
 		return first(v.Images[0].UrlList)
 	}
+
 	return ""
 }
 
@@ -93,6 +115,7 @@ func bestTrack(v model.AwemeItem) int {
 			index, rate = i, track.BitRate
 		}
 	}
+
 	return index
 }
 
@@ -133,6 +156,7 @@ func taskFor(v model.AwemeItem, track int, sourceName string) (dyDownload.Task, 
 }
 
 func (s *State) stage(v model.AwemeItem) {
+	defer s.refreshDownloads()
 	if v.AwemeId == "" {
 		return
 	}
@@ -158,7 +182,7 @@ func (s *State) parse() {
 	if s.parsing || s.api == nil || s.runtime.Run == nil {
 		return
 	}
-	raw := strings.TrimSpace(s.link)
+	raw := strings.TrimSpace(s.link.Get())
 	if raw == "" {
 		return
 	}
@@ -166,7 +190,7 @@ func (s *State) parse() {
 	s.parseSeq++
 	seq, epoch := s.parseSeq, s.epoch
 	api := s.api
-	s.actionError = ""
+	s.actionError.Set("")
 	var video model.AwemeItem
 	s.runtime.Run(func() error {
 		s.apiMu.Lock()
@@ -179,13 +203,14 @@ func (s *State) parse() {
 		if err == nil && video.AwemeId == "" {
 			return errors.New("视频详情为空，请检查链接或 Cookie")
 		}
+
 		return err
 	}, func(err error) {
 		if s.stopped || s.epoch != epoch || s.parseSeq != seq {
 			return
 		}
 		s.parsing = false
-		if strings.TrimSpace(s.link) != raw {
+		if strings.TrimSpace(s.link.Peek()) != raw {
 			return
 		}
 		if err != nil {
@@ -197,6 +222,7 @@ func (s *State) parse() {
 }
 
 func (s *State) request(items []*queuedVideo) {
+	defer s.refreshDownloads()
 	if s.backend == nil {
 		return
 	}
@@ -244,6 +270,7 @@ func (s *State) PendingDownloadCount() int {
 			n++
 		}
 	}
+
 	return n
 }
 
@@ -296,6 +323,7 @@ func (s *State) advance(g *downloadGroup) {
 					g.Error = err.Error()
 					g.Stop = true
 					s.advance(g)
+
 					return
 				}
 				fresh := 0
@@ -310,11 +338,13 @@ func (s *State) advance(g *downloadGroup) {
 					g.Error = "分页没有返回新作品"
 					g.Stop = true
 					s.advance(g)
+
 					return
 				}
 				g.Cursor, g.More = page.Next, page.More
 				s.advance(g)
 			})
+
 			return
 		}
 	}
@@ -330,6 +360,7 @@ func (s *State) advance(g *downloadGroup) {
 	if g.Title == "" {
 		s.dismiss(g)
 		s.pump()
+
 		return
 	}
 	if g.Status == "done" && g.Failed == 0 && s.runtime.After != nil {
@@ -344,7 +375,8 @@ func (s *State) advance(g *downloadGroup) {
 }
 
 func (s *State) runItem(g *downloadGroup, item *queuedVideo) {
-	item.Status, item.Error, item.Progress = "active", "", dyDownload.Progress{}
+	item.Status, item.Error = "active", ""
+	item.setProgress(dyDownload.Progress{})
 	g.InFlight++
 	video, track, epoch, backend, api := item.Data, item.Track, s.epoch, s.backend, s.api
 	resolvedAt := item.ResolvedAt
@@ -383,6 +415,7 @@ func (s *State) runItem(g *downloadGroup, item *queuedVideo) {
 			return err
 		}
 		_, _, err = backend.DownloadTask(task)
+
 		return err
 	}, func(err error) {
 		if s.stopped || s.epoch != epoch {
@@ -400,23 +433,31 @@ func (s *State) runItem(g *downloadGroup, item *queuedVideo) {
 			item.Status = "done"
 			g.Done++
 			s.staged = slices.DeleteFunc(s.staged, func(v *queuedVideo) bool { return v == item })
+			s.refreshDownloads()
 		}
 		s.advance(g)
 	})
 }
+
+// UpdateDownloadProgress runs on the UI thread via Window.Update. It writes the
+// item's own progress signal: the card's bar follows it, and no view is rebuilt.
 func (s *State) UpdateDownloadProgress(p dyDownload.Progress) {
+	if s.stopped {
+		return
+	}
 	for _, g := range s.groups {
 		if g.Status != "active" {
 			continue
 		}
 		for _, item := range g.Items {
 			if item.Status == "active" && item.Data.AwemeId == p.AwemeID {
-				item.Progress = p
+				item.setProgress(p)
 				return
 			}
 		}
 	}
 }
+
 func (s *State) stopGroup(g *downloadGroup) {
 	g.Stop = true
 	if g.Status == "queued" {
@@ -424,7 +465,9 @@ func (s *State) stopGroup(g *downloadGroup) {
 	}
 	s.advance(g)
 }
+
 func (s *State) resume(g *downloadGroup) {
+	defer s.refreshDownloads()
 	if g.Status == "active" || g.Status == "queued" {
 		return
 	}
@@ -442,7 +485,9 @@ func (s *State) resume(g *downloadGroup) {
 	g.Status = "queued"
 	s.pump()
 }
+
 func (s *State) dismiss(g *downloadGroup) {
+	defer s.refreshDownloads()
 	if g.Status != "active" && g.Status != "queued" {
 		s.groups = slices.DeleteFunc(s.groups, func(v *downloadGroup) bool { return v.ID == g.ID })
 	}
@@ -452,5 +497,6 @@ func videoDuration(v model.AwemeItem) int {
 	if v.Duration > 0 {
 		return v.Duration / 1000
 	}
+
 	return int(v.Video.Duration) / 1000
 }

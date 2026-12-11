@@ -19,6 +19,7 @@ func (p Page) Path() string {
 	if p.ID == "home" {
 		return "/"
 	}
+
 	return "/" + p.ID
 }
 
@@ -68,6 +69,7 @@ func (p Page) Sections() []Section {
 		if p.ID == "bilibili" {
 			sections = append(sections, Section{"collection", "合集"})
 		}
+
 		return sections
 	case "youtube":
 		return []Section{{"download", "视频下载"}, {"playlist", "播放列表"}, {"history", "下载历史"}, {"profile", "账号"}}
@@ -92,6 +94,7 @@ func (p Page) CurrentSection(path string) string {
 	if id == "" && (p.ID == "bilibili" || p.ID == "douyin" || p.ID == "youtube") {
 		return "download"
 	}
+
 	return id
 }
 
@@ -107,6 +110,7 @@ func BilibiliAuthorID(path string) (uint64, bool) {
 		return 0, false
 	}
 	mid, err := strconv.ParseUint(strings.TrimPrefix(path, prefix), 10, 64)
+
 	return mid, err == nil && mid > 0
 }
 
@@ -123,6 +127,7 @@ func validDouyinDetail(path string) bool {
 		if parts[2] != "folder" && parts[2] != "collection" {
 			return false
 		}
+
 		return len(parts) == 3 || parts[3] != ""
 	}
 

@@ -12,6 +12,7 @@ func testItems(ids ...string) []model.AwemeItem {
 	for i, id := range ids {
 		items[i] = model.AwemeItem{AwemeId: id}
 	}
+
 	return items
 }
 
@@ -35,7 +36,7 @@ func TestFavoriteTabSwitchKeepsCatalogs(t *testing.T) {
 		{Key: "one", Title: "第一个"}, {Key: "two", Title: "第二个"},
 	}}
 	folders.cursor, folders.more, folders.version = 20, true, 9
-	s.scroll(folders.scrollKey).Y = 180
+	layOutScroll(s.scroll(folders.scrollKey), 180)
 
 	// 切到合集页签：只加载合集目录，收藏夹目录原样保留。
 	s.enter("/douyin/favorite/collection")
@@ -43,7 +44,7 @@ func TestFavoriteTabSwitchKeepsCatalogs(t *testing.T) {
 		t.Fatalf("collection catalog jobs=%d, want one more", jobs)
 	}
 	if !folders.folders.Loaded || folders.folders.seq != 7 || len(folders.folders.Data) != 2 ||
-		folders.cursor != 20 || !folders.more || folders.version != 9 || s.scroll(folders.scrollKey).Y != 180 {
+		folders.cursor != 20 || !folders.more || folders.version != 9 || s.scroll(folders.scrollKey).Y() != 180 {
 		t.Fatal("switching tabs reset the folder catalog or its pagination")
 	}
 	collections := s.catalog("collection", "")
@@ -54,7 +55,7 @@ func TestFavoriteTabSwitchKeepsCatalogs(t *testing.T) {
 	if jobs != 2 {
 		t.Fatalf("switching back re-requested the folder catalog (jobs=%d)", jobs)
 	}
-	if len(folders.folders.Data) != 2 || s.scroll(folders.scrollKey).Y != 180 {
+	if len(folders.folders.Data) != 2 || s.scroll(folders.scrollKey).Y() != 180 {
 		t.Fatal("switching back lost the folder catalog")
 	}
 	// 切回合集页签同样零请求。
@@ -87,7 +88,7 @@ func TestFolderRoutePreservesSidebar(t *testing.T) {
 				{Key: "one", Title: "第一个"}, {Key: "two", Title: "第二个"},
 			}}
 			cat.cursor, cat.more, cat.version = 20, true, 9
-			s.scroll(cat.scrollKey).Y = 180
+			layOutScroll(s.scroll(cat.scrollKey), 180)
 
 			// 打开收藏夹 one：请求一次列表；目录与分页状态原样。
 			s.enter(root + "/one")
@@ -95,7 +96,7 @@ func TestFolderRoutePreservesSidebar(t *testing.T) {
 				t.Fatalf("folder one: jobs=%d src=%q", jobs, s.folderFeed.src.Key)
 			}
 			if cat.folders.seq != 7 || len(cat.folders.Data) != 2 || cat.cursor != 20 ||
-				!cat.more || cat.version != 9 || s.scroll(cat.scrollKey).Y != 180 {
+				!cat.more || cat.version != 9 || s.scroll(cat.scrollKey).Y() != 180 {
 				t.Fatal("opening a folder reset the sidebar catalog or its pagination")
 			}
 			// 模拟列表加载完成，离开再回来：零请求，数据与滚动保留。
@@ -117,7 +118,7 @@ func TestFolderRoutePreservesSidebar(t *testing.T) {
 			}
 			// 回目录视图：目录保留，列表清空，零请求。
 			s.enter(root)
-			if jobs != 4 || cat.folders.seq != 7 || len(cat.folders.Data) != 2 || s.scroll(cat.scrollKey).Y != 180 {
+			if jobs != 4 || cat.folders.seq != 7 || len(cat.folders.Data) != 2 || s.scroll(cat.scrollKey).Y() != 180 {
 				t.Fatal("returning to the directory reloaded the sidebar")
 			}
 			if s.folderFeed.src.Key != "" || s.folderFeed.videos.Loaded {
@@ -139,7 +140,7 @@ func TestSeriesTabPerAuthor(t *testing.T) {
 	s.authorTab = "series"
 	s.author.Loaded = true
 	s.author.Data = model.User{SecUid: "userA", NickName: "甲"}
-	s.ensureFolders("series", "userA")
+	s.ensureAuthorSeries("userA")
 	if jobs != 1 {
 		t.Fatalf("series catalog jobs=%d, want 1", jobs)
 	}
@@ -147,13 +148,13 @@ func TestSeriesTabPerAuthor(t *testing.T) {
 	a.folders = resource[[]folder]{Loaded: true, Data: []folder{{Key: "s1"}}}
 
 	// 同一作者再次进入：零请求。
-	s.ensureFolders("series", "userA")
+	s.ensureAuthorSeries("userA")
 	if jobs != 1 {
 		t.Fatal("same author's series catalog re-requested")
 	}
 
 	// 另一作者的系列是另一份目录。
-	s.ensureFolders("series", "userB")
+	s.ensureAuthorSeries("userB")
 	if jobs != 2 || a.folders.seq != 0 || !a.folders.Loaded {
 		t.Fatal("different author should not touch userA's catalog")
 	}

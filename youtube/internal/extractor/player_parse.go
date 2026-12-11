@@ -41,5 +41,6 @@ func (c *Client) getPlayerConfig(ctx context.Context, videoID string) (playerCon
 	}
 
 	c.playerCache.Set(playerPath, config)
+
 	return config, nil
 }

@@ -24,7 +24,7 @@ type BiliBili struct {
 }
 
 func New(log *logger.Logger, store *storage.Store) *BiliBili {
-	var client = req.C().
+	client := req.C().
 		EnableAutoDecompress().
 		SetTimeout(20*time.Second).
 		SetCommonRetryCount(2).
@@ -32,6 +32,7 @@ func New(log *logger.Logger, store *storage.Store) *BiliBili {
 	if logger.IsDevMode() {
 		client.SetLogger(log)
 	}
+
 	return &BiliBili{
 		logger:  log.WithName("BiliBili"),
 		client:  client,
@@ -40,7 +41,8 @@ func New(log *logger.Logger, store *storage.Store) *BiliBili {
 	}
 }
 
-func (b *BiliBili) getParsePlayURLNumSafe() int   { return b.store.Config().Bilibili.ParseConcurrency }
+func (b *BiliBili) getParsePlayURLNumSafe() int { return b.store.Config().Bilibili.ParseConcurrency }
+
 func (b *BiliBili) getParsePlayURLSleepSafe() int { return b.store.Config().Bilibili.ParseSleepSeconds }
 
 func (b *BiliBili) getCSRF() (string, error) {
@@ -48,6 +50,7 @@ func (b *BiliBili) getCSRF() (string, error) {
 	if value == "" {
 		return "", storage.ErrNotFound
 	}
+
 	return value, nil
 }
 
@@ -60,6 +63,7 @@ func (b *BiliBili) getMid() (string, error) {
 	if uid == 0 {
 		return "", storage.ErrNotFound
 	}
+
 	return strconv.FormatUint(uid, 10), nil
 }
 

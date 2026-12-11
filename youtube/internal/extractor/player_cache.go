@@ -15,15 +15,16 @@ type playerCache struct {
 }
 
 // Get : get cache  when it has same video id and not expired
-func (s playerCache) Get(key string) playerConfig {
+func (s *playerCache) Get(key string) playerConfig {
 	return s.GetCacheBefore(key, time.Now())
 }
 
 // GetCacheBefore : can pass time for testing
-func (s playerCache) GetCacheBefore(key string, time time.Time) playerConfig {
+func (s *playerCache) GetCacheBefore(key string, time time.Time) playerConfig {
 	if key == s.key && s.expiredAt.After(time) {
 		return s.config
 	}
+
 	return nil
 }
 

@@ -5,21 +5,23 @@ import (
 	"strings"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/bilibili/model"
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/icons"
 	"github.com/kamiertop/videodown/internal/gui/navigation"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 // dynamicState 是关注动态板块：内嵌共用的翻页 feed，另带动态接口的
 // offset 游标与按 BV 号的勾选集。
 type dynamicState struct {
 	feed[model.DynamicArchivePage]
+
 	offset string
-	picked map[string]bool
+	picked map[string]*ui.Signal[bool]
 }
 
 // A refresh owns a new generation so a late pagination response cannot add
@@ -32,25 +34,28 @@ func (s *State) loadDynamics(more bool) {
 		if s.dynamic.more.Loading || s.dynamic.items.Loading || !s.dynamic.hasMore || s.dynamic.offset == "" {
 			return
 		}
-		s.dynamic.autoAtY = s.scroll("dynamic-videos").Y
+		s.dynamic.autoAtY = s.scroll("dynamic-videos").Y()
 		offset, generation := s.dynamic.offset, s.dynamic.generation
-		load(s, &s.dynamic.more, func() (model.DynamicArchivePage, error) {
-			return s.api.DynamicVideosPage(offset)
-		}, func(page model.DynamicArchivePage) {
-			if generation != s.dynamic.generation {
-				return
-			}
-			s.dynamic.items.Data.Items = appendUnique(s.dynamic.items.Data.Items, page.Items, func(item model.DynamicArchiveItem) string { return item.Bvid })
-			s.dynamic.offset = page.Offset
-			s.dynamic.hasMore = page.HasMore && page.Offset != "" && page.Offset != offset
-		})
+		load(s, &s.dynamic.more,
+			func() (model.DynamicArchivePage, error) {
+				return s.api.DynamicVideosPage(offset)
+			},
+			func(page model.DynamicArchivePage) {
+				if generation != s.dynamic.generation {
+					return
+				}
+				s.dynamic.items.Data.Items = appendUnique(s.dynamic.items.Data.Items, page.Items, func(item model.DynamicArchiveItem) string { return item.Bvid })
+				s.dynamic.offset = page.Offset
+				s.dynamic.hasMore = page.HasMore && page.Offset != "" && page.Offset != offset
+			})
+
 		return
 	}
 	s.dynamic.feed.reset()
 	s.dynamic.offset = ""
-	s.dynamic.picked = make(map[string]bool)
+	s.dynamic.picked = resetSelection(s.dynamic.picked)
 	scroll := s.scroll("dynamic-videos")
-	scroll.Y, scroll.MaxY = 0, 0
+	scroll.ScrollTo(0, 0)
 	load(s, &s.dynamic.items, func() (model.DynamicArchivePage, error) {
 		return s.api.DynamicVideosPage("")
 	}, func(page model.DynamicArchivePage) {
@@ -63,29 +68,45 @@ func dynamicTime(item model.DynamicArchiveItem) string {
 	if item.PubTs > 0 {
 		return time.Unix(item.PubTs, 0).Format("2006-01-02 15:04")
 	}
+
 	return strings.TrimSpace(item.PubTime)
 }
 
 func (s *State) dynamicSelectedCount() int {
 	count := 0
+	// Read in a view, as the toolbar does: makes the rows' signals.
 	for _, item := range s.dynamic.items.Data.Items {
-		if s.dynamic.picked[item.Bvid] {
+		if s.dynamicSelection(item.Bvid).Get() {
 			count++
 		}
 	}
+
 	return count
 }
+
+// dynamicSelection is a dynamic row's picked state, shared by the row and the
+// toolbar that counts it.
+func (s *State) dynamicSelection(bvid string) *ui.Signal[bool] {
+	if s.dynamic.picked[bvid] == nil {
+		s.dynamic.picked[bvid] = ui.NewSignal(false)
+	}
+
+	return s.dynamic.picked[bvid]
+}
+
+// clearDynamicSelection unpicks every row; the toolbar follows the signals.
+func (s *State) clearDynamicSelection() { s.dynamic.picked = resetSelection(s.dynamic.picked) }
 
 func (s *State) stageSelectedDynamics(navigate func(string)) {
 	if s.dynamicSelectedCount() == 0 {
 		return
 	}
 	for _, item := range s.dynamic.items.Data.Items {
-		if s.dynamic.picked[item.Bvid] {
+		if s.dynamicSelection(item.Bvid).Get() {
 			s.stageDynamic(item)
 		}
 	}
-	s.dynamic.picked = make(map[string]bool)
+	s.dynamic.picked = resetSelection(s.dynamic.picked)
 	navigate("/bilibili/download")
 }
 
@@ -96,183 +117,226 @@ func (s *State) maybeAutoLoadDynamics() {
 	maybeAutoLoadFeed(s, &s.dynamic.feed, "dynamic-videos", "dynamic",
 		func() bool { return offset != "" },
 		func() bool { return s.dynamic.offset == offset },
-		func() { s.loadDynamics(true) })
+		func() { s.loadDynamics(true) },
+	)
 }
 
-func (s *State) dynamicPage(c *ui.Context, navigate func(string)) {
-	if s.requiresLogin(c, navigate) {
-		return
-	}
-	k := c.Theme()
-	items := s.dynamic.items.Data.Items
-	selected := s.dynamicSelectedCount()
-	_, height := c.Size()
-	panel(c, "动态工具栏", func() {
-		ui.Row(c).FillWidth().Height(style.LibraryHeaderHeight).Padding(style.SpaceSmall, style.SpaceMedium).
-			Gap(style.SpaceSmall).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "关注动态").Shrink(0).SingleLine().FontWeight(style.WeightSemibold)
-			ui.Text(c, fmt.Sprintf("已加载 %d 个 · 已选 %d 个", len(items), selected)).Grow(1).MinWidth(0).SingleLine().
-				FontSize(style.Font(c, style.FontMeta)).TextColor(k.TextMuted)
-			button(c.Key("refresh"), "刷新", components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must("refresh-cw"), Loading: s.dynamic.items.Loading}).
-				Height(32).OnClick(func() { s.loadDynamics(false) })
-			if selected > 0 {
-				button(c.Key("clear-selection"), "清空选择", components.ButtonOptions{Variant: components.ButtonGhost}).
-					Height(32).OnClick(func() { s.dynamic.picked = make(map[string]bool) })
-			}
-			button(c.Key("selected-download"), fmt.Sprintf("下载已选 (%d)", selected), components.ButtonOptions{Variant: components.ButtonPrimary, Disabled: selected == 0}).
-				Height(32).OnClick(func() { s.stageSelectedDynamics(navigate) })
+func (s *State) dynamicPage(navigate func(string)) {
+	ui.Show(
+		func() bool {
+			s.resourceRevision.Get()
+			return s.auth.loggedIn || s.api == nil
+		},
+		func() {
+			s.dynamicToolbar(navigate)
+			s.dynamicVideos(navigate)
+		},
+		func() { s.requiresLogin(navigate) },
+	)
+}
+
+func (s *State) dynamicToolbar(navigate func(string)) {
+	selected := ui.NewMemo(func() int {
+		s.resourceRevision.Get()
+		return s.dynamicSelectedCount()
+	})
+	panel("动态工具栏", func() {
+		ui.Row().Style(tokens.LibraryHeader).Children(func() {
+			ui.Text("关注动态").Style(mygostyle.Width(mygostyle.MaxContent), mygostyle.NoShrink(true), mygostyle.SingleLine(true), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+			ui.Text(func() string {
+				s.resourceRevision.Get()
+				return fmt.Sprintf("已加载 %d 个 · 已选 %d 个", len(s.dynamic.items.Data.Items), selected.Get())
+			}).Style(tokens.FlexFillX, mygostyle.SingleLine(true), tokens.Metadata())
+			button("刷新", components.ButtonOptions{
+				Variant: components.ButtonOutline, Icon: icons.Must("refresh-cw"),
+				LoadingFn: func() bool {
+					s.resourceRevision.Get()
+					return s.dynamic.items.Loading
+				},
+			}).Style(mygostyle.Height(32), mygostyle.NoShrink(true)).OnClick(func() { s.loadDynamics(false) })
+			ui.Show(func() bool { return selected.Get() > 0 }, func() {
+				button("清空选择", components.ButtonOptions{Variant: components.ButtonGhost}).
+					Style(mygostyle.Height(32)).OnClick(s.clearDynamicSelection)
+			})
+			ui.DynamicOn(selected.Get, func(count int) {
+				button(fmt.Sprintf("下载已选 (%d)", count), components.ButtonOptions{Variant: components.ButtonPrimary, Disabled: count == 0}).
+					Style(mygostyle.Height(32)).OnClick(func() { s.stageSelectedDynamics(navigate) })
+			})
 		})
 	})
-	panel(c, "动态视频列表", func() {
-		if s.dynamic.items.Loading && !s.dynamic.items.Loaded {
-			empty(c, "正在加载关注动态", "loader-circle")
-			return
-		}
-		if s.dynamic.items.Error != "" {
-			ui.Column(c).FillWidth().Padding(style.SpaceLarge).Children(func() {
-				s.errorRow(c, s.dynamic.items.Error, func() { s.loadDynamics(false) })
+}
+
+func (s *State) dynamicVideos(navigate func(string)) {
+	c := ui.Current()
+	ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
+		items := s.dynamic.items.Data.Items
+		panel("动态视频列表", func() {
+			if s.dynamic.items.Loading && !s.dynamic.items.Loaded {
+				empty("正在加载关注动态", "loader-circle")
+				return
+			}
+			if s.dynamic.items.Error != "" {
+				ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceLarge)).Children(func() {
+					s.errorRow(s.dynamic.items.Error, func() { s.loadDynamics(false) })
+				})
+
+				return
+			}
+			if len(items) == 0 {
+				s.maybeAutoLoadDynamics()
+				if s.dynamic.more.Error != "" {
+					empty("加载关注视频动态失败", "circle-alert")
+				} else if s.dynamic.hasMore || s.dynamic.more.Loading {
+					empty("正在查找关注视频动态", "loader-circle")
+				} else {
+					empty("暂无关注视频动态", "play")
+				}
+				if s.dynamic.more.Error != "" {
+					ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceMedium)).Children(func() {
+						s.errorRow(s.dynamic.more.Error, func() { s.loadDynamics(true) })
+					})
+				} else if s.dynamic.hasMore && (s.runtime.After == nil || s.dynamic.autoFill >= tokens.DynamicAutoFillLimit) {
+					ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Justify(mygostyle.Center), mygostyle.Padding(tokens.SpaceMedium)).Children(func() {
+						button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).
+							OnClick(func() { s.dynamic.autoFill = 0; s.loadDynamics(true) })
+					})
+				}
+
+				return
+			}
+			ui.Column().Style(mygostyle.Width(mygostyle.Fill), tokens.FlexFillY).Children(func() {
+				s.dynamicColumns()
+				components.ScrollArea(s.scroll("dynamic-videos"), components.ScrollAreaOptions{}, func() {
+					ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, tokens.ScrollbarGutter, 0, 0)).Children(func() {
+						for _, item := range items {
+							s.dynamicRow(item, navigate)
+						}
+					})
+				}).Key("dynamic-scroll").Style(tokens.FlexFillY)
+				s.maybeAutoLoadDynamics()
+				shortListFallback := s.dynamic.hasMore && (s.runtime.After == nil ||
+					s.dynamic.autoFill >= tokens.DynamicAutoFillLimit && ui.Untrack(s.scroll("dynamic-videos").MaxY) <= 0)
+				if shortListFallback || s.dynamic.more.Loading || s.dynamic.more.Error != "" {
+					ui.Column().Key("dynamic-more").Label("动态加载状态").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceSmall, tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceSmall), mygostyle.BorderColor(mygostyle.Palette.
+						Border), mygostyle.Align(mygostyle.Center), mygostyle.BorderWidth(tokens.BorderWidth, 0, 0, 0)).Children(func() {
+						if s.dynamic.more.Error != "" {
+							s.errorRow(s.dynamic.more.Error, func() { s.loadDynamics(true) })
+						}
+						if s.dynamic.more.Loading {
+							caption("正在加载更多")
+						} else if shortListFallback && s.dynamic.more.Error == "" {
+							button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).
+								Style(mygostyle.Height(32)).OnClick(func() {
+								s.dynamic.autoFill = 0
+								s.loadDynamics(true)
+							})
+						}
+					})
+				}
 			})
-			return
-		}
-		if len(items) == 0 {
-			s.maybeAutoLoadDynamics()
-			if s.dynamic.more.Error != "" {
-				empty(c, "加载关注视频动态失败", "circle-alert")
-			} else if s.dynamic.hasMore || s.dynamic.more.Loading {
-				empty(c, "正在查找关注视频动态", "loader-circle")
-			} else {
-				empty(c, "暂无关注视频动态", "play")
-			}
-			if s.dynamic.more.Error != "" {
-				ui.Column(c).FillWidth().Padding(style.SpaceMedium).Children(func() {
-					s.errorRow(c, s.dynamic.more.Error, func() { s.loadDynamics(true) })
-				})
-			} else if s.dynamic.hasMore && (s.runtime.After == nil || s.dynamic.autoFill >= style.DynamicAutoFillLimit) {
-				ui.Row(c).FillWidth().Justify(ui.Center).Padding(style.SpaceMedium).Children(func() {
-					button(c.Key("more"), "继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).
-						OnClick(func() { s.dynamic.autoFill = 0; s.loadDynamics(true) })
-				})
-			}
-			return
-		}
-		ui.Column(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-			s.dynamicColumns(c)
-			components.ScrollArea(c.Key("dynamic-scroll"), s.scroll("dynamic-videos"), components.ScrollAreaOptions{}, func() {
-				ui.Column(c).FillWidth().Padding(0, style.ScrollbarGutter, 0, 0).Children(func() {
-					for _, item := range items {
-						s.dynamicRow(c.Key(item.Bvid), item, navigate)
-					}
-				})
-			}).Grow(1).MinHeight(0)
-			s.maybeAutoLoadDynamics()
-			shortListFallback := s.dynamic.hasMore && (s.runtime.After == nil ||
-				s.scroll("dynamic-videos").MaxY <= 0 && s.dynamic.autoFill >= style.DynamicAutoFillLimit)
-			if shortListFallback || s.dynamic.more.Loading || s.dynamic.more.Error != "" {
-				ui.Column(c.Key("dynamic-more")).Label("动态加载状态").FillWidth().Padding(style.SpaceSmall, style.SpaceMedium).
-					Gap(style.SpaceSmall).BorderColor(k.Border).BorderWidth(style.BorderWidth, 0, 0, 0).
-					AlignItems(ui.Center).Children(func() {
-					if s.dynamic.more.Error != "" {
-						s.errorRow(c, s.dynamic.more.Error, func() { s.loadDynamics(true) })
-					}
-					if s.dynamic.more.Loading {
-						caption(c, "正在加载更多")
-					} else if shortListFallback && s.dynamic.more.Error == "" {
-						button(c.Key("more"), "继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).
-							Height(32).OnClick(func() {
-							s.dynamic.autoFill = 0
-							s.loadDynamics(true)
-						})
-					}
-				})
-			}
-		})
-	}).Height(max(360, height-style.TitlebarHeight-2*style.PagePadding-style.LibraryHeaderHeight-style.SpaceMedium-2*style.BorderWidth))
+		}).Style(mygostyle.Height(func() mygostyle.Length {
+			return mygostyle.Px(max(360, c.Size().Get().Height-tokens.TitlebarHeight-2*tokens.PagePadding-tokens.LibraryHeaderHeight-tokens.SpaceMedium-2*tokens.BorderWidth))
+		}))
+	})
 }
 
-func (s *State) dynamicColumns(c *ui.Context) {
-	k := c.Theme()
-	ui.Row(c).FillWidth().Height(style.DynamicColumnsHeight).
-		Padding(0, style.ScrollbarGutter+style.SpaceMedium, 0, style.SpaceMedium).Gap(style.DynamicColumnGap).
-		AlignItems(ui.Center).Background(k.Background).BorderColor(k.Border).BorderWidth(0, 0, style.BorderWidth, 0).
-		FontSize(style.Font(c, style.FontMeta)).FontWeight(style.WeightSemibold).TextColor(k.TextMuted).
-		Children(func() {
-			ui.Text(c, "视频").Grow(1)
-			ui.Text(c, "作者").Width(style.DynamicAuthorWidth).Shrink(0)
-			ui.Text(c, "时间").Width(style.DynamicTimeWidth).Shrink(0)
-			ui.Text(c, "操作").Width(style.DynamicActionWidth).Shrink(0).TextAlign(ui.End)
-		})
+func (s *State) dynamicColumns() {
+	ui.Row().Style(
+		mygostyle.Width(mygostyle.Fill),
+		mygostyle.Height(tokens.DynamicColumnsHeight),
+		mygostyle.Padding(0, tokens.ScrollbarGutter+tokens.SpaceMedium, 0, tokens.SpaceMedium),
+		mygostyle.Gap(tokens.DynamicColumnGap),
+		mygostyle.Align(mygostyle.Center),
+		mygostyle.Background(mygostyle.Palette.Background),
+		mygostyle.BorderColor(mygostyle.Palette.Border),
+		tokens.Metadata(),
+		mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)),
+		mygostyle.BorderWidth(0, 0, tokens.BorderWidth, 0),
+	).Children(func() {
+		ui.Text("视频").Style(mygostyle.Grow(1))
+		ui.Text("作者").Style(mygostyle.Width(tokens.DynamicAuthorWidth), mygostyle.NoShrink(true))
+		ui.Text("时间").Style(mygostyle.Width(tokens.DynamicTimeWidth), mygostyle.NoShrink(true))
+		ui.Text("操作").Style(mygostyle.Width(tokens.DynamicActionWidth), mygostyle.NoShrink(true), mygostyle.TextAlign(mygostyle.End))
+	})
 }
 
-func (s *State) dynamicRow(c *ui.Context, item model.DynamicArchiveItem, navigate func(string)) {
-	k := c.Theme()
+func (s *State) dynamicRow(item model.DynamicArchiveItem, navigate func(string)) {
 	title := item.Title
 	if title == "" {
 		title = "未命名视频"
 	}
 	valid := strings.HasPrefix(item.Bvid, "BV")
-	selected := valid && s.dynamic.picked[item.Bvid]
-	label := "选择动态视频：" + title
-	if selected {
-		label = "取消选择动态视频：" + title
-	}
-	row := ui.ButtonBase(c).Label(label).FillWidth().MinHeight(style.DynamicRowHeight).
-		Padding(style.SpaceSmall, style.SpaceMedium).Gap(style.DynamicColumnGap).AlignItems(ui.Center).
-		BorderColor(k.Border.Alpha(.5)).BorderWidth(0, 0, style.BorderWidth, 0).Cursor(ui.CursorPointer).
-		Disabled(!valid && item.Mid <= 0)
-	authorHovered, downloadHovered := false, false
-	row.Children(func() {
-		ui.Row(c).Grow(1).MinWidth(0).Gap(style.SpaceMedium).AlignItems(ui.Center).Children(func() {
-			length := item.DurationText
-			if length == "" {
-				length = "--:--"
+	// Read the signal first: a row that cannot be picked still follows it.
+	picked := func() bool { return s.dynamicSelection(item.Bvid).Get() && valid }
+	row := ui.ButtonBase().
+		Label(func() string {
+			if picked() {
+				return "取消选择动态视频：" + title
 			}
-			ui.Box(c).Size(style.DynamicThumbWidth, style.DynamicThumbHeight).Shrink(0).Children(func() {
-				s.mediaThumbnail(c, item.Cover, length, 0, 0)
+
+			return "选择动态视频：" + title
+		}).
+		Style(mygostyle.Width(mygostyle.Fill),
+			mygostyle.MinHeight(tokens.DynamicRowHeight),
+			mygostyle.Padding(tokens.SpaceSmall, tokens.SpaceMedium),
+			mygostyle.Gap(tokens.DynamicColumnGap),
+			mygostyle.Align(mygostyle.Center),
+			mygostyle.BorderColor(mygostyle.Palette.Border.Alpha(.5)),
+			mygostyle.Cursor(mygostyle.CursorPointer),
+			mygostyle.BorderWidth(0, 0, tokens.BorderWidth, 0)).Disabled(!valid && item.Mid <= 0)
+	row.Children(func() {
+		ui.Row().
+			Style(tokens.FlexFillX, mygostyle.Gap(tokens.SpaceMedium), mygostyle.Align(mygostyle.Center)).
+			Children(func() {
+				length := item.DurationText
+				if length == "" {
+					length = "--:--"
+				}
+				ui.Box().Style(mygostyle.Width(tokens.DynamicThumbWidth), mygostyle.Height(tokens.DynamicThumbHeight), mygostyle.NoShrink(true)).Children(func() {
+					s.mediaThumbnail(item.Cover, length, 0, 0)
+				})
+				ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(4)).Children(func() {
+					ui.Text(title).Style(tokens.MediaTitle)
+					ui.Text(item.Bvid).Style(mygostyle.Width(mygostyle.Fill), mygostyle.SingleLine(true), tokens.Metadata())
+				})
 			})
-			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-				ui.Text(c, title).FillWidth().MaxLines(2).FontWeight(style.WeightSemibold)
-				ui.Text(c, item.Bvid).FillWidth().SingleLine().FontSize(style.Font(c, style.FontMeta)).TextColor(k.TextMuted)
-			})
-		})
 		author := item.AuthorName
 		if author == "" {
 			author = "未知 UP"
 		}
 		if item.Mid > 0 {
-			ui.Row(c).Width(style.DynamicAuthorWidth).Shrink(0).MinWidth(0).Clip().Children(func() {
-				link := ui.ButtonBase(c.Key("author")).Label("进入 UP 主主页："+author).
-					MinWidth(0).MaxWidthPercent(100).Clip().Padding(0, 0, style.MediaAuthorUnderlineGap, 0).
-					BorderWidth(0, 0, style.MediaAuthorUnderlineWidth, 0).BorderColor(ui.Transparent).
-					Background(ui.Transparent).TextColor(k.TextMuted).Cursor(ui.CursorPointer)
-				if link.Hovered() || link.FocusVisible() {
-					authorHovered = true
-					link.TextColor(k.Accent).BorderColor(k.Accent)
-				}
-				link.Children(func() { ui.Text(c, author).SingleLine().MaxWidthPercent(100) }).
-					OnClick(func() { navigate(navigation.BilibiliAuthorPath(uint64(item.Mid))) })
+			authorPath := navigation.BilibiliAuthorPath(uint64(item.Mid))
+			ui.Row().Style(mygostyle.Width(tokens.DynamicAuthorWidth), mygostyle.NoShrink(true), mygostyle.MinWidth(0), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
+				link := ui.ButtonBase().Key("author").Label("进入 UP 主主页："+author).Style(tokens.MediaAuthorLink, mygostyle.Overflow(mygostyle.Clip))
+
+				link.Children(func() { ui.Text(author).Style(mygostyle.SingleLine(true), mygostyle.MaxWidth(mygostyle.Percent(100))) }).
+					OnClick(func() { navigate(authorPath) })
 			})
 		} else {
-			ui.Text(c, author).Width(style.DynamicAuthorWidth).Shrink(0).SingleLine().TextColor(k.TextMuted)
+			ui.Text(author).Style(mygostyle.Width(tokens.DynamicAuthorWidth), mygostyle.NoShrink(true), mygostyle.SingleLine(true), mygostyle.TextColor(mygostyle.Palette.TextMuted))
 		}
-		ui.Text(c, dynamicTime(item)).Width(style.DynamicTimeWidth).Shrink(0).SingleLine().
-			FontSize(style.Font(c, style.FontMeta)).TextColor(k.TextMuted)
-		ui.Row(c).Width(style.DynamicActionWidth).Shrink(0).Justify(ui.End).Children(func() {
-			one := button(c.Key("download"), "下载", components.ButtonOptions{Variant: components.ButtonPrimary, Label: "下载视频：" + title, Disabled: !valid}).Height(30)
-			downloadHovered = one.Hovered() || one.FocusVisible()
+		ui.Text(dynamicTime(item)).Style(
+			mygostyle.Width(tokens.DynamicTimeWidth),
+			mygostyle.NoShrink(true),
+			mygostyle.SingleLine(true),
+			tokens.Metadata(),
+		)
+		ui.Row().Style(mygostyle.Width(tokens.DynamicActionWidth), mygostyle.NoShrink(true), mygostyle.Justify(mygostyle.End)).Children(func() {
+			one := button("下载", components.ButtonOptions{Variant: components.ButtonPrimary, Label: "下载视频：" + title, Disabled: !valid}).Style(mygostyle.Height(30))
+
 			one.OnClick(func() {
 				s.stageDynamic(item)
 				navigate("/bilibili/download")
 			})
 		})
 	})
-	if selected {
-		row.Background(k.Selection).BorderColor(k.Accent).BorderWidth(0, 0, style.BorderEmphasis, 0)
-	} else if valid && !authorHovered && !downloadHovered && (row.Hovered() || row.FocusVisible()) {
-		row.Background(k.SurfaceHover)
-	}
+	row.Style(
+		mygostyle.When(picked, mygostyle.Background(mygostyle.Palette.Selection), mygostyle.BorderColor(mygostyle.Palette.Accent), mygostyle.BorderWidth(0, 0, tokens.BorderEmphasis, 0)),
+		mygostyle.When(func() bool { return valid && !picked() }, mygostyle.Hover(mygostyle.Background(mygostyle.Palette.SurfaceHover))),
+	)
 	row.OnClick(func() {
 		if valid {
-			s.dynamic.picked[item.Bvid] = !s.dynamic.picked[item.Bvid]
+			s.dynamicSelection(item.Bvid).Update(func(v bool) bool { return !v })
 		}
 	})
 }

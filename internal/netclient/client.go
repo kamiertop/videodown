@@ -40,6 +40,7 @@ func NormalizeProxy(raw string) (string, error) {
 		return "", errors.New("SOCKS5 代理需要指定端口")
 	}
 	u.Path = ""
+
 	return u.String(), nil
 }
 
@@ -56,6 +57,7 @@ func New(proxy string, timeout time.Duration, transport http.RoundTripper) *req.
 	if transport != nil {
 		c.GetTransport().WrapRoundTripFunc(func(_ http.RoundTripper) req.HttpRoundTripFunc { return transport.RoundTrip })
 	}
+
 	return c
 }
 
@@ -68,7 +70,9 @@ func NewWithProxy(proxy string, enabled bool, timeout time.Duration, transport h
 		if proxy == "" {
 			proxy = DefaultProxy
 		}
+
 		return New(proxy, timeout, transport)
 	}
+
 	return New("", timeout, transport).SetProxy(nil)
 }

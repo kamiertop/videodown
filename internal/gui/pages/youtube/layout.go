@@ -1,41 +1,33 @@
 package youtube
 
 import (
-	"strings"
-
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/icons"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/navigation"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
-func (s *State) Layout(c *ui.Context, path string, navigate func(string), content func()) {
-	section := strings.TrimPrefix(path, "/youtube/")
-	if path == "/youtube" {
-		section = "download"
-	}
-	k := c.Theme()
-	ui.Row(c.Key("youtube-layout")).Fill().MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		ui.Column(c.Key("rail")).
-			Label("YouTube 导航").Width(style.PlatformNavWidth).Shrink(0).FillHeight().
-			Padding(8).Gap(6).Background(k.Surface).BorderColor(k.Border).BorderWidth(0, 1, 0, 0).
+func (s *State) Layout(path func() string, navigate func(string), content func()) {
+	page, _ := navigation.ByPath("/youtube")
+	section := ui.NewMemo(func() string { return page.CurrentSection(path()) })
+	ui.Box().Key("youtube-layout").Style(tokens.PlatformColumns).Children(func() {
+		ui.Column().Key("rail").
+			Label("YouTube 导航").Style(tokens.PlatformRail).
 			Children(func() {
-				ui.Text(c, "YouTube").FillWidth().TextAlign(ui.Center).FontSize(style.Font(c, style.FontCompact)).TextColor(k.TextMuted)
+				components.PlatformRailHeading("YouTube")
 				for _, item := range []struct{ id, label, icon string }{{"download", "下载", "download"}, {"playlist", "播放列表", "list"}, {"history", "下载历史", "clock"}} {
-					s.navButton(c, item.id, item.label, item.icon, section == item.id, navigate)
+					components.PlatformNavButton(item.label, "YouTube"+item.label, icons.Must(item.icon), func() bool {
+						return section.Get() == item.id
+					}).Key(item.id).OnClick(func() { navigate("/youtube/" + item.id) })
 				}
-				ui.Column(c).Grow(1)
-				s.navButton(c, "profile", "账号", "user", section == "profile", navigate)
+				ui.Column().Style(mygostyle.Grow(1))
+				components.PlatformNavButton("账号", "YouTube账号", icons.Must("user"), func() bool {
+					return section.Get() == "profile"
+				}).Key("profile").OnClick(func() { navigate("/youtube/profile") })
 			})
-		ui.Column(c.Key("body")).Label("YouTube 功能区域").Grow(1).MinWidth(0).MinHeight(0).Children(content)
+		ui.Column().Key("body").Label("YouTube 功能区域").Style(tokens.PlatformPane).Children(content)
 	})
-}
-func (s *State) navButton(c *ui.Context, id, label, icon string, active bool, navigate func(string)) {
-	k := c.Theme()
-	b := components.Button(c.Key(id), label, components.ButtonOptions{Variant: components.ButtonGhost, Icon: icons.Must(icon), Label: "YouTube" + label}).FillWidth().Height(style.PlatformNavItemHeight).Column().Center().Gap(7).Padding(4).FontSize(style.Font(c, style.FontCompact)).Border(1, k.Border).Background(k.Background)
-	if active {
-		b.Background(k.Selection).TextColor(k.Accent).Border(1, k.Accent)
-	}
-	b.OnClick(func() { navigate("/youtube/" + id) })
 }

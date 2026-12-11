@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -23,6 +24,7 @@ func TestNativeDownloadsUseConfiguredWorkersAndPublishProgress(t *testing.T) {
 		c.Download.GroupingRule = "none"
 		c.Download.Concurrency = 3
 		c.Download.SleepSeconds = 0
+
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -43,11 +45,12 @@ func TestNativeDownloadsUseConfiguredWorkersAndPublishProgress(t *testing.T) {
 	s.client.GetClient().Transport = nativeTransport(func(r *http.Request) (*http.Response, error) {
 		started <- r.URL.Path
 		<-release
-		return &http.Response{StatusCode: 200, Status: "200 OK", Header: http.Header{"Content-Type": {"video/mp4"}}, Body: io.NopCloser(strings.NewReader("fixture-video")), ContentLength: 13, Request: r}, nil
+
+		return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Header: http.Header{"Content-Type": {"video/mp4"}}, Body: io.NopCloser(strings.NewReader("fixture-video")), ContentLength: 13, Request: r}, nil
 	})
-	var tasks []Task
+	tasks := make([]Task, 0, 5)
 	for i := range 5 {
-		tasks = append(tasks, Task{AwemeID: fmt.Sprint(i), Title: fmt.Sprint(i), VideoURL: fmt.Sprintf("https://fixture.test/%d.mp4", i)})
+		tasks = append(tasks, Task{AwemeID: strconv.Itoa(i), Title: strconv.Itoa(i), VideoURL: fmt.Sprintf("https://fixture.test/%d.mp4", i)})
 	}
 	go func() { result, err := s.DownloadVideos(tasks); failures <- err; finished <- result }()
 	// Release blocked requests even when an assertion fails.

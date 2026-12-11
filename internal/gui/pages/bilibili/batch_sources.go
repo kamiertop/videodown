@@ -70,6 +70,7 @@ func (s *State) downloadAllAuthor(navigate ...func(string)) {
 			}
 		}
 		result.HasMore = result.Total > 0 || result.Received == pageSize
+
 		return result, nil
 	}}
 	s.enqueueBatch(source, navigate...)
@@ -113,6 +114,7 @@ func (s *State) stageAllLibrary(navigate ...func(string)) {
 				result.Items = append(result.Items, bilidownload.Task{Bvid: favoriteBvid(v.Bvid, v.BvID), Title: v.Title, Cover: v.Cover, UpperName: v.Upper.Name, SourceName: name, Duration: v.Duration, Play: v.CntInfo.Play, Danmaku: v.CntInfo.Danmaku, Pubtime: v.PubTime})
 			}
 		}
+
 		return result, nil
 	}}
 	s.enqueueBatch(source, navigate...)

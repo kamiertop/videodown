@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/internal/gui/guiruntime"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 	"github.com/kamiertop/videodown/internal/storage"
 	yt "github.com/kamiertop/videodown/youtube"
 )
@@ -47,7 +47,7 @@ func TestSaveCookieVerifiesAccount(t *testing.T) {
 			s.accountLoader = func(context.Context) (yt.AccountInfo, error) {
 				return tc.account, tc.err
 			}
-			s.cookie = "SAPISID=fixture"
+			s.cookie.Set("SAPISID=fixture")
 			s.saveCookie()
 			if !s.cookieSaved || s.busy || s.accountBusy {
 				t.Fatal("cookie not saved or check unfinished")
@@ -78,12 +78,12 @@ func TestSaveCookieClearsAccount(t *testing.T) {
 	s.accountLoader = func(context.Context) (yt.AccountInfo, error) {
 		return yt.AccountInfo{LoggedIn: true, Name: "账号_fixture"}, nil
 	}
-	s.cookie = "SAPISID=fixture"
+	s.cookie.Set("SAPISID=fixture")
 	s.saveCookie()
 	if !s.account.LoggedIn {
 		t.Fatal("account not verified")
 	}
-	s.cookie = ""
+	s.cookie.Set("")
 	s.saveCookie()
 	if s.cookieSaved || s.authMessage != "Cookie 已清除" || s.account.LoggedIn || s.accountError != nil || s.accountAvatar != nil {
 		t.Fatalf("account not cleared: %+v %q", s.account, s.authMessage)
@@ -122,10 +122,10 @@ func TestCheckAccountSupersedesWhileBusy(t *testing.T) {
 		calls++
 		return yt.AccountInfo{LoggedIn: true, Name: "账号_" + service.Cookie()}, nil
 	}
-	s.cookie = "SAPISID=first"
+	s.cookie.Set("SAPISID=first")
 	s.saveCookie()
 	release() // 保存完成，验证 #1 开始（saved=first）。
-	s.cookie = "SAPISID=second"
+	s.cookie.Set("SAPISID=second")
 	s.saveCookie()
 	release() // 验证 #1 迟到完成：发现 Cookie 已变，自动重查（saved=second）。
 	release() // 第二次保存完成：取消在途验证并重启验证 #3（saved=second）。
@@ -159,10 +159,10 @@ func TestAccountPageShowsVerifiedAccount(t *testing.T) {
 			s.account = tc.account
 			s.accountCheckedAt = time.Date(2026, 11, 27, 15, 4, 5, 0, time.Local)
 			s.accountError = tc.error
-			scroll := &ui.ScrollState{}
-			test := ui.NewTester(func(c *ui.Context) {
-				style.UseTheme(c)
-				s.Form(c, "/youtube/profile", scroll)
+			scroll := ui.NewScrollState()
+			test := ui.NewTester(func() {
+				tokens.UseTheme()
+				s.Form("/youtube/profile", scroll)
 			}, 900, 700)
 			test.Frame()
 			for _, label := range []string{"当前登录账号", "YouTube 账号"} {
@@ -188,6 +188,7 @@ func TestAccountPageShowsVerifiedAccount(t *testing.T) {
 					if _, ok := test.Find(want); ok {
 						t.Fatal("unverified account shown as requiring a new Cookie")
 					}
+
 					return
 				}
 				if tc.network {
@@ -217,9 +218,10 @@ func TestSaveProxyRetriesNetworkFailedCheck(t *testing.T) {
 		if calls == 1 {
 			return yt.AccountInfo{}, fmt.Errorf("%w：%s", yt.ErrAccountNetwork, "连接超时或被中断")
 		}
+
 		return yt.AccountInfo{LoggedIn: true, Name: "账号_fixture"}, nil
 	}
-	s.cookie = "SAPISID=fixture"
+	s.cookie.Set("SAPISID=fixture")
 	s.saveCookie()
 	if !errors.Is(s.accountError, yt.ErrAccountNetwork) || s.account.LoggedIn {
 		t.Fatal("network failure not recorded")
@@ -248,16 +250,17 @@ func TestSaveCookieClearsStaleSuccessWhenNetworkFails(t *testing.T) {
 		if calls == 1 {
 			return yt.AccountInfo{LoggedIn: true, Name: "账号_fixture"}, nil
 		}
+
 		return yt.AccountInfo{}, fmt.Errorf("%w：%s", yt.ErrAccountNetwork, "连接超时或被中断")
 	}
-	s.cookie = "SAPISID=fixture"
+	s.cookie.Set("SAPISID=fixture")
 	s.saveCookie()
 	if !s.account.LoggedIn || s.accountCheckedAt.IsZero() {
 		t.Fatal("first verification should succeed")
 	}
 	// 模拟网络断开后的再次点击：保存同样的 Cookie 也必须重新验证。
 	s.saveCookie()
-	if s.account.LoggedIn || s.accountCheckedAt != (time.Time{}) || s.accountError == nil || !errors.Is(s.accountError, yt.ErrAccountNetwork) {
+	if s.account.LoggedIn || !s.accountCheckedAt.IsZero() || s.accountError == nil || !errors.Is(s.accountError, yt.ErrAccountNetwork) {
 		t.Fatalf("stale success kept: account=%+v error=%q network=%v", s.account, s.accountError, errors.Is(s.accountError, yt.ErrAccountNetwork))
 	}
 }

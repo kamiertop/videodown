@@ -25,15 +25,19 @@ var youtubeSVG []byte
 
 //go:embed github.svg
 var githubSVG []byte
-var GitHub = ui.MustParseSVG(githubSVG)
-var platforms = map[string]*ui.SVG{"bilibili": ui.MustParseSVG(bilibiliSVG), "douyin": ui.MustParseSVG(douyinSVG), "youtube": ui.MustParseSVG(youtubeSVG)}
-var AppIcon = func() *ui.Bitmap {
-	image, err := ui.DecodeBitmap(AppIconPNG)
-	if err != nil {
-		panic(err)
-	}
-	return image
-}()
+
+var (
+	GitHub    = ui.MustParseSVG(githubSVG)
+	platforms = map[string]*ui.SVG{"bilibili": ui.MustParseSVG(bilibiliSVG), "douyin": ui.MustParseSVG(douyinSVG), "youtube": ui.MustParseSVG(youtubeSVG)}
+	AppIcon   = func() *ui.Bitmap {
+		image, err := ui.DecodeBitmap(AppIconPNG)
+		if err != nil {
+			panic(err)
+		}
+
+		return image
+	}()
+)
 
 func Platform(id string) *ui.SVG { return platforms[id] }
 
@@ -41,8 +45,10 @@ func Platform(id string) *ui.SVG { return platforms[id] }
 //
 //go:embed douyin-live-photo.svg
 var douyinLivePhotoSVG []byte
+
 var DouyinLivePhoto = ui.MustParseSVG(douyinLivePhotoSVG)
 
 //go:embed douyin-image.svg
 var douyinImageSVG []byte
+
 var DouyinImage = ui.MustParseSVG(douyinImageSVG)

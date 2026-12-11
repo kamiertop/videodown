@@ -18,6 +18,7 @@ func TestDynamicDataUnmarshalSampleResponse(t *testing.T) {
 
 	var resp struct {
 		ApiResponse
+
 		Data DynamicData `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &resp); err != nil {

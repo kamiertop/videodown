@@ -19,11 +19,13 @@ type Config struct {
 	Bilibili BilibiliConfig `toml:"bilibili"`
 	Douyin   DouyinConfig   `toml:"douyin"`
 }
+
 type AppConfig struct {
 	Theme       string      `toml:"theme"`
 	AutoUpdate  bool        `toml:"auto_update"`
 	CloseAction CloseAction `toml:"close_to_tray"`
 }
+
 type DownloadConfig struct {
 	Directory        string `toml:"directory"`
 	FFmpegPath       string `toml:"ffmpeg_path"`
@@ -34,18 +36,21 @@ type DownloadConfig struct {
 	SleepSeconds     int64  `toml:"sleep_seconds"`
 	SkipDownloaded   bool   `toml:"skip_downloaded"`
 }
+
 type BilibiliConfig struct {
 	DefaultQuality    int          `toml:"default_quality"`
 	ParseConcurrency  int          `toml:"parse_concurrency"`
 	ParseSleepSeconds int          `toml:"parse_sleep_seconds"`
 	Auth              BilibiliAuth `toml:"auth"`
 }
+
 type BilibiliAuth struct {
 	Cookie       string `toml:"cookie"`
 	CSRF         string `toml:"csrf"`
 	UID          uint64 `toml:"uid"`
 	RefreshToken string `toml:"refresh_token"`
 }
+
 type YouTubeConfig struct {
 	ProxyEnabled bool   `toml:"proxy_enabled"`
 	Proxy        string `toml:"proxy"`
@@ -106,6 +111,7 @@ func (c Config) Validate() error {
 func (s *Store) Config() Config {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+
 	return s.config
 }
 
@@ -134,10 +140,12 @@ func (s *Store) InitDefaults(directory string) error {
 	if s.Config().Download.Directory != "" {
 		return nil
 	}
+
 	return s.UpdateConfig(func(c *Config) error {
 		if c.Download.Directory == "" {
 			c.Download.Directory = directory
 		}
+
 		return nil
 	})
 }

@@ -2,49 +2,51 @@ package bilibili
 
 import (
 	"fmt"
+	"strconv"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/icons"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
-func (s *State) profile(c *ui.Context) {
+func (s *State) profile() {
 	if s.auth.checking {
-		empty(c, "正在读取账号信息", "loader-circle")
+		empty("正在读取账号信息", "loader-circle")
 		return
 	}
-	ui.Column(c).FillWidth().Grow(1).AlignItems(ui.Center).Justify(ui.Center).Padding(16, 0).
+	ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Grow(1), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Padding(16, 0)).
 		Children(func() {
-			maximum := style.ProfileLoginMaxWidth
+			maximum := tokens.ProfileLoginMaxWidth
 			if s.auth.loggedIn {
-				maximum = style.ProfileCardMaxWidth
+				maximum = tokens.ProfileCardMaxWidth
 			}
-			ui.Column(c).FillWidth().MaxWidth(maximum).
+			ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxWidth(maximum)).
 				Children(func() {
 					if s.auth.loggedIn {
-						s.loggedInProfile(c)
+						s.loggedInProfile()
 					} else {
-						s.loginProfile(c)
+						s.loginProfile()
 					}
 				})
 		})
 }
 
-func (s *State) loggedInProfile(c *ui.Context) {
-	panel(c, "账号资料", func() {
-		ui.Column(c).FillWidth().Padding(style.SpaceXLarge).Gap(style.SpaceXLarge).Children(func() {
-			ui.Row(c).FillWidth().Gap(style.SpaceLarge).AlignItems(ui.Center).Children(func() {
-				s.image(c, s.auth.account.Face, style.ProfileAvatarSize, style.ProfileAvatarSize, true)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					caption(c, "当前登录账号")
+func (s *State) loggedInProfile() {
+	panel("账号资料", func() {
+		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceXLarge), mygostyle.Gap(tokens.SpaceXLarge)).Children(func() {
+			ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceLarge)).Children(func() {
+				s.image(s.auth.account.Face, tokens.ProfileAvatarSize, tokens.ProfileAvatarSize, true)
+				ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(4)).Children(func() {
+					caption("当前登录账号")
 					name := s.auth.account.Name
 					if name == "" {
 						name = "哔哩哔哩账号"
 					}
-					ui.Text(c, name).FillWidth().MaxLines(1).FontSize(style.Font(c, style.FontTitle)).FontWeight(style.WeightBold)
-					caption(c, fmt.Sprintf("Lv.%d", s.auth.account.Level))
+					ui.Text(name).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxLines(1), mygostyle.FontSize(tokens.Font(tokens.FontTitle)), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightBold)))
+					caption(fmt.Sprintf("Lv.%d", s.auth.account.Level))
 				})
 			})
 			vip := "普通用户"
@@ -54,83 +56,84 @@ func (s *State) loggedInProfile(c *ui.Context) {
 					vip = "大会员"
 				}
 			}
-			ui.Grid(c).Columns(3).FillWidth().Gap(style.SpaceMedium).Children(func() {
-				profileFact(c.Key("signature"), "签名", s.auth.account.Sign)
-				profileFact(c.Key("membership"), "会员状态", vip)
-				profileFact(c.Key("uid"), "UID", fmt.Sprint(s.auth.account.Mid))
+			ui.Box().Style(mygostyle.Columns(mygostyle.Repeat(3, mygostyle.Fr(1))), mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+				profileFact("签名", s.auth.account.Sign)
+				profileFact("会员状态", vip)
+				profileFact("UID", strconv.FormatUint(s.auth.account.Mid, 10))
 			})
-			s.errorRow(c, s.auth.error, s.checkAccount)
-			ui.Row(c).FillWidth().Gap(style.SpaceSmall).Justify(ui.End).Children(func() {
-				button(c.Key("refresh-account"), "刷新资料", components.ButtonOptions{Variant: components.ButtonOutline, Loading: s.auth.checking}).OnClick(s.checkAccount)
-				button(c.Key("logout"), "退出登录", components.ButtonOptions{Variant: components.ButtonDanger, Loading: s.auth.loggingOut}).OnClick(s.logout)
+			s.errorRow(s.auth.error, s.checkAccount)
+			ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Justify(mygostyle.End)).Children(func() {
+				button("刷新资料", components.ButtonOptions{Variant: components.ButtonOutline, Loading: s.auth.checking}).OnClick(s.checkAccount)
+				button("退出登录", components.ButtonOptions{Variant: components.ButtonDanger, Loading: s.auth.loggingOut}).OnClick(s.logout)
 			})
 		})
 	})
 }
 
-func profileFact(c *ui.Context, label, value string) {
+func profileFact(label, value string) {
 	if value == "" {
 		value = "暂无"
 	}
-	k := c.Theme()
-	ui.Column(c).MinWidth(0).MinHeight(style.ProfileFactHeight).Padding(style.SpaceMedium).Gap(style.SpaceSmall).
-		Radius(style.RadiusPanel).Background(k.Background).Children(func() {
-		ui.Text(c, label).FillWidth().TextColor(k.TextMuted)
-		ui.Text(c, value).FillWidth().MaxLines(3).FontWeight(style.WeightSemibold)
+
+	ui.Column().Style(mygostyle.MinWidth(0), mygostyle.MinHeight(tokens.ProfileFactHeight), mygostyle.Padding(tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Radius(tokens.RadiusPanel), mygostyle.Background(mygostyle.Palette.
+		Background)).Children(func() {
+		ui.Text(label).Style(mygostyle.Width(mygostyle.Fill), mygostyle.TextColor(mygostyle.Palette.TextMuted))
+		ui.Text(value).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxLines(3), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 	})
 }
 
-func (s *State) loginProfile(c *ui.Context) {
-	panel(c, "账号登录", func() {
-		ui.Column(c).FillWidth().Padding(style.SpaceXLarge).Gap(20).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "扫码登录").FontWeight(style.WeightSemibold)
-			ui.Column(c).Size(style.QRCodeSize, style.QRCodeSize).Center().Gap(style.SpaceMedium).Radius(style.RadiusPanel).Border(style.BorderWidth, c.Theme().Border).Background(ui.RGB(255, 255, 255)).Children(func() {
+func (s *State) loginProfile() {
+	panel("账号登录", func() {
+		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceXLarge), mygostyle.Gap(20), mygostyle.Align(mygostyle.Center)).Children(func() {
+			ui.Text("扫码登录").Style(mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+			ui.Column().Style(mygostyle.Width(tokens.QRCodeSize), mygostyle.Height(tokens.QRCodeSize), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(tokens.SpaceMedium), mygostyle.Radius(tokens.RadiusPanel), mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(mygostyle.Palette.Border), mygostyle.Background(mygostyle.RGB(255, 255, 255))).Children(func() {
 				if s.auth.qrImage != nil && !s.auth.qrExpired {
-					ui.Image(c, s.auth.qrImage).Size(style.QRCodeSize, style.QRCodeSize)
+					ui.Image(s.auth.qrImage).Style(mygostyle.Width(tokens.QRCodeSize), mygostyle.Height(tokens.QRCodeSize))
 				} else {
-					ui.Icon(c, icons.Must("maximize")).Size(48, 48).TextColor(c.Theme().TextMuted)
+					ui.Icon(icons.Must("maximize")).Style(mygostyle.Width(48), mygostyle.Height(48), mygostyle.TextColor(mygostyle.Palette.TextMuted))
 					text := "二维码待获取"
 					if s.auth.qrExpired {
 						text = "二维码已过期"
 					}
-					caption(c, text)
+					caption(text)
 				}
 			})
 			if s.auth.qrStatus != "" {
-				caption(c, s.auth.qrStatus)
+				caption(s.auth.qrStatus)
 			}
 			label := "获取登录二维码"
 			if s.auth.qr.Loaded {
 				label = "刷新二维码"
 			}
-			button(c.Key("qr"), label, components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must("refresh-cw"), Loading: s.auth.qr.Loading, Disabled: s.api == nil}).OnClick(s.newQRCode)
-			s.errorRow(c, s.auth.qr.Error, s.newQRCode)
-			s.errorRow(c, s.auth.error, s.checkAccount)
+			button(label, components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must("refresh-cw"), Loading: s.auth.qr.Loading, Disabled: s.api == nil}).OnClick(s.newQRCode)
+			s.errorRow(s.auth.qr.Error, s.newQRCode)
+			s.errorRow(s.auth.error, s.checkAccount)
 		})
 	})
 }
 
-func (s *State) errorRow(c *ui.Context, message string, retry func()) {
+func (s *State) errorRow(message string, retry func()) {
 	if message == "" {
 		return
 	}
-	ui.Row(c).FillWidth().Wrap().Gap(style.SpaceSmall).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, message).Grow(1).MinWidth(0).TextColor(c.Theme().Danger)
+	ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Wrap(true), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+		ui.Text(message).Style(tokens.FlexFillX, mygostyle.TextColor(mygostyle.Palette.Danger))
 		if retry != nil {
-			button(c.Key("retry"), "重试", components.ButtonOptions{Variant: components.ButtonGhost}).OnClick(retry)
+			button("重试", components.ButtonOptions{Variant: components.ButtonGhost}).OnClick(retry)
 		}
 	})
 }
 
-func (s *State) requiresLogin(c *ui.Context, navigate func(string)) bool {
+func (s *State) requiresLogin(navigate func(string)) bool {
 	if s.auth.loggedIn || s.api == nil {
 		return false
 	}
-	panel(c, "登录提示", func() {
-		ui.Column(c).FillWidth().Padding(style.SpaceXLarge).Gap(style.SpaceMedium).Center().Children(func() {
-			caption(c, "请先登录哔哩哔哩账号")
-			button(c, "前往账号", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() { navigate("/bilibili/profile") })
+	panel("登录提示", func() {
+		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceXLarge), mygostyle.Gap(tokens.SpaceMedium), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
+			caption("请先登录哔哩哔哩账号")
+			button("前往账号", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() { navigate("/bilibili/profile") })
 		})
 	})
+
 	return true
 }

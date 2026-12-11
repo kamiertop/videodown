@@ -22,6 +22,7 @@ func TestAudioDownloadKeepsOriginalStreamAndSeparateHistory(t *testing.T) {
 	if err := store.UpdateConfig(func(c *storage.Config) error {
 		c.Download.Directory = t.TempDir()
 		c.Download.FFmpegPath = "/missing/ffmpeg"
+
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -36,7 +37,8 @@ func TestAudioDownloadKeepsOriginalStreamAndSeparateHistory(t *testing.T) {
 			mediaPaths = append(mediaPaths, r.URL.Path)
 			body = "data"
 		}
-		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)), Request: r}, nil
+
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)), Request: r}, nil
 	})
 	v, err := s.Resolve(context.Background(), "jNQXAC9IVRw")
 	if err != nil {
@@ -101,6 +103,7 @@ func TestAudioDuplicatesAndDRCChooseMatchingMedia(t *testing.T) {
 		c.Download.Directory = t.TempDir()
 		c.Download.Grouping = false
 		c.Download.SkipDownloaded = false
+
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -110,13 +113,15 @@ func TestAudioDuplicatesAndDRCChooseMatchingMedia(t *testing.T) {
 		if id == 140 {
 			mime = `audio/mp4; codecs="mp4a.40.2"`
 		}
+
 		return map[string]any{"itag": id, "mimeType": mime, "bitrate": rate, "averageBitrate": rate, "audioChannels": 2, "contentLength": "4", "url": "https://fixture.googlevideo.com" + path, "isDrc": drc}
 	}
-	entries := []map[string]any{stream(140, 129000, "/aac", false), stream(140, 129000, "/aac-copy", false), stream(251, 117000, "/opus117", false), stream(251, 118000, "/opus118", false), stream(251, 120000, "/opus-drc", true), stream(251, 120000, "/opus-drc-copy", true), stream(250, 65000, "/low", false), stream(250, 65000, "/low-copy", false)}
-	nonDefault := stream(251, 200000, "/dub", false)
-	nonDefault["audioTrack"] = map[string]any{"id": "dub", "displayName": "配音", "audioIsDefault": false}
-	entries = append(entries, nonDefault)
-	player, _ := json.Marshal(map[string]any{"playabilityStatus": map[string]string{"status": "OK"}, "videoDetails": map[string]string{"title": "fixture", "author": "author"}, "streamingData": map[string]any{"adaptiveFormats": entries}})
+	entries := []map[string]any{stream(140, 129000, "/aac", false), stream(140, 129000, "/aac-copy", false), stream(251, 117000, "/opus117", false), stream(251, 118000, "/opus118", false), stream(251, 120000, "/opus-drc", true), stream(251, 120000, "/opus-drc-copy", true), stream(250, 65000, "/low", false), stream(250, 65000, "/low-copy", false), stream(251, 200000, "/dub", false)}
+	entries[len(entries)-1]["audioTrack"] = map[string]any{"id": "dub", "displayName": "配音", "audioIsDefault": false}
+	player, err := json.Marshal(map[string]any{"playabilityStatus": map[string]string{"status": "OK"}, "videoDetails": map[string]string{"title": "fixture", "author": "author"}, "streamingData": map[string]any{"adaptiveFormats": entries}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	s := New(store)
 	var mediaPath string
 	s.transport = transportFunc(func(r *http.Request) (*http.Response, error) {
@@ -128,7 +133,8 @@ func TestAudioDuplicatesAndDRCChooseMatchingMedia(t *testing.T) {
 			mediaPath = r.URL.Path
 			body = "data"
 		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header), ContentLength: int64(len(body)), Request: r}, nil
+
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header), ContentLength: int64(len(body)), Request: r}, nil
 	})
 	v, err := s.Resolve(context.Background(), "jNQXAC9IVRw")
 	if err != nil {

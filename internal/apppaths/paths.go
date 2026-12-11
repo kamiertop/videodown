@@ -53,6 +53,7 @@ func Inside(root, name string) (string, error) {
 			if err != nil || (rel != "." && !filepath.IsLocal(rel)) {
 				return "", fmt.Errorf("路径链接指向程序目录之外：%s", name)
 			}
+
 			return name, nil
 		}
 		if !errors.Is(err, os.ErrNotExist) {

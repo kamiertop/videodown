@@ -29,7 +29,7 @@ func TestSettingsLayoutAndPersistence(t *testing.T) {
 	test := ui.NewTester(s.view, 1200, 880)
 	test.Frame()
 	for _, size := range [][2]int{{1200, 880}, {760, 600}} {
-		test.SetSize(size[0], size[1])
+		test.Resize(float32(size[0]), float32(size[1]))
 		for _, id := range []string{"", "bilibili", "download", "filename", "ffmpeg", "about"} {
 			path := "/settings"
 			if id != "" {
@@ -91,7 +91,7 @@ func TestSettingsLayoutAndPersistence(t *testing.T) {
 			}
 		}
 	}
-	test.SetSize(1200, 1000)
+	test.Resize(float32(1200), float32(1000))
 	s.router.Push("/settings")
 	test.Frame()
 	test.Advance(300 * time.Millisecond)
@@ -110,7 +110,7 @@ func TestSettingsLayoutAndPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	test.Frame()
-	if value := store.Config().App.AutoUpdate; value != false {
+	if value := store.Config().App.AutoUpdate; value {
 		t.Fatalf("auto-update was not saved: %v", value)
 	}
 	if err := test.Click("下载"); err != nil {
@@ -143,6 +143,7 @@ func TestSettingsLayoutAndPersistence(t *testing.T) {
 		t.Fatal("settings did not survive a new shell")
 	}
 }
+
 func TestQueuedSettingsKeepLatestValue(t *testing.T) {
 	store, err := storage.OpenMemory()
 	if err != nil {
@@ -342,6 +343,7 @@ func TestShellToastNotifications(t *testing.T) {
 	s := NewShell()
 	s.notify("测试成功消息", false)
 	test := ui.NewTester(s.view, 1200, 1000)
+	t.Cleanup(test.Close)
 	test.Frame()
 	test.Advance(200 * time.Millisecond)
 	if !test.HasText("测试成功消息") {
@@ -363,5 +365,8 @@ func TestShellToastNotifications(t *testing.T) {
 	test.Frame()
 	if test.HasText("测试失败消息") {
 		t.Fatal("error toast did not expire")
+	}
+	if writes := test.OwnedWrites(); len(writes) != 0 {
+		t.Fatalf("unexpected signal writes while rendering toasts: %v", writes)
 	}
 }

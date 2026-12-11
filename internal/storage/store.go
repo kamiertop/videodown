@@ -39,7 +39,7 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = os.MkdirAll(path, 0700); err != nil {
+	if err = os.MkdirAll(path, 0o700); err != nil {
 		return nil, err
 	}
 	dbPath := filepath.Join(path, "history.sqlite")
@@ -48,7 +48,7 @@ func Open(path string) (*Store, error) {
 			return nil, err
 		}
 	}
-	f, err := os.OpenFile(dbPath, os.O_CREATE|os.O_RDWR, 0600)
+	f, err := os.OpenFile(dbPath, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -77,6 +77,7 @@ func Open(path string) (*Store, error) {
 				for _, field := range unknown.Errors[:min(4, len(unknown.Errors))] {
 					fields = append(fields, strings.Join(field.Key(), "."))
 				}
+
 				return nil, fmt.Errorf("配置包含不支持的字段：%s；请参考 config.example.toml 使用 app、download、bilibili、douyin 分组", strings.Join(fields, "、"))
 			}
 
@@ -122,6 +123,7 @@ func historyPlatform(key string) string {
 	if strings.HasPrefix(key, "douyin:downloaded:") {
 		return "douyin"
 	}
+
 	return ""
 }
 
@@ -218,7 +220,7 @@ func (s *Store) writeConfig(config Config) (err error) {
 			err = errors.Join(err, os.Remove(f.Name()))
 		}
 	}()
-	if err = f.Chmod(0600); err != nil {
+	if err = f.Chmod(0o600); err != nil {
 		return errors.Join(err, f.Close())
 	}
 	if _, err = f.Write(data); err != nil {

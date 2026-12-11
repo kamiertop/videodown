@@ -3,10 +3,11 @@ package bilibili
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	bilidownload "github.com/kamiertop/videodown/bilibili/download"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 // TestSleepIndicatorStaysBelowProgressBar pins the download card's status
@@ -14,11 +15,11 @@ import (
 // sleep spinner joins below it instead of pushing the bar down.
 func TestSleepIndicatorStaysBelowProgressBar(t *testing.T) {
 	progress := bilidownload.Progress{Phase: "sleep", SleepTotal: 10, SleepRemaining: 3}
-	test := ui.NewTester(func(c *ui.Context) {
-		style.UseTheme(c)
-		ui.Column(c).FillWidth().Children(func() {
-			ui.Text(c, "卡片标题")
-			downloadProgress(c, progress)
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
+		ui.Column().Style(s.Width(s.Fill)).Children(func() {
+			ui.Text("卡片标题")
+			downloadProgress(progress)
 		})
 	}, 400, 120)
 	test.Frame()

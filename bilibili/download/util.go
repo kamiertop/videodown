@@ -27,6 +27,7 @@ func normalizeHTTPURL(rawURL string) string {
 	if strings.HasPrefix(rawURL, "//") {
 		return "https:" + rawURL
 	}
+
 	return rawURL
 }
 
@@ -35,6 +36,7 @@ func sanitizeFilename(name string) string {
 	if t == "" {
 		return "video"
 	}
+
 	return t
 }
 
@@ -61,6 +63,7 @@ func (s *Service) downloadedPath(cid int64) (string, error) {
 	if !exists {
 		return "", err
 	}
+
 	return item.Path, nil
 }
 
@@ -92,6 +95,7 @@ func (s *Service) DownloadedVideoKeys(keys []Key) ([]int, error) {
 				matched = append(matched, i)
 			}
 		}
+
 		return matched, nil
 	}
 
@@ -145,6 +149,7 @@ func (s *Service) DownloadedVideoKeys(keys []Key) ([]int, error) {
 			}
 		}
 	}
+
 	return matched, nil
 }
 

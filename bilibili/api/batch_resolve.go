@@ -35,6 +35,7 @@ type resolveLimiter struct {
 func newResolveLimiter(limit int) *resolveLimiter {
 	l := &resolveLimiter{limit: max(1, limit)}
 	l.cond = sync.NewCond(&l.mu)
+
 	return l
 }
 
@@ -47,6 +48,7 @@ func (l *resolveLimiter) enter() (waited bool) {
 		l.cond.Wait()
 	}
 	l.inFlight++
+
 	return waited
 }
 
@@ -89,6 +91,7 @@ func (b *BiliBili) ResolvePlayUrl(req PlayUrlRequest) PlayUrlResult {
 	if err != nil {
 		r.Error = err.Error()
 		b.logger.Errorf("Failed to resolve video detail for BVID %s: %v", req.Bvid, err)
+
 		return r
 	}
 
@@ -108,6 +111,7 @@ func (b *BiliBili) ResolvePlayUrl(req PlayUrlRequest) PlayUrlResult {
 	if err != nil {
 		r.Error = err.Error()
 		b.logger.Errorf("Failed to resolve play URL for BVID %s: %v", req.Bvid, err)
+
 		return r
 	}
 	b.logger.Infof("Successfully resolved play URL for BVID %s", req.Bvid)

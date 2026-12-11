@@ -40,7 +40,9 @@ func TestPlaylistUsesSameAuthenticationModeForContinuation(t *testing.T) {
 				var body string
 				switch {
 				case r.Method == http.MethodPost:
-					var request struct{ Continuation string }
+					var request struct {
+						Continuation string `json:"continuation"`
+					}
 					if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Continuation != "page2" {
 						t.Errorf("continuation sent to YouTube = %q, %v; want page2", request.Continuation, err)
 					}
@@ -50,6 +52,7 @@ func TestPlaylistUsesSameAuthenticationModeForContinuation(t *testing.T) {
 				default:
 					body = `ytcfg.set({"VISITOR_DATA":"playlist-visitor"}); var ytInitialData = {"contents":{"playlistVideoListRenderer":{"contents":[{"playlistVideoRenderer":{"videoId":"jNQXAC9IVRw"}},{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"page2"}}}}]}}};`
 				}
+
 				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header), Request: r}, nil
 			})
 			page, err := service.Playlist(context.Background(), input, "")

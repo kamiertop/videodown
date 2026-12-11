@@ -19,6 +19,7 @@ func (s *State) groupItems(group *queueGroup) []*queueItem {
 			items = append(items, item)
 		}
 	}
+
 	return items
 }
 
@@ -64,6 +65,7 @@ func groupSummary(items []*queueItem) string {
 	if canceled > 0 {
 		text += fmt.Sprintf(" · 已取消 %d", canceled)
 	}
+
 	return text
 }
 
@@ -93,5 +95,6 @@ func (s *State) playlistTaskLabel(row *playlistRow) string {
 	case "canceled", "canceling":
 		return "已取消，可重新加入"
 	}
+
 	return ""
 }

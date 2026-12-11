@@ -3,71 +3,74 @@ package settings
 import (
 	"fmt"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/preferences"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
-func (s *State) downloadSettings(c *ui.Context, w Services) {
-	settingCard(c, "并发数量", "zap", func() {
-		components.Muted(c, fmt.Sprintf("同时下载视频的数量 [ %d ]", int(s.Config.Concurrency)))
-		slider := components.Slider(c.Key("concurrency"), &s.Config.Concurrency, components.SliderOptions{Label: "并发下载数量", Min: 1, Max: 10, Step: 1})
-		if slider.Changed() {
-			saveSetting(w, preferences.Changes{Concurrency: new(int(s.Config.Concurrency))})
-		}
-	})
-	settingCard(c, "下载后休眠", "moon", func() {
-		components.Muted(c, fmt.Sprintf("每个视频下载完成后随机休眠 [0-%d] 秒", int(s.Config.Sleep)))
-		ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				sliderValue := min(s.Config.Sleep, 600)
-				result := components.Slider(c.Key("sleep"), &sliderValue, components.SliderOptions{Label: "下载后休眠滑块", Min: 0, Max: 600, Step: 5})
-				if result.Changed() {
-					s.Config.Sleep = sliderValue
-					saveSetting(w, preferences.Changes{Sleep: new(int64(s.Config.Sleep))})
-				}
-			})
-			ui.Column(c).Width(132).Shrink(0).Children(func() {
-				field := components.NumberInput(c.Key("seconds"), &s.Config.Sleep, components.NumberInputOptions{Label: "下载后休眠秒数", Min: 0, Max: 3600, Step: 1})
-				if field.Changed() {
-					saveSetting(w, preferences.Changes{Sleep: new(int64(s.Config.Sleep))})
-				}
-			})
-			ui.Text(c, "秒").Shrink(0)
+func (s *State) downloadSettings(w Services) {
+	settingCard("并发数量", "zap", func() {
+		value := ui.NewSignal(s.Config.Concurrency)
+		ui.Text(func() string { return fmt.Sprintf("同时下载视频的数量 [ %d ]", int(value.Get())) }).
+			Style(mygostyle.TextColor(mygostyle.Palette.TextMuted))
+		components.Slider(value, components.SliderOptions{Label: "并发下载数量", Min: 1, Max: 10, Step: 1}).
+			Key("concurrency").OnChange(func() {
+			s.Config.Concurrency = value.Get()
+			saveSetting(w, preferences.Changes{Concurrency: new(int(value.Get()))})
 		})
-		presets(c, &s.Config.Sleep, []int{0, 10, 30, 60, 120, 300}, w, "Sleep", func(v float64) preferences.Changes { return preferences.Changes{Sleep: new(int64(v))} })
 	})
-	toggleCard(c, "增量下载（跳过已下载）", "download", "一键下载全部时自动跳过已下载内容", "B 站、抖音和 YouTube 会检查历史记录和当前保存路径，跳过本地已有的内容。关闭后恢复全量下载。", &s.Config.SkipDownloaded, w, func(v bool) preferences.Changes { return preferences.Changes{SkipDownloaded: new(v)} })
+	settingCard("下载后休眠", "moon", func() {
+		value := ui.NewSignal(s.Config.Sleep)
+		sliderValue := ui.NewSignal(min(s.Config.Sleep, 600))
+		ui.Watch(value.Get, func(v, _ float64) { sliderValue.Set(min(v, 600)) })
+		save := func(v float64) {
+			value.Set(v)
+			s.Config.Sleep = v
+			saveSetting(w, preferences.Changes{Sleep: new(int64(v))})
+		}
+		ui.Text(func() string {
+			return fmt.Sprintf("每个视频下载完成后随机休眠 [0-%d] 秒", int(value.Get()))
+		}).
+			Style(mygostyle.TextColor(mygostyle.Palette.TextMuted))
+		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(12)).Children(func() {
+			components.Slider(sliderValue, components.SliderOptions{Label: "下载后休眠滑块", Min: 0, Max: 600, Step: 5}).
+				Key("sleep").Style(tokens.FlexFillX).OnChange(func() { save(sliderValue.Get()) })
+			components.NumberInput(value, components.NumberInputOptions{Label: "下载后休眠秒数", Min: 0, Max: 3600, Step: 1}).
+				Key("seconds").Style(mygostyle.Width(132), mygostyle.NoShrink(true)).OnChange(func() { save(value.Get()) })
+			ui.Text("秒").Style(mygostyle.NoShrink(true))
+		})
+		presets(value, []int{0, 10, 30, 60, 120, 300}, "Sleep", save)
+	})
+	toggleCard("增量下载（跳过已下载）", "download", "一键下载全部时自动跳过已下载内容", "B 站、抖音和 YouTube 会检查历史记录和当前保存路径，跳过本地已有的内容。关闭后恢复全量下载。", &s.Config.SkipDownloaded, w, func(v bool) preferences.Changes { return preferences.Changes{SkipDownloaded: new(v)} })
 }
-func presets(c *ui.Context, value *float64, values []int, w Services, key string, changes func(float64) preferences.Changes) {
+
+func presets(value *ui.Signal[float64], values []int, key string, save func(float64)) {
 	columns := len(values)
 	if columns > 6 {
 		columns = 5
 	}
-	k := c.Theme()
-	// Compose the library's individual Toggles so each item's radius can be
-	// styled; ToggleGroup currently exposes only its outer element.
-	ui.Grid(c.Key(key+"-presets")).Columns(columns).FillWidth().AlignSelf(ui.Stretch).
-		Radius(style.RadiusMenu).Border(style.BorderWidth, k.Border).Background(k.Surface).Padding(4).Gap(4).
+	ui.Box().Key(key+"-presets").Style(mygostyle.Columns(mygostyle.Repeat(columns, mygostyle.Fr(1))), mygostyle.Width(mygostyle.Fill),
+		mygostyle.AlignSelf(mygostyle.Stretch), mygostyle.Radius(tokens.RadiusMenu), mygostyle.BorderWidth(tokens.BorderWidth),
+		mygostyle.BorderColor(mygostyle.Palette.Border), mygostyle.Background(mygostyle.Palette.Surface), mygostyle.Padding(4), mygostyle.Gap(4)).
 		Role(ui.RoleGroup).Label("休眠快捷选项").FocusGroup(ui.Horizontal).Children(func() {
 		for _, n := range values {
 			label := fmt.Sprintf("%d 秒", n)
 			if n == 0 {
 				label = "不休眠"
 			}
-			on := *value == float64(n)
-			components.Toggle(c.Key(n), &on, label, components.ToggleOptions{Label: label}).
-				FillWidth().
-				MinWidth(0).
-				Radius(style.RadiusChoice).
-				BorderWidth(0).
+			preset := float64(n)
+			on := ui.NewSignal(value.Peek() == preset)
+			ui.Watch(value.Get, func(v, _ float64) { on.Set(v == preset) })
+			components.Toggle(on, label, components.ToggleOptions{Label: label}).Key(n).
+				Style(tokens.FullWidth, mygostyle.Radius(tokens.RadiusChoice), mygostyle.BorderWidth(0)).
 				OnClick(func() {
-					if *value != float64(n) {
-						*value = float64(n)
-						saveSetting(w, changes(*value))
+					if value.Get() != preset {
+						save(preset)
 					}
+					on.Set(true)
 				})
 		}
 	})

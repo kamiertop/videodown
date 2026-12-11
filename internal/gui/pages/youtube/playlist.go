@@ -7,10 +7,11 @@ import (
 	"strings"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/internal/gui/components"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 	yt "github.com/kamiertop/videodown/youtube"
 )
 
@@ -20,6 +21,7 @@ type playlistRow struct {
 }
 
 func (s *State) loadPlaylist(more bool) {
+	defer s.refreshPlaylist()
 	if s.stopped || s.proxyBusy || s.api == nil || s.runtime.Background == nil || s.playlistLoading {
 		return
 	}
@@ -48,37 +50,49 @@ func (s *State) loadPlaylist(more bool) {
 	s.playlistCancel = cancel
 	api := s.api
 	var result yt.Playlist
-	s.runtime.Background(func() error { defer cancel(); var err error; result, err = api.Playlist(ctx, input, token); return err }, func(err error) {
-		if s.stopped || s.playlistGeneration != generation {
-			return
-		}
-		s.playlistLoading = false
-		if err != nil {
-			s.playlistError = err.Error()
-			return
-		}
-		s.playlist = result
-		if !more {
-			s.playlistList.ScrollTo(0, ui.Start)
-		}
-		seen := map[string]bool{}
-		for _, row := range s.playlistRows {
-			seen[row.Video.ID] = true
-		}
-		for _, video := range result.Videos {
-			if seen[video.ID] || s.playlistRemoved[video.ID] {
-				continue
+	s.runtime.Background(
+		func() error {
+			defer cancel()
+			var err error
+			result, err = api.Playlist(ctx, input, token)
+
+			return err
+		},
+		func(err error) {
+			defer s.refreshPlaylist()
+			if s.stopped || s.playlistGeneration != generation {
+				return
 			}
-			seen[video.ID] = true
-			row := &playlistRow{Video: video}
-			row.Selected = false
-			s.playlistRows = append(s.playlistRows, row)
-		}
-	})
+			s.playlistLoading = false
+			if err != nil {
+				s.playlistError = err.Error()
+				return
+			}
+			s.playlist = result
+			if !more {
+				if s.playlistList != nil {
+					s.playlistList.ScrollTo(0, mygostyle.Start)
+				}
+			}
+			seen := map[string]bool{}
+			for _, row := range s.playlistRows {
+				seen[row.Video.ID] = true
+			}
+			for _, video := range result.Videos {
+				if seen[video.ID] || s.playlistRemoved[video.ID] {
+					continue
+				}
+				seen[video.ID] = true
+				row := &playlistRow{Video: video}
+				row.Selected = false
+				s.playlistRows = append(s.playlistRows, row)
+			}
+		})
 }
 
 // Clearing the parsed result invalidates pending pagination, preserving download tasks.
 func (s *State) clearPlaylist() {
+	defer s.refreshPlaylist()
 	if s.playlistCancel != nil {
 		s.playlistCancel()
 		s.playlistCancel = nil
@@ -92,6 +106,7 @@ func (s *State) clearPlaylist() {
 }
 
 func (s *State) removePlaylistRows(remove func(*playlistRow) bool) {
+	defer s.refreshPlaylist()
 	if s.playlistRemoved == nil {
 		s.playlistRemoved = map[string]bool{}
 	}
@@ -100,6 +115,7 @@ func (s *State) removePlaylistRows(remove func(*playlistRow) bool) {
 			return false
 		}
 		s.playlistRemoved[row.Video.ID] = true
+
 		return true
 	})
 	s.playlistError = ""
@@ -109,6 +125,7 @@ func (s *State) removePlaylistRows(remove func(*playlistRow) bool) {
 }
 
 func (s *State) enqueuePlaylist() {
+	defer s.refreshPlaylist()
 	added := 0
 	for _, row := range s.playlistRows {
 		if !row.Selected {
@@ -126,113 +143,128 @@ func (s *State) enqueuePlaylist() {
 	s.playlistError = fmt.Sprintf("已加入 %d 个视频，请到下载页选择画质后开始下载", added)
 }
 
-func (s *State) playlistPage(c *ui.Context) {
-	ui.Column(c).Label("YouTube 播放列表页面").Fill().MinWidth(0).MinHeight(0).Padding(style.PagePadding).Gap(style.SpaceMedium).Children(func() {
-		panel(c.Key("playlist-input"), "YouTube 播放列表输入栏", func() {
-			ui.Row(c).FillWidth().MinWidth(0).Padding(style.SpaceSmall).Gap(style.SpaceSmall).AlignItems(ui.Center).Children(func() {
-				field, editor := roundedInput(c.Key("link"), &s.playlistLink, "YouTube 播放列表链接", "粘贴包含 list= 的 YouTube 播放列表链接", false)
-				field.Grow(1).MinWidth(0)
+func (s *State) refreshPlaylist() {
+	s.playlistRevision.Update(func(v uint64) uint64 { return v + 1 })
+}
+
+func (s *State) playlistPage() {
+	ui.Column().Label("YouTube 播放列表页面").Style(tokens.FillPane, tokens.PageContent).Children(func() {
+		panel("YouTube 播放列表输入栏", func() {
+			ui.Row().Style(tokens.Toolbar, mygostyle.MinWidth(0)).Children(func() {
+				field, editor, draft := roundedInput(&s.playlistLink, "YouTube 播放列表链接", "粘贴包含 list= 的 YouTube 播放列表链接", false)
+				field.Style(tokens.FlexFillX)
 				editor.OnSubmit(func() { s.loadPlaylist(false) })
-				components.Button(c.Key("parse"), "解析列表", components.ButtonOptions{Variant: components.ButtonPrimary, Loading: s.playlistLoading, Disabled: s.api == nil || strings.TrimSpace(s.playlistLink) == "" || s.playlistLoading}).Tooltip("也可在链接输入框按 Enter 解析").OnClick(func() { s.loadPlaylist(false) })
-				clearLinkButton(c.Key("clear"), field, editor, &s.playlistLink, false)
+				components.Button("解析列表", components.ButtonOptions{Variant: components.ButtonPrimary, Loading: s.playlistLoading, Disabled: s.api == nil}).Key("parse").Disabled(func() bool {
+					s.playlistRevision.Get()
+					return s.api == nil || s.playlistLoading || strings.TrimSpace(draft.Get()) == ""
+				}).Tooltip("也可在链接输入框按 Enter 解析").OnClick(func() { s.loadPlaylist(false) })
+				clearLinkButton(editor, draft, func() bool { return false })
 			})
 		})
 
-		selected, addable := 0, 0
-		for _, row := range s.playlistRows {
-			if row.Selected {
-				selected++
-				if s.playlistAvailable(row) {
-					addable++
+		ui.DynamicOn(s.playlistRevision.Get, func(_ uint64) {
+			selected, addable := 0, 0
+			for _, row := range s.playlistRows {
+				if row.Selected {
+					selected++
+					if s.playlistAvailable(row) {
+						addable++
+					}
 				}
 			}
-		}
-		if len(s.playlistRows) > 0 {
-			panel(c.Key("playlist-toolbar"), "YouTube 播放列表工具栏", func() {
-				ui.Row(c).FillWidth().MinWidth(0).Padding(style.SpaceSmall).Gap(style.SpaceSmall).AlignItems(ui.Center).Children(func() {
-					title := s.playlist.Title
-					if title == "" {
-						title = "播放列表"
-					}
-					ui.Text(c, title).Label("YouTube 播放列表标题").Grow(1).MinWidth(0).MaxLines(1).FontWeight(style.WeightSemibold).Tooltip(title)
-					allSelected := selected == len(s.playlistRows)
-					selectLabel := "全选"
-					if allSelected {
-						selectLabel = "取消全选"
-					}
-					components.Button(c.Key("all"), selectLabel, components.ButtonOptions{Variant: components.ButtonOutline, Disabled: len(s.playlistRows) == 0}).OnClick(func() {
-						for _, row := range s.playlistRows {
-							row.Selected = !allSelected
+			if len(s.playlistRows) > 0 {
+				panel("YouTube 播放列表工具栏", func() {
+					ui.Row().Style(tokens.Toolbar, mygostyle.MinWidth(0)).Children(func() {
+						title := s.playlist.Title
+						if title == "" {
+							title = "播放列表"
 						}
+						ui.Text(title).Label("YouTube 播放列表标题").Style(tokens.FlexFillX, mygostyle.MaxLines(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold))).Tooltip(title)
+						allSelected := selected == len(s.playlistRows)
+						selectLabel := "全选"
+						if allSelected {
+							selectLabel = "取消全选"
+						}
+						components.Button(selectLabel, components.ButtonOptions{Variant: components.ButtonOutline, Disabled: len(s.playlistRows) == 0}).Key("all").OnClick(func() {
+							for _, row := range s.playlistRows {
+								row.Selected = !allSelected
+							}
+							s.refreshPlaylist()
+						})
+						components.Button("移除已选", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: selected == 0}).Key("remove-selected").OnClick(func() { s.removePlaylistRows(func(row *playlistRow) bool { return row.Selected }) })
+						components.Button("清空列表", components.ButtonOptions{Variant: components.ButtonGhost}).Key("clear").OnClick(s.clearPlaylist)
+						ui.Textf("%d / %d", selected, len(s.playlistRows)).Style(mygostyle.NoShrink(true), mygostyle.MaxLines(1), mygostyle.TextColor(mygostyle.Palette.TextMuted))
+						components.Button("加入队列", components.ButtonOptions{Variant: components.ButtonPrimary, Disabled: addable == 0 || s.api == nil}).Key("add").OnClick(s.enqueuePlaylist)
 					})
-					components.Button(c.Key("remove-selected"), "移除已选", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: selected == 0}).OnClick(func() { s.removePlaylistRows(func(row *playlistRow) bool { return row.Selected }) })
-					components.Button(c.Key("clear"), "清空列表", components.ButtonOptions{Variant: components.ButtonGhost}).OnClick(s.clearPlaylist)
-					ui.Text(c, fmt.Sprintf("%d / %d", selected, len(s.playlistRows))).Shrink(0).MaxLines(1).TextColor(c.Theme().TextMuted)
-					components.Button(c.Key("add"), "加入队列", components.ButtonOptions{Variant: components.ButtonPrimary, Disabled: addable == 0 || s.api == nil}).OnClick(s.enqueuePlaylist)
 				})
-			})
-		}
-		if s.playlistError != "" {
-			components.Muted(c, s.playlistError)
-		}
-		s.playlistResults(c.Key("playlist-scroll"))
+			}
+			if s.playlistError != "" {
+				components.Muted(s.playlistError)
+			}
+		})
+		s.playlistResults()
 	})
 }
 
-func (s *State) playlistResults(c *ui.Context) {
-	// The pagination button is a row so it stays at the end of the scroll area.
-	type moreRow struct{}
-	rows := s.playlistRows
-	count := len(rows)
-	if count > 0 && s.playlist.Continuation != "" {
-		count++
-	}
-	s.playlistList.Key = func(i int) any {
-		if i == len(rows) {
-			return moreRow{}
+func (s *State) playlistResults() {
+	rows := func() []*playlistRow {
+		s.playlistRevision.Get()
+		rows := append([]*playlistRow(nil), s.playlistRows...)
+		if len(rows) > 0 && s.playlist.Continuation != "" {
+			rows = append(rows, nil)
 		}
-		return rows[i].Video.ID
+
+		return rows
 	}
-	list := ui.List(c, &s.playlistList, count).Label("YouTube 播放列表结果").
-		Grow(1).MinWidth(0).MinHeight(0).Gap(style.SpaceSmall).
-		Padding(0, style.ScrollbarGutter, 0, 0)
-	if count == 0 && !s.playlistLoading && s.playlist.Title != "" {
-		list.Children(func() { components.Muted(c, "暂无可下载的视频，私密或已删除的视频会跳过") })
-	}
-	list.Rows(func(row ui.ListRow) {
-		if row.Index == len(rows) {
-			components.Button(row.Context.Key("more"), "加载更多", components.ButtonOptions{Variant: components.ButtonOutline, Loading: s.playlistLoading, Disabled: s.playlistLoading}).OnClick(func() { s.loadPlaylist(true) })
+	ui.Show(func() bool {
+		s.playlistRevision.Get()
+		return len(s.playlistRows) == 0 && !s.playlistLoading && s.playlist.Title != ""
+	}, func() { components.Muted("暂无可下载的视频，私密或已删除的视频会跳过") })
+	s.playlistList = ui.List(rows, func(row *playlistRow) string {
+		if row == nil {
+			return ""
+		}
+
+		return row.Video.ID
+	}, func(row *playlistRow, _ ui.ListRow) {
+		if row == nil {
+			components.Button("加载更多", components.ButtonOptions{Variant: components.ButtonOutline, Loading: s.playlistLoading, Disabled: s.playlistLoading}).
+				Key("more").OnClick(func() { s.loadPlaylist(true) })
+
 			return
 		}
-		s.playlistCard(row.Context, rows[row.Index])
-	})
+		s.playlistCard(row)
+	}).Label("YouTube 播放列表结果").Style(tokens.FlexFill,
+		mygostyle.Gap(tokens.SpaceSmall), mygostyle.Padding(0, tokens.ScrollbarGutter, 0, 0))
 }
 
-func (s *State) playlistCard(c *ui.Context, row *playlistRow) {
-	k := c.Theme()
-	card := ui.ButtonBase(c).Row().Label("选择视频："+row.Video.ID).FillWidth().MinWidth(0).Padding(style.SpaceMedium).Gap(style.SpaceMedium).AlignItems(ui.Center).Radius(style.RadiusPanel).Background(k.Surface).Border(style.BorderWidth, k.Border).Cursor(ui.CursorPointer)
+func (s *State) playlistCard(row *playlistRow) {
+	card := ui.ButtonBase().Style(mygostyle.Direction(mygostyle.Horizontal), tokens.FullWidth, mygostyle.Padding(tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceMedium), mygostyle.Align(mygostyle.Center), tokens.PanelSurface, mygostyle.Cursor(mygostyle.CursorPointer)).Label("选择视频：" + row.Video.ID)
 	if row.Selected {
-		card.Background(k.Selection)
-		card.DrawOver(func(p *ui.Painter, r ui.Rect) { p.Stroke(r, k.Accent, style.RadiusPanel, style.BorderEmphasis) })
-	} else if card.Hovered() || card.FocusVisible() {
-		card.Background(k.SurfaceHover)
+		card.Style(mygostyle.Background(mygostyle.Palette.Selection))
+		card.DrawOver(func(p *ui.Painter, r ui.Rect) {
+			p.Border(r, mygostyle.Palette.Accent, tokens.BorderEmphasis, tokens.RadiusPanel)
+		})
+	} else {
+		card.Style(mygostyle.Hover(mygostyle.Background(mygostyle.Palette.SurfaceHover)), mygostyle.FocusVisible(mygostyle.Background(mygostyle.Palette.SurfaceHover)))
 	}
 	card.Children(func() {
-		s.thumbnailFrame(c.Key("cover"), row.Video, 144, 81, "列表封面："+row.Video.ID)
-		ui.Column(c).Grow(1).MinWidth(0).Height(81).Gap(style.SpaceSmall).Children(func() {
-			ui.Text(c, row.Video.Title).FillWidth().MaxLines(2).FontWeight(style.WeightSemibold).Tooltip(row.Video.Title)
-			ui.Box(c).Grow(1)
-			ui.Text(c, fmt.Sprintf("%s · %s", row.Video.Author, row.Video.Duration.Round(time.Second))).FillWidth().MaxLines(1).FontSize(style.Font(c, style.FontMeta)).TextColor(k.TextMuted)
+		s.thumbnailFrame(row.Video, 144, 81, "列表封面："+row.Video.ID)
+		ui.Column().Style(tokens.FlexFillX, mygostyle.Height(81), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+			ui.Text(row.Video.Title).Style(tokens.MediaTitle).Tooltip(row.Video.Title)
+			ui.Spacer()
+			ui.Textf("%s · %s", row.Video.Author, row.Video.Duration.Round(time.Second)).Style(mygostyle.Width(mygostyle.Fill), tokens.MutedMeta())
 		})
-		ui.Column(c).Shrink(0).Gap(style.SpaceSmall).AlignItems(ui.End).Children(func() {
+		ui.Column().Style(mygostyle.NoShrink(true), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Align(mygostyle.End)).Children(func() {
 			if label := s.playlistTaskLabel(row); label != "" {
-				ui.Text(c, label).FontSize(style.Font(c, style.FontMeta)).TextColor(k.TextMuted)
+				ui.Text(label).Style(tokens.Metadata())
 			}
-			components.Button(c.Key("remove"), "移除", components.ButtonOptions{Variant: components.ButtonGhost, Label: "移除列表视频：" + row.Video.ID}).MinWidth(0).Padding(4, 8).OnClick(func() {
+			components.Button("移除", components.ButtonOptions{Variant: components.ButtonGhost, Label: "移除列表视频：" + row.Video.ID}).Key("remove").Style(mygostyle.MinWidth(0), mygostyle.Padding(4, 8)).OnClick(func() {
 				s.removePlaylistRows(func(item *playlistRow) bool { return item == row })
 			}).Tooltip("从当前解析列表移除")
 		})
 	}).OnClick(func() {
 		row.Selected = !row.Selected
+		s.refreshPlaylist()
 	})
 }

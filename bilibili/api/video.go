@@ -13,6 +13,7 @@ import (
 func (b *BiliBili) VideoList(mid uint, ps, pn int) (model.VideoListData, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.VideoListData `json:"data"`
 	}
 	cookies, err := b.getCookies()
@@ -59,6 +60,7 @@ func (b *BiliBili) VideoList(mid uint, ps, pn int) (model.VideoListData, error) 
 func (b *BiliBili) VideoDetailConcise(aid int) (model.VideoDetailConciseData, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.VideoDetailConciseData `json:"data"`
 	}
 	params := map[string]string{
@@ -101,6 +103,7 @@ func (b *BiliBili) VideoDetailConcise(aid int) (model.VideoDetailConciseData, er
 func (b *BiliBili) VideoDetailConciseBvid(bvid string) (model.VideoDetailConciseData, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.VideoDetailConciseData `json:"data"`
 	}
 	params := map[string]string{
@@ -135,7 +138,7 @@ func (b *BiliBili) VideoDetailConciseBvid(bvid string) (model.VideoDetailConcise
 		SetHeaders(publicHeaders()).
 		SetHeader(constant.Origin, biliBiliUrl).
 		SetHeader(constant.Accept, "application/json, text/plain, */*").
-		SetHeader(constant.Referer, fmt.Sprintf("https://www.bilibili.com/video/%s", bvid)).
+		SetHeader(constant.Referer, "https://www.bilibili.com/video/"+bvid).
 		Do().
 		Into(&resp)
 	if err != nil {
@@ -154,6 +157,7 @@ func (b *BiliBili) VideoDetailConciseBvid(bvid string) (model.VideoDetailConcise
 func (b *BiliBili) VideoPlayURL(avid int64, bvid string, cid int64, qn int) (model.VideoURLData, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.VideoURLData `json:"data"`
 	}
 	cookies, err := b.getCookies()
@@ -191,7 +195,7 @@ func (b *BiliBili) VideoPlayURL(avid int64, bvid string, cid int64, qn int) (mod
 		SetHeader(constant.Cookie, cookies).
 		SetHeader(constant.Origin, biliBiliUrl).
 		SetHeader(constant.Accept, "application/json, text/plain, */*").
-		SetHeader(constant.Referer, fmt.Sprintf("https://www.bilibili.com/video/%s", bvid)).
+		SetHeader(constant.Referer, "https://www.bilibili.com/video/"+bvid).
 		Do().
 		Into(&resp)
 	if err != nil {

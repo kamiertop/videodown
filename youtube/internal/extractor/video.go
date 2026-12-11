@@ -37,15 +37,11 @@ func (v *Video) parseVideoInfo(body []byte) error {
 		return fmt.Errorf("unable to parse player response JSON: %w", err)
 	}
 
-	if err := v.isVideoFromInfoDownloadable(prData); err != nil {
+	if err := isVideoDownloadable(prData); err != nil {
 		return err
 	}
 
 	return v.extractDataFromPlayerResponse(prData)
-}
-
-func (v *Video) isVideoFromInfoDownloadable(prData playerResponseData) error {
-	return v.isVideoDownloadable(prData, false)
 }
 
 var playerResponsePattern = regexp.MustCompile(`var ytInitialPlayerResponse\s*=\s*(\{.+?\});`) //nolint:unused // parseVideoPage 用，随之保留
@@ -61,18 +57,14 @@ func (v *Video) parseVideoPage(body []byte) error { //nolint:unused // 上游 kk
 		return fmt.Errorf("unable to parse player response JSON: %w", err)
 	}
 
-	if err := v.isVideoFromPageDownloadable(prData); err != nil {
+	if err := isVideoDownloadable(prData); err != nil {
 		return err
 	}
 
 	return v.extractDataFromPlayerResponse(prData)
 }
 
-func (v *Video) isVideoFromPageDownloadable(prData playerResponseData) error { //nolint:unused // parseVideoPage 用，随之保留
-	return v.isVideoDownloadable(prData, true)
-}
-
-func (v *Video) isVideoDownloadable(prData playerResponseData, isVideoPage bool) error {
+func isVideoDownloadable(prData playerResponseData) error {
 	// Check if video is downloadable
 	switch prData.PlayabilityStatus.Status {
 	case "OK":
@@ -84,7 +76,7 @@ func (v *Video) isVideoDownloadable(prData playerResponseData, isVideoPage bool)
 		}
 	}
 
-	return &ErrPlayabiltyStatus{
+	return &PlayabilityStatusError{
 		Status: prData.PlayabilityStatus.Status,
 		Reason: prData.PlayabilityStatus.Reason,
 	}

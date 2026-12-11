@@ -2,21 +2,28 @@ package youtube
 
 import (
 	"context"
-	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/icons"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 	yt "github.com/kamiertop/videodown/youtube"
 )
 
+const thumbnailError = "封面加载失败，点击重试"
+
+type thumbnailStatus struct {
+	bitmap  *ui.Bitmap
+	loading bool
+	failed  bool
+}
+
 type thumbnail struct {
-	Bitmap           *ui.Bitmap
-	Loading          bool
-	Error            string
-	Generation, Used uint64
+	status *ui.Signal[thumbnailStatus]
+	used   uint64
+	epoch  uint64
 }
 
 func (s *State) thumbnailEntry(video yt.Video) *thumbnail {
@@ -28,27 +35,27 @@ func (s *State) thumbnailEntry(video yt.Video) *thumbnail {
 		if len(s.thumbnails) >= 256 {
 			oldest, used := "", ^uint64(0)
 			for id, item := range s.thumbnails {
-				if item.Used < used {
-					oldest, used = id, item.Used
+				if item.used < used {
+					oldest, used = id, item.used
 				}
 			}
 			delete(s.thumbnails, oldest)
 		}
-		entry = &thumbnail{}
+		entry = &thumbnail{status: ui.NewSignal(thumbnailStatus{}), epoch: s.thumbnailEpoch.Peek()}
 		s.thumbnails[video.ID] = entry
 	}
 	s.thumbnailUse++
-	entry.Used = s.thumbnailUse
+	entry.used = s.thumbnailUse
+
 	return entry
 }
 
 func (s *State) requestThumbnail(video yt.Video, entry *thumbnail) {
-	if s.stopped || s.runtime.Image == nil || entry.Loading || video.ID == "" {
+	if s.stopped || s.runtime.Image == nil || entry.epoch != s.thumbnailEpoch.Peek() || entry.status.Peek().loading || video.ID == "" {
 		return
 	}
-	entry.Loading, entry.Error = true, ""
-	entry.Generation++
-	generation, ctx := entry.Generation, s.ctx
+	entry.status.Set(thumbnailStatus{loading: true})
+	ctx := s.ctx
 	loader := s.thumbnailLoader
 	if loader == nil {
 		loader = loadCover
@@ -61,15 +68,10 @@ func (s *State) requestThumbnail(video yt.Video, entry *thumbnail) {
 	urls := []string{video.Cover, "https://i.ytimg.com/vi/" + video.ID + "/hqdefault.jpg", "https://img.youtube.com/vi/" + video.ID + "/hqdefault.jpg"}
 	var bitmap *ui.Bitmap
 	s.runtime.Image(func() error { var err error; bitmap, err = loader(ctx, urls); return err }, func(err error) {
-		if s.stopped || entry.Generation != generation {
+		if s.stopped || s.thumbnailEpoch.Peek() != entry.epoch {
 			return
 		}
-		entry.Loading = false
-		if err != nil {
-			entry.Error = "封面加载失败，点击重试"
-		} else {
-			entry.Bitmap = bitmap
-		}
+		entry.status.Set(thumbnailStatus{bitmap: bitmap, failed: err != nil})
 		if s.video.ID == video.ID {
 			s.finishCover(s.coverGeneration, bitmap, err)
 		}
@@ -78,29 +80,53 @@ func (s *State) requestThumbnail(video yt.Video, entry *thumbnail) {
 
 // Source rows and queue groups share one bounded cache. Offscreen rows and
 // collapsed group children do not request images.
-func (s *State) thumbnailFrame(c *ui.Context, video yt.Video, width, height float32, label string) {
-	k := c.Theme()
-	frame := ui.Box(c).Label(label).Size(width, height).Shrink(0).Clip().Radius(style.RadiusMedia).Background(k.Background).Center()
-	entry := s.thumbnails[video.ID]
-	if frame.Bounds().W == 0 {
-		c.After(time.Millisecond)
-	}
-	if frame.InView() {
-		entry = s.thumbnailEntry(video)
-		if entry.Bitmap == nil && entry.Error == "" && !entry.Loading {
-			s.requestThumbnail(video, entry)
+func (s *State) thumbnailFrame(video yt.Video, width, height float32, label string) {
+	frame := ui.Box().Label(label).Style(mygostyle.Width(width), mygostyle.Height(height), tokens.ImageFrame, mygostyle.Radius(tokens.RadiusMedia))
+	entry := ui.NewSignal(s.thumbnails[video.ID])
+	status := func() thumbnailStatus {
+		if current := entry.Get(); current != nil {
+			return current.status.Get()
 		}
+
+		return thumbnailStatus{}
 	}
+	visible := frame.InView(ui.InViewOptions{})
+	type visibility struct {
+		shown bool
+		epoch uint64
+	}
+	ui.Watch(func() visibility {
+		return visibility{visible.Get(), s.thumbnailEpoch.Get()}
+	}, func(view, previous visibility) {
+		if view.epoch != previous.epoch {
+			entry.Set(nil)
+		}
+		if !view.shown {
+			return
+		}
+		current := entry.Peek()
+		if current == nil || s.thumbnails[video.ID] == current {
+			current = s.thumbnailEntry(video)
+			entry.Set(current)
+		}
+		if current.status.Peek() == (thumbnailStatus{}) {
+			s.requestThumbnail(video, current)
+		}
+	})
 	frame.Children(func() {
-		switch {
-		case entry != nil && entry.Bitmap != nil:
-			ui.Image(c, entry.Bitmap).Fill().Fit(ui.Cover)
-		case entry != nil && entry.Loading:
-			components.Spinner(c, components.SpinnerOptions{Size: 16, Label: "正在加载封面"})
-		case entry != nil && entry.Error != "":
-			components.Button(c.Key("retry"), "", components.ButtonOptions{Variant: components.ButtonGhost, Icon: icons.Must("refresh-cw"), Label: "重试封面：" + video.ID}).Size(28, 28).MinWidth(28).Padding(0).Tooltip(entry.Error).OnClick(func() { s.requestThumbnail(video, entry) })
-		default:
-			ui.Icon(c, icons.Must("image")).Size(20, 20).TextColor(k.TextMuted)
-		}
+		ui.DynamicOn(status, func(state thumbnailStatus) {
+			switch {
+			case state.bitmap != nil:
+				components.CoverImage(state.bitmap)
+			case state.loading:
+				components.Spinner(components.SpinnerOptions{Size: 16, Label: "正在加载封面"})
+			case state.failed:
+				components.Button("", components.ButtonOptions{Variant: components.ButtonGhost, Icon: icons.Must("refresh-cw"), Label: "重试封面：" + video.ID}).
+					Key("retry").Style(mygostyle.Width(28), mygostyle.Height(28), mygostyle.MinWidth(28), mygostyle.Padding(0)).
+					Tooltip("封面加载失败，点击重试").OnClick(func() { s.requestThumbnail(video, entry.Peek()) })
+			default:
+				ui.Icon(icons.Must("image")).Style(mygostyle.Width(20), mygostyle.Height(20), mygostyle.TextColor(mygostyle.Palette.TextMuted))
+			}
+		})
 	})
 }

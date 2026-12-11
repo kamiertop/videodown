@@ -94,6 +94,9 @@ jobs:
           extractor="youtube/internal/extractor"
           mkdir -p "$package_dir/$extractor/ejs"
           cp LICENSE THIRD_PARTY_NOTICES.md "$package_dir/"
+          mkdir -p "$package_dir/internal/gui/"{icons,tokens}
+          cp internal/gui/icons/LICENSE.lucide "$package_dir/internal/gui/icons/"
+          cp internal/gui/tokens/LICENSE.onevra "$package_dir/internal/gui/tokens/"
           cp "$extractor/LICENSE" "$package_dir/$extractor/"
           cp "$extractor/ejs/"{LICENSE,MERIYAH_LICENSE,ASTRING_LICENSE} "$package_dir/$extractor/ejs/"
 

@@ -25,6 +25,7 @@ func (s *State) maybeAutoLibraryVideos() {
 			return id != 0 && s.activePath == "/bilibili/collection" && s.library.tab == "collection" && s.library.collectionID == id &&
 				s.library.collectionDetail.Loaded && !s.library.collectionDetail.Loading && s.library.collectionDetail.Error == "" && s.library.collectionHasMore
 		}, func() { s.loadCollection(id, s.library.collectionDetailPage+1, true) })
+
 		return
 	}
 	id := s.library.folderID

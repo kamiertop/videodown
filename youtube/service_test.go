@@ -20,6 +20,7 @@ import (
 type transportFunc func(*http.Request) (*http.Response, error)
 
 func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 func TestVideoID(t *testing.T) {
 	for _, input := range []string{"jNQXAC9IVRw", "https://www.youtube.com/watch?v=jNQXAC9IVRw&list=x", "https://youtu.be/jNQXAC9IVRw", "https://www.youtube.com/shorts/jNQXAC9IVRw"} {
 		id, err := VideoID(input)
@@ -33,6 +34,7 @@ func TestVideoID(t *testing.T) {
 		}
 	}
 }
+
 func TestSetCookieNormalization(t *testing.T) {
 	store, err := storage.OpenMemory()
 	if err != nil {
@@ -112,6 +114,7 @@ func TestDownloadCookieHistoryAndFailureCleanup(t *testing.T) {
 		default:
 			t.Fatalf("unexpected request %s", r.URL)
 		}
+
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(data)), Header: make(http.Header), ContentLength: int64(len(data)), Request: r}, nil
 	})
 	video, err := service.Resolve(context.Background(), "jNQXAC9IVRw")
@@ -166,6 +169,7 @@ func TestDownloadCookieHistoryAndFailureCleanup(t *testing.T) {
 		t.Fatal("failed save changed cookie")
 	}
 }
+
 func TestFormatLabelsExplainVariantsWithoutMerging(t *testing.T) {
 	v := describe(&extractor.Video{Formats: extractor.FormatList{
 		{ItagNo: 137, Height: 1080, FPS: 30, Bitrate: 2500000, MimeType: `video/mp4; codecs="avc1.640028"`, URL: "fixture"},
@@ -229,6 +233,7 @@ func TestResolvePrefersGuestAndUsesCookieForRestrictedContent(t *testing.T) {
 						}
 					}
 				}
+
 				return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header), Request: r}, nil
 			})
 			video, err := service.Resolve(context.Background(), "KWGhxyu5osA")
@@ -269,6 +274,7 @@ func TestSelectedFormatUsesMatchingSessionWithoutReplacingGuestCache(t *testing.
 			}
 			body = fmt.Sprintf(`{"playabilityStatus":{"status":"OK"},"videoDetails":{"title":"fixture"},"streamingData":{"formats":[{"itag":%d,"height":%d,"url":"https://fixture.googlevideo.com/video","mimeType":"video/webm"}]}}`, itag, height)
 		}
+
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header), Request: r}, nil
 	})
 	ctx := context.Background()
@@ -302,8 +308,8 @@ func TestPlaybackErrorsDistinguishAccountAndNetwork(t *testing.T) {
 		want string
 	}{
 		{fmt.Errorf("%w: reload", errAuthenticatedPlayback), "Cookie 有效"},
-		{&extractor.ErrPlayabiltyStatus{Status: "UNPLAYABLE", Reason: "The page needs to be reloaded."}, "播放校验"},
-		{&extractor.ErrPlayabiltyStatus{Status: "LOGIN_REQUIRED", Reason: "Sign in to confirm you’re not a bot"}, "验证当前网络"},
+		{&extractor.PlayabilityStatusError{Status: "UNPLAYABLE", Reason: "The page needs to be reloaded."}, "播放校验"},
+		{&extractor.PlayabilityStatusError{Status: "LOGIN_REQUIRED", Reason: "Sign in to confirm you’re not a bot"}, "验证当前网络"},
 		{extractor.ErrVideoPrivate, "账号权限"},
 	} {
 		if got := service.parseError(tc.err).Error(); !strings.Contains(got, tc.want) {
@@ -328,7 +334,8 @@ func TestParseCacheExpiresAndCookieChangesInvalidate(t *testing.T) {
 			requestCookie = r.Header.Get("Cookie")
 			data = `{"playabilityStatus":{"status":"OK"},"videoDetails":{"title":"fixture"},"streamingData":{"formats":[{"itag":18,"url":"https://fixture.googlevideo.com/video","mimeType":"video/mp4","height":360}]}}`
 		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(data)), Header: make(http.Header), Request: r}, nil
+
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(data)), Header: make(http.Header), Request: r}, nil
 	})
 	for range 2 {
 		if _, err := service.Resolve(context.Background(), "KWGhxyu5osA"); err != nil {
@@ -443,7 +450,8 @@ func TestAccountVerifiesCookie(t *testing.T) {
 		if strings.HasSuffix(r.URL.Path, "/account/account_menu") {
 			data = `{"actions":[{"openPopupAction":{"popup":{"multiPageMenuRenderer":{"sections":[{"multiPageMenuSectionRenderer":{"items":[{"accountItemRenderer":{"accountName":{"simpleText":"账号_fixture"},"email":{"simpleText":"fixture@example.com"},"accountPhoto":{"thumbnails":[{"url":"https://yt3.ggpht.com/fixture"}]},"isSelected":true}}]}}]}}}}]}`
 		}
-		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(data)), Request: r}, nil
+
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(data)), Request: r}, nil
 	})
 	if _, err := service.Account(context.Background()); err == nil {
 		t.Fatal("accepted missing cookie")

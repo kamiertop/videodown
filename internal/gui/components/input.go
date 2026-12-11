@@ -1,62 +1,60 @@
 package components
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	newc "github.com/oneo-me/onevra/source/components"
 
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/icons"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
-// CheckboxOptions configure a Checkbox.
 type CheckboxOptions struct {
 	Disabled bool
 }
 
-// Checkbox toggles *value by a click on the box or its label, as does Space.
-func Checkbox(c *ui.Context, value *bool, label string, opts CheckboxOptions) ui.Element {
-	return newc.Checkbox(c, value, label).Disabled(opts.Disabled)
+func Checkbox(value *ui.Signal[bool], label string, opts CheckboxOptions) ui.Element {
+	return ui.Checkbox(value, label).Disabled(opts.Disabled)
 }
 
-// ToggleOptions configure a Toggle.
 type ToggleOptions struct {
-	// Icon goes before the label.
 	Icon     *ui.SVG
 	Disabled bool
-	// Label names an icon-only toggle for assistive technology.
-	Label string
+	Label    string
 }
 
-// Toggle is a button that stays pressed while *on.
-func Toggle(c *ui.Context, on *bool, label string, opts ToggleOptions) ui.Element {
-	b := newc.ToggleButton(c, on, label)
-	if label == "" && opts.Label != "" {
-		b.Label(opts.Label)
+func Toggle(on *ui.Signal[bool], label string, opts ToggleOptions) ui.Element {
+	b := ui.ToggleBase(on).Disabled(opts.Disabled).Style(
+		s.Dynamic(func() s.Attr {
+			t := ui.Current().Theme()
+			return s.Of(s.Padding(t.Space(1.5), t.Space(3.5)), s.Gap(t.Space(2)), s.Radius(t.Radius))
+		}),
+		s.TextColor(s.Palette.Text), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Hover(s.Background(s.Palette.SurfaceHover)), s.Pressed(s.Background(s.Palette.SurfacePressed)),
+		s.Checked(s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.BorderColor(s.Palette.Accent)),
+	)
+	name := opts.Label
+	if name == "" {
+		name = label
 	}
-	if opts.Icon != nil {
-		b.Gap(c.Theme().Space(2))
-		b.Children(func() {
-			ui.Icon(c, opts.Icon).Size(buttonSpinnerSize, buttonSpinnerSize)
-			if label != "" {
-				ui.Text(c, label).SingleLine()
-			}
-		})
-	}
-	return b.Disabled(opts.Disabled)
+
+	return b.Label(name).Children(func() {
+		if opts.Icon != nil {
+			ui.Icon(opts.Icon).Style(s.Width(buttonSpinnerSize), s.Height(buttonSpinnerSize))
+		}
+		if label != "" {
+			ui.Text(label).Style(s.SingleLine(true))
+		}
+	})
 }
 
-// SliderOptions configure a Slider. Min and Max both zero mean 0 to 100.
 type SliderOptions struct {
 	Min, Max float64
-	// Step snaps the value to Min plus multiples of it; zero is continuous.
 	Step     float64
 	Disabled bool
-	// Label names the slider for assistive technology.
-	Label string
+	Label    string
 }
 
-// Slider drags *value between Min and Max, snapping to Step. The returned
-// element reports Changed for the frame of a change.
-func Slider(c *ui.Context, value *float64, opts SliderOptions) ui.Element {
+func Slider(value *ui.Signal[float64], opts SliderOptions) ui.Element {
 	lo, hi := opts.Min, opts.Max
 	if lo == 0 && hi == 0 {
 		lo, hi = 0, 100
@@ -65,30 +63,18 @@ func Slider(c *ui.Context, value *float64, opts SliderOptions) ui.Element {
 	if step == 0 {
 		step = 1
 	}
-	s := newc.Slider(c, value, lo, hi, newc.SliderOptions{Step: step})
-	if opts.Label != "" {
-		s.Label(opts.Label)
-	}
-	if opts.Disabled {
-		s.Element.Disabled(true)
-	}
-	return s.Element
+
+	return ui.Slider(value, lo, hi).Step(step).Label(opts.Label).Disabled(opts.Disabled)
 }
 
-// NumberInputOptions configure a NumberInput.
 type NumberInputOptions struct {
-	// Min and Max bound the value; equal bounds (the zero value) mean no bounds.
 	Min, Max float64
-	// Step is what Up, Down and the buttons add; zero means 1.
-	Step float64
-	// Label names the field for assistive technology.
+	Step     float64
 	Label    string
 	Disabled bool
 }
 
-// NumberInput edits *value with a stepper, clamped to its bounds. The
-// returned element reports Changed for the frame of a change.
-func NumberInput(c *ui.Context, value *float64, opts NumberInputOptions) ui.Element {
+func NumberInput(value *ui.Signal[float64], opts NumberInputOptions) ui.Element {
 	lo, hi := opts.Min, opts.Max
 	if lo == 0 && hi == 0 {
 		lo, hi = -1e9, 1e9
@@ -97,147 +83,119 @@ func NumberInput(c *ui.Context, value *float64, opts NumberInputOptions) ui.Elem
 	if step == 0 {
 		step = 1
 	}
-	field := newc.NumberInput(c, value, lo, hi, step)
-	if opts.Label != "" {
-		field.Label(opts.Label)
-	}
-	if opts.Disabled {
-		field.Element.Disabled(true)
-	}
-	return field.Element
+
+	return ui.NumberInput(value, lo, hi, step).Label(opts.Label).Disabled(opts.Disabled)
 }
 
-// SelectOption is one choice of a Select.
 type SelectOption[T comparable] struct {
 	Value    T
 	Label    string
 	Disabled bool
 }
 
-// SelectOptions configure a Select.
 type SelectOptions struct {
 	Disabled bool
-	// Label names the select for assistive technology.
-	Label string
+	Label    string
 }
 
-// SelectLabel returns the label options give v.
 func SelectLabel[T comparable](options []SelectOption[T], v T) (string, bool) {
-	for _, o := range options {
-		if o.Value == v {
-			return o.Label, true
+	for _, option := range options {
+		if option.Value == v {
+			return option.Label, true
 		}
 	}
+
 	return "", false
 }
 
-// Select chooses *value from options in a popup, returning its trigger and
-// whether the user changed the value this frame.
-func Select[T comparable](c *ui.Context, value *T, options []SelectOption[T], opts SelectOptions) (ui.Element, bool) {
-	old := *value
-	t := c.Theme()
-	sel := newc.Select(c, value)
-	sel.Trigger.MinHeight(style.InputHeight).MinWidth(0)
-	if opts.Label != "" {
-		sel.Trigger.Label(opts.Label)
-	}
-	if opts.Disabled {
-		sel.Trigger.Disabled(true)
-	}
-	label, has := SelectLabel(options, *value)
-	sel.Trigger.Children(func() {
-		text := ui.Text(c, label)
-		if !has {
-			text = ui.Text(c, "请选择")
-			text.TextColor(t.TextMuted)
-		}
-		text.SingleLine().Grow(1).Shrink(1)
+func Select[T comparable](value *ui.Signal[T], options []SelectOption[T], opts SelectOptions) ui.Element {
+	parts := PopupSelect(value)
+	trigger := parts.Trigger.Style(s.MinHeight(tokens.InputHeight), s.MinWidth(0)).
+		Label(opts.Label).Disabled(opts.Disabled)
+	trigger.Children(func() {
+		ui.Text(func() string {
+			if label, ok := SelectLabel(options, value.Get()); ok {
+				return label
+			}
+
+			return "请选择"
+		}).Style(s.SingleLine(true), s.Grow(1))
 	})
 	if !opts.Disabled {
-		sel.Popup(func(panel ui.Element) {
-			ui.Scroll(c).FillWidth().MaxHeight(280).Children(func() {
+		SelectPopup(parts, func(ui.Element) {
+			ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(280)).Children(func() {
 				if len(options) == 0 {
-					ui.Text(c, "没有可选项").TextColor(t.TextMuted)
+					ui.Text("没有可选项").Style(s.TextColor(s.Palette.TextMuted))
 				}
-				for _, o := range options {
-					item := sel.Item(o.Value)
-					if o.Disabled {
-						item.Disabled(true)
-					}
-					item.Children(func() { ui.Text(c, o.Label).SingleLine() })
+				for _, option := range options {
+					SelectItem(parts, option.Value, value).Disabled(option.Disabled).Children(func() {
+						ui.Text(option.Label).Style(s.SingleLine(true))
+					})
 				}
 			})
 		})
 	}
-	return sel.Trigger, *value != old
+
+	return trigger
 }
 
-// TextInputOptions configure a TextInput.
+var roundedInputFrame = s.Of(
+	s.MinWidth(0), s.MinHeight(tokens.InputHeight), s.Padding(0, 12),
+	s.Radius(tokens.RadiusControl), s.BorderWidth(tokens.BorderWidth), s.BorderColor(s.Palette.Border),
+	s.Background(s.Palette.Surface),
+)
+
+// RoundedInput wraps an editor with the app's input frame and an optional clear button.
+func RoundedInput(draft *ui.Signal[string], label, placeholder string, showClear bool, attrs ...s.Attr) (ui.Element, *ui.TextInputElement) {
+	frame := ui.Row().Style(roundedInputFrame).Style(attrs...)
+	var editor *ui.TextInputElement
+	frame.Children(func() {
+		editor = ui.TextInputBase(draft).Placeholder(placeholder)
+		editor.Key("editor").Label(label).Style(tokens.FlexFillX).FocusRing(false)
+		if showClear {
+			ui.Show(func() bool { return draft.Get() != "" }, func() {
+				Button("", ButtonOptions{Variant: ButtonGhost, Icon: icons.Must("x"), Label: "清除" + label}).
+					Style(s.Width(24), s.Height(24), s.MinHeight(24), s.MinWidth(24), s.Padding(0)).
+					OnClick(func() { draft.Set(""); editor.Focus() })
+			})
+		}
+	})
+	frame.Style(s.When(editor.Focused, s.BorderColor(s.Palette.Focus)))
+
+	return frame, editor
+}
+
 type TextInputOptions struct {
 	Placeholder string
-	// Label names the field for assistive technology.
-	Label    string
-	Disabled bool
+	Label       string
+	Disabled    bool
 }
 
-// TextInput edits *value on a single line. The returned element carries
-// the input's Changed and Submitted reports.
-func TextInput(c *ui.Context, value *string, opts TextInputOptions) ui.Element {
-	field := newc.TextBox(c, value, newc.TextBoxOptions{})
-	if opts.Label != "" {
-		field.Label(opts.Label)
-	}
-	if opts.Placeholder != "" {
-		field.Placeholder(opts.Placeholder)
-	}
-	if opts.Disabled {
-		field.Disabled(true)
-	}
+func TextInput(value *ui.Signal[string], opts TextInputOptions) *ui.TextInputElement {
+	field := ui.TextInput(value)
+	field.Placeholder(opts.Placeholder)
+	field.Label(opts.Label).Disabled(opts.Disabled)
+
 	return field
 }
 
-// TextAreaOptions configure a TextArea.
 type TextAreaOptions struct {
 	Placeholder string
-	// Label names the field for assistive technology.
-	Label string
-	// MinHeight is the least height in DIPs.
-	MinHeight float32
-	// MaxHeight caps the height in DIPs, then the text scrolls; zero grows freely.
-	MaxHeight float32
-	Disabled  bool
+	Label       string
+	MinHeight   float32
+	MaxHeight   float32
+	Disabled    bool
 }
 
-// TextArea edits *value across several lines.
-func TextArea(c *ui.Context, value *string, opts TextAreaOptions) ui.Element {
-	field := newc.TextBox(c, value, newc.TextBoxOptions{Multiline: true})
-	if opts.Label != "" {
-		field.Label(opts.Label)
-	}
-	if opts.Placeholder != "" {
-		field.Placeholder(opts.Placeholder)
-	}
+func TextArea(value *ui.Signal[string], opts TextAreaOptions) ui.Element {
+	field := ui.TextArea(value)
+	field.Placeholder(opts.Placeholder)
 	if opts.MinHeight > 0 {
-		field.MinHeight(opts.MinHeight)
+		field.Style(s.MinHeight(opts.MinHeight))
 	}
 	if opts.MaxHeight > 0 {
-		field.MaxHeight(opts.MaxHeight)
+		field.Style(s.MaxHeight(opts.MaxHeight))
 	}
-	if opts.Disabled {
-		field.Disabled(true)
-	}
-	return field
-}
 
-// TextInputEditor places the native editor for value inside a custom frame.
-// While locked the editor edits a copy, keeping the real value untouched.
-func TextInputEditor(c *ui.Context, frame ui.Element, value *string, locked bool, base func(*ui.Context, *string) ui.Element) ui.Element {
-	if !locked {
-		return base(c, value)
-	}
-	shown := ui.Local(frame, "locked", func() string { return *value })
-	*shown = *value
-	in := base(c, shown)
-	*shown = *value
-	return in
+	return field.Element.Label(opts.Label).Disabled(opts.Disabled)
 }

@@ -118,6 +118,7 @@ type SeasonsArchivesMeta struct {
 	SeasonId    int    `json:"season_id"`
 	Total       int    `json:"total"` // 总数，和Page中的Total一致
 }
+
 type SeasonsArchivesPage struct {
 	PageNum  int
 	PageSize int

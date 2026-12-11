@@ -2,10 +2,12 @@ package bilibili
 
 import (
 	"fmt"
+	"strconv"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 // Native eye and chat icon paths.
@@ -22,45 +24,45 @@ var (
 
 // A painted outline leaves the cover flush with the card edge. A normal
 // Element.Border would inset the cover by its width and reveal a thin gap.
-func mediaOutline(e ui.Element, color ui.Color, radius, width float32) ui.Element {
+func mediaOutline(e ui.Element, color func() mygostyle.Color, radius, width float32) ui.Element {
 	return e.DrawOver(func(p *ui.Painter, r ui.Rect) {
-		p.Stroke(r, color, radius, width)
+		p.Border(r, ui.Untrack(color), width, radius)
 	})
 }
 
-func (s *State) mediaThumbnail(c *ui.Context, cover, length string, play, danmaku int) {
-	ui.Box(c).FillWidth().AspectRatio(style.MediaAspectRatio).Clip().Children(func() {
+func (s *State) mediaThumbnail(cover, length string, play, danmaku int) {
+	ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.AspectRatio(tokens.MediaAspectRatio), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
 		// The image and outer card share a radius, so dark covers cannot leave
 		// square pixels at the upper corners.
-		s.imageWithRadius(c, cover, 0, 0, false, style.RadiusMedia)
-		ui.Row(c).Absolute().Start(0).End(0).Bottom(0).
-			Padding(style.MediaOverlayPaddingY, style.MediaOverlayPaddingX).
-			Gap(style.SpaceSmall).AlignItems(ui.Center).Children(func() {
+		s.imageWithRadius(cover, 0, 0, false, tokens.RadiusMedia)
+		ui.Row().Style(
+			mygostyle.Position(mygostyle.Absolute),
+			mygostyle.InsetStart(0),
+			mygostyle.InsetEnd(0),
+			mygostyle.Bottom(0),
+			mygostyle.Padding(tokens.MediaOverlayPaddingY, tokens.MediaOverlayPaddingX),
+			mygostyle.Gap(tokens.SpaceSmall),
+		).Children(func() {
 			if play > 0 || danmaku > 0 {
-				ui.Row(c).Grow(1).Gap(style.SpaceSmall).AlignItems(ui.Center).Children(func() {
-					mediaStat(c, mediaEyeIcon, play)
-					mediaStat(c, mediaChatIcon, danmaku)
+				ui.Row().Style(mygostyle.Grow(1), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+					mediaStat(mediaEyeIcon, play)
+					mediaStat(mediaChatIcon, danmaku)
 				})
 			} else {
-				ui.Box(c).Grow(1)
+				ui.Spacer()
 			}
 			if length != "" {
-				ui.Text(c, length).Shrink(0).SingleLine().
-					FontSize(style.Font(c, style.MediaDurationFontSize)).
-					Padding(style.MediaDurationPaddingY, style.MediaDurationPaddingX).
-					Radius(style.RadiusChrome).
-					Background(ui.RGB(0, 0, 0).Alpha(style.MediaDurationOpacity)).
-					TextColor(ui.RGB(255, 255, 255))
+				ui.Text(length).Style(mygostyle.NoShrink(true), mygostyle.SingleLine(true), tokens.MediaDuration())
 			}
 		})
 	})
 }
 
-func mediaStat(c *ui.Context, icon *ui.SVG, count int) {
-	white := ui.RGB(255, 255, 255)
-	ui.Row(c).Gap(style.MediaStatGap).AlignItems(ui.Center).Children(func() {
-		ui.Icon(c, icon).Size(style.MediaStatIconSize, style.MediaStatIconSize).Shrink(0).TextColor(white)
-		ui.Text(c, mediaCount(count)).SingleLine().FontSize(style.Font(c, style.MediaStatFontSize)).TextColor(white)
+func mediaStat(icon *ui.SVG, count int) {
+	white := mygostyle.RGB(255, 255, 255)
+	ui.Row().Style(mygostyle.Gap(tokens.MediaStatGap)).Children(func() {
+		ui.Icon(icon).Style(mygostyle.Width(tokens.MediaStatIconSize), mygostyle.Height(tokens.MediaStatIconSize), mygostyle.NoShrink(true), mygostyle.TextColor(white))
+		ui.Text(mediaCount(count)).Style(mygostyle.SingleLine(true), mygostyle.FontSize(tokens.Font(tokens.MediaStatFontSize)), mygostyle.TextColor(white))
 	})
 }
 
@@ -68,5 +70,6 @@ func mediaCount(n int) string {
 	if n >= 10000 {
 		return fmt.Sprintf("%.1f万", float64(n)/10000)
 	}
-	return fmt.Sprint(n)
+
+	return strconv.Itoa(n)
 }

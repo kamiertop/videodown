@@ -253,6 +253,7 @@ type Arc struct {
 	TypeNameV2         string     `json:"type_name_v2"`
 	IsLessonVideo      int        `json:"is_lesson_video"`
 }
+
 type ArcRights struct {
 	Bp            int `json:"bp"`
 	Elec          int `json:"elec"`

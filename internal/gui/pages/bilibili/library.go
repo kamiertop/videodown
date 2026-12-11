@@ -5,13 +5,14 @@ import (
 	"strings"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	biliapi "github.com/kamiertop/videodown/bilibili/api"
 	"github.com/kamiertop/videodown/bilibili/model"
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/icons"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 const historyPageSize = 50
@@ -27,8 +28,8 @@ type historyState struct {
 	query         string
 	searchPending bool
 	mutating      bool
-	clearOpen     bool
-	actionError   string
+	clearOpen     *ui.Signal[bool]
+	actionError   *ui.Signal[string]
 }
 
 func (s *State) loadDownloadHistory(more bool) {
@@ -36,9 +37,9 @@ func (s *State) loadDownloadHistory(more bool) {
 		return
 	}
 	api := s.api
-	query := strings.TrimSpace(*s.search("history"))
+	query := strings.TrimSpace(s.search("history").Peek())
 	if more {
-		if s.history.page.Loading || s.history.more.Loading || s.history.searchPending || !s.history.page.Data.HasMore {
+		if !s.canLoadMoreHistory() {
 			return
 		}
 		offset := len(s.history.page.Data.Items)
@@ -48,7 +49,11 @@ func (s *State) loadDownloadHistory(more bool) {
 			s.history.page.Data.Items = appendUnique(s.history.page.Data.Items, page.Items, historyItemKey)
 			s.history.page.Data.Total, s.history.page.Data.HasMore = page.Total, page.HasMore && len(page.Items) > 0
 		})
+
 		return
+	}
+	if query != s.history.query {
+		s.history.page.Data = biliapi.HistoryPage{}
 	}
 	s.history.query = query
 	s.history.searchPending = false
@@ -60,13 +65,19 @@ func (s *State) loadDownloadHistory(more bool) {
 	}, nil)
 }
 
+func (s *State) canLoadMoreHistory() bool {
+	return !s.history.mutating && !s.history.searchPending && !s.history.page.Loading &&
+		!s.history.more.Loading && s.history.page.Error == "" && s.history.page.Data.HasMore &&
+		strings.TrimSpace(s.search("history").Peek()) == s.history.query
+}
+
 // Reject old pages immediately; wait for a pause in typing before querying SQLite.
 func (s *State) scheduleHistorySearch() {
-	query := strings.TrimSpace(*s.search("history"))
-	if s.history.query == query {
+	query := strings.TrimSpace(s.search("history").Peek())
+	if s.history.query == query && !s.history.searchPending || s.history.mutating || s.api == nil {
 		return
 	}
-	s.history.query, s.history.searchPending = query, true
+	s.history.searchPending = true
 	s.history.page.seq++
 	s.history.page.Loading = false
 	s.history.more.seq++
@@ -89,7 +100,7 @@ func (s *State) changeHistory(work func() error) {
 		return
 	}
 	s.history.mutating = true
-	s.history.actionError = ""
+	s.history.actionError.Set("")
 	s.history.page.seq++
 	s.history.page.Loading = false
 	s.history.more.seq++
@@ -101,13 +112,14 @@ func (s *State) changeHistory(work func() error) {
 		}
 		s.history.mutating = false
 		if err != nil {
-			s.history.actionError = err.Error()
-			if s.history.searchPending {
+			s.history.actionError.Set(err.Error())
+			if s.history.searchPending || strings.TrimSpace(s.search("history").Peek()) != s.history.query {
 				s.loadDownloadHistory(false)
 			}
+
 			return
 		}
-		s.history.clearOpen = false
+		s.history.clearOpen.Set(false)
 		s.loadDownloadHistory(false)
 	})
 }
@@ -119,7 +131,7 @@ func (s *State) reportActionError(message string) {
 		s.runtime.Notify(message, true)
 		return
 	}
-	s.history.actionError = message
+	s.history.actionError.Set(message)
 }
 
 // openHistoryFile 打开下载文件或其所在目录；文件被移动或删除时弹出提示，
@@ -137,7 +149,7 @@ func (s *State) openHistoryFile(path string, directory bool) {
 		return
 	}
 	epoch := s.epoch
-	s.history.actionError = ""
+	s.history.actionError.Set("")
 	s.runtime.Run(func() error { return action(path) }, func(err error) {
 		if s.stopped || s.epoch != epoch {
 			return
@@ -148,54 +160,60 @@ func (s *State) openHistoryFile(path string, directory bool) {
 	})
 }
 
-func (s *State) downloadHistory(c *ui.Context) {
-	s.scheduleHistorySearch()
-	k := c.Theme()
-	panel(c.Key("toolbar"), "历史工具栏", func() {
-		ui.Row(c).FillWidth().Height(style.LibraryHeaderHeight).Padding(style.SpaceSmall, style.SpaceMedium).
-			Gap(style.SpaceSmall).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, fmt.Sprintf("下载历史 · %d", s.history.page.Data.Total)).FontWeight(style.WeightSemibold).Shrink(0)
-			textInput(c.Key("search"), s.search("history"), "搜索下载历史", "搜索标题、UP 主或 BV 号", func() { s.loadDownloadHistory(false) }, true).Grow(1).MinWidth(0)
-			button(c.Key("refresh"), "刷新", components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must("refresh-cw"), Loading: s.history.page.Loading, Disabled: s.history.mutating || s.api == nil}).OnClick(func() { s.loadDownloadHistory(false) })
-			button(c.Key("clear"), "清空", components.ButtonOptions{Variant: components.ButtonGhost, Icon: icons.Must("trash-2"), Disabled: s.history.mutating || s.history.page.Data.Total == 0 || s.api == nil}).OnClick(func() { s.history.clearOpen = true })
+func (s *State) watchHistorySearch() {
+	search := s.search("history")
+	ui.Watch(func() string { return strings.TrimSpace(search.Get()) }, func(_, _ string) { s.scheduleHistorySearch() })
+}
+
+func (s *State) downloadHistory() {
+	if s.history.clearOpen == nil {
+		s.history.clearOpen = ui.NewSignal(false)
+	}
+
+	panel("历史工具栏", func() {
+		ui.Row().Style(tokens.LibraryHeader).Children(func() {
+			ui.Textf("下载历史 · %d", s.history.page.Data.Total).Style(mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)), mygostyle.NoShrink(true))
+			textInput(s.search("history"), "搜索下载历史", "搜索标题、UP 主或 BV 号", func() { s.loadDownloadHistory(false) }, true).Style(tokens.FlexFillX)
+			button("刷新", components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must("refresh-cw"), Loading: s.history.page.Loading, Disabled: s.history.mutating || s.api == nil}).OnClick(func() { s.loadDownloadHistory(false) })
+			button("清空", components.ButtonOptions{Variant: components.ButtonGhost, Icon: icons.Must("trash-2"), Disabled: s.history.mutating || s.history.page.Data.Total == 0 || s.api == nil}).OnClick(func() { s.history.clearOpen.Set(true) })
 		})
 	})
-	s.errorRow(c, s.history.actionError, nil)
+	ui.DynamicOn(s.history.actionError.Get, func(message string) { s.errorRow(message, nil) })
 	if s.history.page.Loading || s.history.searchPending {
-		ui.Text(c, "正在加载下载历史").FontSize(style.Font(c, style.FontMeta)).TextColor(k.TextMuted)
+		ui.Text("正在加载下载历史").Style(tokens.Metadata())
 	}
 	if s.history.page.Error != "" {
-		s.errorRow(c, s.history.page.Error, func() { s.loadDownloadHistory(false) })
+		s.errorRow(s.history.page.Error, func() { s.loadDownloadHistory(false) })
 	}
-	components.ScrollArea(c.Key("history-scroll"), s.scroll("download-history-items"), components.ScrollAreaOptions{}, func() {
-		ui.Column(c).FillWidth().Padding(0, style.ScrollbarGutter, style.SpaceMedium, 0).Gap(style.SpaceSmall).Children(func() {
+	components.ScrollArea(s.scroll("download-history-items"), components.ScrollAreaOptions{}, func() {
+		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 			if len(s.history.page.Data.Items) == 0 && !s.history.page.Loading && !s.history.searchPending && s.history.page.Error == "" {
 				message := "暂无下载历史"
 				if s.history.query != "" {
 					message = "没有匹配的下载历史"
 				}
-				empty(c, message, "history")
+				empty(message, "history")
 			}
 			for _, item := range s.history.page.Data.Items {
-				s.downloadHistoryCard(c.Key(historyItemKey(item)), item)
+				s.downloadHistoryCard(item)
 			}
 			if s.history.more.Loading {
-				caption(c, "正在加载更多")
+				caption("正在加载更多")
 			}
-			s.errorRow(c, s.history.more.Error, func() { s.loadDownloadHistory(true) })
-			if s.history.page.Data.HasMore && !s.history.more.Loading && s.history.more.Error == "" && s.autoPageFallback("download-history", "download-history-items") {
-				button(c.Key("more"), "加载更多", components.ButtonOptions{Variant: components.ButtonOutline, Disabled: s.history.page.Loading || s.history.mutating || s.history.searchPending}).OnClick(func() { s.continueAutoPage("download-history", func() { s.loadDownloadHistory(true) }) })
+			s.errorRow(s.history.more.Error, func() { s.loadDownloadHistory(true) })
+			if s.canLoadMoreHistory() && s.history.more.Error == "" && s.autoPageFallback("download-history", "download-history-items") {
+				button("加载更多", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() { s.continueAutoPage("download-history", func() { s.loadDownloadHistory(true) }) })
 			}
 		})
-	}).Label("下载历史列表").Grow(1).MinHeight(0).MinWidth(0)
+	}).Key("history-scroll").Label("下载历史列表").Style(tokens.FlexFill)
 	s.maybeAutoPage("download-history", "download-history-items", func() bool {
-		return s.section == "history" && !s.history.page.Loading && !s.history.more.Loading && !s.history.mutating && !s.history.searchPending && s.history.page.Error == "" && s.history.more.Error == "" && s.history.page.Data.HasMore
+		return s.section == "history" && s.canLoadMoreHistory() && s.history.more.Error == ""
 	}, func() { s.loadDownloadHistory(true) })
-	components.Dialog(c.Key("clear-dialog"), &s.history.clearOpen, components.DialogOptions{Title: "清空下载历史", Description: "清空所有下载记录？本地文件会保留。", KeepOnEscape: s.history.mutating, KeepOnBackdrop: true, HideClose: s.history.mutating}, func() {
-		s.errorRow(c, s.history.actionError, nil)
-		ui.Row(c).FillWidth().Gap(style.SpaceSmall).Justify(ui.End).Children(func() {
-			button(c.Key("cancel"), "取消", components.ButtonOptions{Variant: components.ButtonOutline, Disabled: s.history.mutating}).OnClick(func() { s.history.clearOpen = false })
-			button(c.Key("confirm"), "确认清空", components.ButtonOptions{Variant: components.ButtonDanger, Loading: s.history.mutating}).OnClick(func() {
+	components.Dialog(s.history.clearOpen, components.DialogOptions{Title: "清空下载历史", Description: "清空所有下载记录？本地文件会保留。", KeepOnEscape: s.history.mutating, KeepOnBackdrop: true, HideClose: s.history.mutating}, func() {
+		ui.DynamicOn(s.history.actionError.Get, func(message string) { s.errorRow(message, nil) })
+		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Justify(mygostyle.End)).Children(func() {
+			button("取消", components.ButtonOptions{Variant: components.ButtonOutline, Disabled: s.history.mutating}).OnClick(func() { s.history.clearOpen.Set(false) })
+			button("确认清空", components.ButtonOptions{Variant: components.ButtonDanger, Loading: s.history.mutating}).OnClick(func() {
 				if s.api != nil {
 					s.changeHistory(s.api.ClearDownloadHistory)
 				}
@@ -204,28 +222,27 @@ func (s *State) downloadHistory(c *ui.Context) {
 	})
 }
 
-func (s *State) downloadHistoryCard(c *ui.Context, item model.DownloadHistoryItem) {
-	k := c.Theme()
-	panel(c, "下载记录："+item.Title, func() {
-		ui.Row(c).FillWidth().Padding(style.DownloadCardPadding).Gap(style.SpaceMedium).AlignItems(ui.Start).Children(func() {
-			ui.Box(c.Key("cover")).Size(style.DownloadCoverWidth, style.DownloadCoverHeight).Clip().Radius(style.RadiusMedia).Children(func() {
-				s.imageWithRadius(c, item.Cover, style.DownloadCoverWidth, style.DownloadCoverHeight, false, style.RadiusMedia)
+func (s *State) downloadHistoryCard(item model.DownloadHistoryItem) {
+	panel("下载记录："+item.Title, func() {
+		ui.Row().Style(tokens.DownloadCard).Children(func() {
+			ui.Box().Key("cover").Style(mygostyle.Width(tokens.DownloadCoverWidth), mygostyle.Height(tokens.DownloadCoverHeight), mygostyle.Overflow(mygostyle.Clip), mygostyle.Radius(tokens.RadiusMedia)).Children(func() {
+				s.imageWithRadius(item.Cover, tokens.DownloadCoverWidth, tokens.DownloadCoverHeight, false, tokens.RadiusMedia)
 				badge := duration(item.Duration)
 				if item.DownloadKind == "audio" {
 					badge = "音频"
 				} else if item.DownloadKind == "cover" || item.Cid < 0 {
 					badge = "封面"
 				}
-				ui.Text(c, badge).Absolute().End(4).Bottom(4).Padding(1, 4).Radius(style.RadiusChrome).FontSize(style.Font(c, style.FontMeta)).Background(ui.RGB(0, 0, 0).Alpha(style.MediaDurationOpacity)).TextColor(ui.RGB(255, 255, 255))
+				ui.Text(badge).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.InsetEnd(4), mygostyle.Bottom(4), mygostyle.Padding(1, 4), mygostyle.Radius(tokens.RadiusChrome), mygostyle.FontSize(tokens.Font(tokens.FontMeta)), mygostyle.Background(mygostyle.RGB(0, 0, 0).Alpha(tokens.MediaDurationOpacity)), mygostyle.TextColor(mygostyle.RGB(255, 255, 255)))
 			})
-			ui.Column(c.Key("details")).Grow(1).MinWidth(0).Gap(style.DownloadCardGap).Children(func() {
-				ui.Row(c.Key("heading")).FillWidth().Gap(style.SpaceSmall).AlignItems(ui.Start).Children(func() {
-					ui.Text(c, item.Title).Grow(1).MinWidth(0).MaxLines(2).FontWeight(style.WeightSemibold)
+			ui.Column().Key("details").Style(tokens.FlexFillX, mygostyle.Gap(tokens.DownloadCardGap)).Children(func() {
+				ui.Row().Key("heading").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Align(mygostyle.Start)).Children(func() {
+					ui.Text(item.Title).Style(tokens.FlexFillX, mygostyle.MaxLines(2), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 
-					ui.Row(c.Key("actions")).Gap(style.SpaceSmall).Children(func() {
-						downloadCardButton(c.Key("open"), "本地打开", components.ButtonOptions{Variant: components.ButtonPrimary, Icon: icons.Must("play"), Disabled: item.Path == "" || s.runtime.OpenFile == nil}).OnClick(func() { s.openHistoryFile(item.Path, false) })
-						downloadCardButton(c.Key("location"), "打开目录", components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must("folder"), Disabled: item.Path == "" || s.runtime.OpenLocation == nil}).OnClick(func() { s.openHistoryFile(item.Path, true) })
-						downloadCardButton(c.Key("delete"), "删除记录", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: s.history.mutating || s.api == nil}).OnClick(func() {
+					ui.Row().Key("actions").Style(mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+						components.CompactDownloadButton("本地打开", components.ButtonOptions{Variant: components.ButtonPrimary, Icon: icons.Must("play"), Disabled: item.Path == "" || s.runtime.OpenFile == nil}).OnClick(func() { s.openHistoryFile(item.Path, false) })
+						components.CompactDownloadButton("打开目录", components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must("folder"), Disabled: item.Path == "" || s.runtime.OpenLocation == nil}).OnClick(func() { s.openHistoryFile(item.Path, true) })
+						components.CompactDownloadButton("删除记录", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: s.history.mutating || s.api == nil}).OnClick(func() {
 							api := s.api
 							s.changeHistory(func() error { return api.DeleteDownloadHistory(item.Cid, item.DownloadKind) })
 						})
@@ -236,8 +253,8 @@ func (s *State) downloadHistoryCard(c *ui.Context, item model.DownloadHistoryIte
 					meta = append(meta, item.UpperName)
 				}
 				meta = append(meta, "下载于 "+historyDownloadedAt(item.Downloaded))
-				ui.Text(c, strings.Join(meta, " · ")).FillWidth().MaxLines(1).FontSize(style.Font(c, style.FontMeta)).TextColor(k.TextMuted)
-				ui.Text(c, item.Path).FillWidth().MaxLines(1).FontSize(style.Font(c, style.FontMeta)).TextColor(k.TextMuted)
+				ui.Text(strings.Join(meta, " · ")).Style(mygostyle.Width(mygostyle.Fill), tokens.MutedMeta())
+				ui.Text(item.Path).Style(mygostyle.Width(mygostyle.Fill), tokens.MutedMeta())
 			})
 		})
 	})
@@ -249,6 +266,7 @@ func historyDownloadedAt(raw string) string {
 		if raw == "" {
 			return "未知时间"
 		}
+
 		return raw
 	}
 

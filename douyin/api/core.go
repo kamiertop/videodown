@@ -28,7 +28,7 @@ type Douyin struct {
 }
 
 func New(log *logger.Logger, store *storage.Store) *Douyin {
-	var client = req.C().
+	client := req.C().
 		EnableAutoDecompress().
 		SetTimeout(20*time.Second).
 		SetCommonRetryCount(2).

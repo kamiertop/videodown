@@ -5,7 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	bilidownload "github.com/kamiertop/videodown/bilibili/download"
+	"github.com/egoist/mygo/ui"
+
 	"github.com/kamiertop/videodown/bilibili/model"
 	"github.com/kamiertop/videodown/internal/gui/imagecache"
 	"github.com/kamiertop/videodown/internal/gui/navigation"
@@ -20,20 +21,21 @@ const followsScrollKey = "up-follows"
 // clearPrivateData 退出登录后整块丢弃各板块状态：子结构直接整体重建，
 // 页签（library.tab、author.tab）保留，导航同步时会校正。
 func (s *State) clearPrivateData() {
-	s.history = historyState{}
+	s.history = historyState{clearOpen: ui.NewSignal(false), actionError: ui.NewSignal("")}
 	s.follows = followsState{}
 	s.author = authorState{tab: s.author.tab}
 	s.library = libraryState{tab: s.library.tab}
-	s.dynamic = dynamicState{picked: make(map[string]bool)}
-	s.play = playState{picked: make(map[string]*bool)}
+	s.dynamic = dynamicState{picked: resetSelection(s.dynamic.picked)}
+	s.play = playState{picked: resetSelection(s.play.picked)}
 	s.stage = stageState{keys: make(map[string]bool), sourceNames: make(map[string]string)}
-	s.queue = queueState{resolves: make(map[string]*queueResolve), progress: make(map[string]bilidownload.Progress), extraBusy: make(map[string]string), requested: make(map[string]bool)}
+	s.queue = queueState{resolves: make(map[string]*queueResolve), progress: make(map[string]*ui.Signal[stagedProgress]), extraBusy: make(map[string]string), requested: make(map[string]bool)}
 	s.manual = manualState{}
 	s.batches = batchState{}
 	s.autoPages = make(map[string]*autoPageState)
-	s.selected = make(map[string]*bool)
+	s.selected = resetSelection(s.selected)
 	s.images = make(imagecache.Cache)
 }
+
 func (s *State) loadFollows(more bool) {
 	if s.follows.list.Loading || !s.auth.loggedIn {
 		return
@@ -56,6 +58,7 @@ func (s *State) loadFollows(more bool) {
 		if err == nil && more {
 			d.List = mergeFollowPages(old.List, d.List)
 		}
+
 		return d, err
 	}, func(model.FollowData) { s.follows.page = page })
 }
@@ -75,8 +78,10 @@ func mergeFollowPages(oldItems, page []model.FollowDataList) []model.FollowDataL
 			seen[v.Mid] = true
 		}
 	}
+
 	return items
 }
+
 func (s *State) findAuthor(raw string, navigate func(string)) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" || !s.auth.loggedIn {
@@ -106,7 +111,7 @@ func (s *State) findAuthor(raw string, navigate func(string)) {
 	s.author.selectedSeries = 0
 	s.author.uploadsPage = 0
 	s.author.listPage = 0
-	s.selected = make(map[string]*bool)
+	s.selected = resetSelection(s.selected)
 	load(s, &s.author.info, func() (model.UserInfoData, error) { return s.api.Info(raw) }, func(profile model.UserInfoData) {
 		s.loadUploads(1, false)
 		if navigate != nil && s.activePath == origin && s.routeSeq == routeSeq && profile.Mid > 0 {
@@ -114,6 +119,7 @@ func (s *State) findAuthor(raw string, navigate func(string)) {
 		}
 	})
 }
+
 func (s *State) loadUploads(page int, more bool) {
 	if s.author.uploads.Loading || s.author.info.Data.Mid == 0 {
 		return
@@ -131,6 +137,7 @@ func (s *State) loadUploads(page int, more bool) {
 		s.author.uploadsPage = page
 	})
 }
+
 func (s *State) loadAuthorLists(page int, more bool) {
 	if s.author.lists.Loading || s.author.info.Data.Mid == 0 {
 		return
@@ -150,7 +157,7 @@ func (s *State) loadAuthorLists(page int, more bool) {
 		s.author.seriesVideos.Loading = false
 		s.author.seriesVideos.Loaded = false
 		s.author.seriesVideos.Data = model.SeriesArchivesData{}
-		s.selected = make(map[string]*bool)
+		s.selected = resetSelection(s.selected)
 	}
 	mid := strconv.FormatUint(s.author.info.Data.Mid, 10)
 	previous := s.author.lists.Data.ItemsLists
@@ -176,6 +183,7 @@ func (s *State) loadAuthorLists(page int, more bool) {
 		}
 	})
 }
+
 func (s *State) loadSeason(id, page int, more bool) {
 	if id == s.author.selectedSeason && s.author.seasonVideos.Loading {
 		return
@@ -188,7 +196,7 @@ func (s *State) loadSeason(id, page int, more bool) {
 		s.author.selectedSeason = id
 		s.author.seasonPage = 0
 		s.author.selectedSeries = 0
-		s.selected = make(map[string]*bool)
+		s.selected = resetSelection(s.selected)
 	}
 	previous := s.author.seasonVideos.Data.Archives
 	load(s,
@@ -216,7 +224,7 @@ func (s *State) loadSeries(id, page int, more bool) {
 		s.author.selectedSeries = id
 		s.author.seriesPage = 0
 		s.author.selectedSeason = 0
-		s.selected = make(map[string]*bool)
+		s.selected = resetSelection(s.selected)
 	}
 	previous := s.author.seriesVideos.Data.Archives
 	load(
@@ -233,6 +241,7 @@ func (s *State) loadSeries(id, page int, more bool) {
 		},
 	)
 }
+
 func (s *State) ensureLibrary() {
 	if s.library.tab == "collection" {
 		if !s.library.collections.Loaded && !s.library.collections.Loading && s.library.collections.Error == "" {
@@ -242,6 +251,7 @@ func (s *State) ensureLibrary() {
 		s.loadFavorites()
 	}
 }
+
 func (s *State) loadFavorites() {
 	if !s.auth.loggedIn || s.library.folders.Loading {
 		return
@@ -253,6 +263,7 @@ func (s *State) loadFavorites() {
 			s.library.folderDetail.seq++
 			s.library.folderDetail.Loading = false
 			s.library.folderDetail.Data = model.FavoriteData{}
+
 			return
 		}
 		found := false
@@ -268,6 +279,7 @@ func (s *State) loadFavorites() {
 		s.loadFavorite(id, 1, false)
 	})
 }
+
 func (s *State) loadFavorite(id int64, page int, more bool) {
 	if id == s.library.folderID && s.library.folderDetail.Loading && more {
 		return
@@ -279,7 +291,7 @@ func (s *State) loadFavorite(id int64, page int, more bool) {
 		s.library.folderPage = 0
 		s.library.folderDetail.Data = model.FavoriteData{}
 		s.library.folderDetail.Loaded = false
-		s.selected = make(map[string]*bool)
+		s.selected = resetSelection(s.selected)
 	}
 	previous := s.library.folderDetail.Data.Medias
 	load(s, &s.library.folderDetail, func() (model.FavoriteData, error) { return s.api.Favorites(int(id), page, pageSize) }, func(data model.FavoriteData) {
@@ -290,6 +302,7 @@ func (s *State) loadFavorite(id int64, page int, more bool) {
 		s.library.folderPage = page
 	})
 }
+
 func (s *State) loadCollections(page int, more bool) {
 	if !s.auth.loggedIn || s.library.collections.Loading {
 		return
@@ -312,6 +325,7 @@ func (s *State) loadCollections(page int, more bool) {
 			s.library.collectionDetail.seq++
 			s.library.collectionDetail.Loading = false
 			s.library.collectionDetail.Data = model.CollectionItemData{}
+
 			return
 		}
 		found := false
@@ -327,6 +341,7 @@ func (s *State) loadCollections(page int, more bool) {
 		s.loadCollection(id, 1, false)
 	})
 }
+
 func (s *State) loadCollection(id, page int, more bool) {
 	if id == s.library.collectionID && s.library.collectionDetail.Loading && more {
 		return
@@ -338,7 +353,7 @@ func (s *State) loadCollection(id, page int, more bool) {
 		s.library.collectionDetailPage = 0
 		s.library.collectionDetail.Data = model.CollectionItemData{}
 		s.library.collectionDetail.Loaded = false
-		s.selected = make(map[string]*bool)
+		s.selected = resetSelection(s.selected)
 	}
 	previous := s.library.collectionDetail.Data.Medias
 	load(s, &s.library.collectionDetail, func() (model.CollectionItemData, error) {
@@ -365,6 +380,7 @@ func (s *State) ensureAuthor(mid uint64) {
 	}
 	s.findAuthor(target, nil)
 }
+
 func (s *State) collectionTotal() int {
 	if s.library.collectionDetail.Data.Info.MediaCount > 0 {
 		return s.library.collectionDetail.Data.Info.MediaCount
@@ -374,6 +390,7 @@ func (s *State) collectionTotal() int {
 			return item.MediaCount
 		}
 	}
+
 	return 0
 }
 
@@ -389,5 +406,6 @@ func appendUnique[T any, K comparable](previous, next []T, key func(T) K) []T {
 			}
 		}
 	}
+
 	return result
 }

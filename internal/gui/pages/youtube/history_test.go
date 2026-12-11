@@ -7,10 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 	"github.com/kamiertop/videodown/internal/storage"
 	yt "github.com/kamiertop/videodown/youtube"
 )
@@ -25,11 +26,11 @@ func TestHistoryRowsAlignAndShowPaths(t *testing.T) {
 		var opened, played string
 		s.runtime.OpenFile = func(path string) error { played = path; return nil }
 		s.runtime.OpenLocation = func(path string) error { opened = path; return nil }
-		scroll := &ui.ScrollState{}
-		test := ui.NewTester(func(c *ui.Context) {
-			style.UseTheme(c)
-			s.Layout(c, "/youtube/history", func(string) {}, func() { s.Form(c, "/youtube/history", scroll) })
-		}, width, 600)
+		scroll := ui.NewScrollState()
+		test := ui.NewTester(func() {
+			tokens.UseTheme()
+			s.Layout(func() string { return "/youtube/history" }, func(string) {}, func() { s.Form("/youtube/history", scroll) })
+		}, float32(width), 600)
 		test.Frame()
 		var previousRow, previousButton, previousTitle ui.Rect
 		for i, item := range s.history {
@@ -101,10 +102,10 @@ func TestHistorySearchAndClear(t *testing.T) {
 		{ID: "AbC123", Title: "旅行视频", Author: "Alice", Path: "/download/travel.mp4"},
 		{ID: "xyz456", Title: "音乐现场", Author: "Bob", Path: "/download/music.mkv"},
 	}
-	scroll := &ui.ScrollState{}
-	test := ui.NewTester(func(c *ui.Context) {
-		style.UseTheme(c)
-		s.historyPage(c, scroll)
+	scroll := ui.NewScrollState()
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
+		s.historyPage(scroll)
 	}, 760, 600)
 	test.Frame()
 	if err := test.Click("搜索 YouTube 下载历史"); err != nil {
@@ -116,13 +117,13 @@ func TestHistorySearchAndClear(t *testing.T) {
 		t.Fatal("typing did not filter history")
 	}
 	for _, query := range []string{" ALICE ", "abc123", "TRAVEL.MP4"} {
-		s.historySearch = query
+		s.historyQuery.Set(query)
 		test.Frame()
 		if !test.HasText("旅行视频") || test.HasText("音乐现场") {
 			t.Fatalf("search failed for %q", query)
 		}
 	}
-	s.historySearch = "不存在"
+	s.historyQuery.Set("不存在")
 	test.Frame()
 	if !test.HasText("没有匹配的下载历史") || test.HasText("旅行视频") {
 		t.Fatal("missing search empty state")
@@ -133,6 +134,43 @@ func TestHistorySearchAndClear(t *testing.T) {
 	test.Frame()
 	if !test.HasText("旅行视频") || !test.HasText("音乐现场") || !test.HasText("下载历史 · 2") || len(s.history) != 2 {
 		t.Fatal("clearing search did not restore history")
+	}
+}
+
+func TestHistorySearchDebouncesEdits(t *testing.T) {
+	s := NewState()
+	s.history = []yt.History{{Title: "旅行视频"}, {Title: "音乐现场"}}
+	var callbacks []func()
+	s.runtime.After = func(delay time.Duration, fn func()) func() {
+		if delay != 300*time.Millisecond {
+			t.Fatalf("search delay = %v", delay)
+		}
+		callbacks = append(callbacks, fn)
+		return func() {}
+	}
+	scroll := ui.NewScrollState()
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
+		s.historyPage(scroll)
+	}, 760, 600)
+	t.Cleanup(test.Close)
+
+	s.historyQuery.Set("旅行")
+	test.Frame()
+	s.historyQuery.Set("音乐")
+	test.Frame()
+	if len(callbacks) != 2 || !test.HasText("下载历史 · 2") {
+		t.Fatal("typing filtered before the delay or failed to schedule both edits")
+	}
+	callbacks[0]()
+	test.Frame()
+	if !test.HasText("下载历史 · 2") {
+		t.Fatal("superseded search changed the results")
+	}
+	callbacks[1]()
+	test.Frame()
+	if !test.HasText("音乐现场") || test.HasText("旅行视频") {
+		t.Fatal("latest search did not apply")
 	}
 }
 
@@ -149,10 +187,10 @@ func TestHistoryOpenFailureShowsMessage(t *testing.T) {
 			toasts = append(toasts, message)
 		}
 	}
-	scroll := &ui.ScrollState{}
-	test := ui.NewTester(func(c *ui.Context) {
-		style.UseTheme(c)
-		s.Layout(c, "/youtube/history", func(string) {}, func() { s.Form(c, "/youtube/history", scroll) })
+	scroll := ui.NewScrollState()
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
+		s.Layout(func() string { return "/youtube/history" }, func(string) {}, func() { s.Form("/youtube/history", scroll) })
 	}, 1200, 600)
 	test.Frame()
 	if err := test.Click("打开视频：/download/moved/video.mp4"); err != nil {
@@ -186,10 +224,10 @@ func TestHistoryOpenFailureInlineFallback(t *testing.T) {
 	s := NewState()
 	s.history = []yt.History{{ID: "gone2", Title: "被移动的视频", Path: "/download/moved/video.mp4"}}
 	s.runtime.OpenFile = func(string) error { return errors.New("文件不存在") }
-	scroll := &ui.ScrollState{}
-	test := ui.NewTester(func(c *ui.Context) {
-		style.UseTheme(c)
-		s.Layout(c, "/youtube/history", func(string) {}, func() { s.Form(c, "/youtube/history", scroll) })
+	scroll := ui.NewScrollState()
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
+		s.Layout(func() string { return "/youtube/history" }, func(string) {}, func() { s.Form("/youtube/history", scroll) })
 	}, 1200, 600)
 	test.Frame()
 	if err := test.Click("打开视频：/download/moved/video.mp4"); err != nil {
@@ -224,10 +262,10 @@ func TestHistoryDeleteRecord(t *testing.T) {
 	s := NewState()
 	s.api = api
 	s.runtime.Run = func(work func() error, done func(error)) { done(work()) }
-	scroll := &ui.ScrollState{}
-	test := ui.NewTester(func(c *ui.Context) {
-		style.UseTheme(c)
-		s.Layout(c, "/youtube/history", func(string) {}, func() { s.Form(c, "/youtube/history", scroll) })
+	scroll := ui.NewScrollState()
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
+		s.Layout(func() string { return "/youtube/history" }, func(string) {}, func() { s.Form("/youtube/history", scroll) })
 	}, 1200, 600)
 	// 模拟历史加载完成。
 	s.mergeHistory([]yt.History{
@@ -253,5 +291,36 @@ func TestHistoryDeleteRecord(t *testing.T) {
 	rows, err := api.History()
 	if err != nil || len(rows) != 2 || rows[0].Kind == "cover" || rows[1].Kind == "cover" {
 		t.Fatalf("store rows after delete: %v (err=%v)", rows, err)
+	}
+}
+
+func TestHistoryKeepsUnchangedRowsMounted(t *testing.T) {
+	state := NewState()
+	saved := yt.History{ID: "one", Title: "已有视频", Path: "/downloads/one.mp4"}
+	state.history = []yt.History{saved}
+	test := ui.NewTester(func() { state.historyPage(ui.NewScrollState()) }, 900, 600)
+	t.Cleanup(test.Close)
+	test.Frame()
+	buttonID := func() uint64 {
+		t.Helper()
+		for _, node := range test.Access().Nodes {
+			if node.Label == "打开视频："+saved.Path {
+				return node.ID
+			}
+		}
+		t.Fatal("missing history row")
+
+		return 0
+	}
+	before := buttonID()
+	state.mergeHistory([]yt.History{{ID: "two", Title: "新视频", Path: "/downloads/two.mp4"}})
+	test.Frame()
+	if !test.HasText("新视频") || buttonID() != before {
+		t.Fatal("the history update replaced an unchanged row or omitted the new record")
+	}
+	state.historyQuery.Set("已有")
+	test.Frame()
+	if test.HasText("新视频") || buttonID() != before {
+		t.Fatal("filtering replaced the matching row or kept a nonmatching record")
 	}
 }

@@ -68,10 +68,13 @@ func (s *Service) DownloadCover(ctx context.Context, video Video) (_ string, err
 	}
 	published = true
 
-	payload, _ := json.Marshal(History{
+	payload, err := json.Marshal(History{
 		Kind: "cover", ID: id, Title: video.Title, Author: video.Author,
 		Path: path, Downloaded: time.Now().UTC().Format(time.RFC3339),
 	})
+	if err != nil {
+		return path, fmt.Errorf("封面已保存，但历史记录编码失败: %w", err)
+	}
 	if err = s.store.SaveHistory("youtube:downloaded:"+id+":cover", string(payload)); err != nil {
 		return path, fmt.Errorf("封面已保存，但历史记录写入失败: %w", err)
 	}
@@ -116,5 +119,6 @@ func (s *Service) readCover(ctx context.Context, rawURL string) (_ []byte, _ str
 	default:
 		return nil, "", errors.New("YouTube 返回了无法保存的封面格式")
 	}
+
 	return data, ext, nil
 }

@@ -6,8 +6,9 @@ import "errors"
 
 type Preferences interface {
 	CloseToTray() (enabled, configured bool, err error)
-	SetCloseToTray(bool) error
+	SetCloseToTray(enabled bool) error
 }
+
 type Action int
 
 const (
@@ -40,8 +41,10 @@ func New(preferences Preferences) *Controller {
 			c.CloseToTray, c.Configured = enabled, configured
 		}
 	}
+
 	return c
 }
+
 func (c *Controller) OnClose(tray bool, active int) Action {
 	if c.Saving {
 		return Wait
@@ -55,8 +58,10 @@ func (c *Controller) OnClose(tray bool, active int) Action {
 	if active > 0 {
 		return ConfirmTasks
 	}
+
 	return Exit
 }
+
 func (c *Controller) OnQuitRequest(active int) Action {
 	if c.Saving {
 		return Wait
@@ -64,8 +69,10 @@ func (c *Controller) OnQuitRequest(active int) Action {
 	if active > 0 {
 		return ConfirmTasks
 	}
+
 	return Exit
 }
+
 func (c *Controller) Show(action Action, active int) {
 	if !c.Open || c.Prompt != action {
 		c.Remember = false
@@ -78,8 +85,10 @@ func (c *Controller) WritePreference(value bool) error {
 	if c.preferences == nil {
 		return errors.New("配置存储尚未初始化")
 	}
+
 	return c.preferences.SetCloseToTray(value)
 }
+
 func (c *Controller) Saved(value bool, err error) {
 	c.Saving = false
 	if err != nil {

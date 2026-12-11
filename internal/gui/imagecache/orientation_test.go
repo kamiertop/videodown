@@ -36,8 +36,9 @@ func orientedJPEG(t *testing.T, orientation uint16, order binary.ByteOrder) []by
 	order.PutUint32(tiff[14:], 1)
 	order.PutUint16(tiff[18:], orientation)
 	segment := append([]byte("Exif\x00\x00"), tiff...)
-	result := []byte{0xff, 0xd8, 0xff, 0xe1, 0, byte(len(segment) + 2)}
+	result := []byte{0xff, 0xd8, 0xff, 0xe1, 0, byte((len(segment) + 2) & 0xff)}
 	result = append(result, segment...)
+
 	return append(result, buf.Bytes()[2:]...)
 }
 
@@ -70,7 +71,7 @@ func TestLoadThumbnailKeepsDirectionAndSizeBound(t *testing.T) {
 	data := orientedJPEG(t, 6, binary.LittleEndian)
 	previous := imageClient
 	imageClient = netclient.New("", 0, imageRoundTripper(func(r *http.Request) (*http.Response, error) {
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(data)), Header: make(http.Header)}, nil
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(data)), Header: make(http.Header)}, nil
 	}))
 	defer func() { imageClient = previous }()
 	thumbnail, err := LoadThumbnail(context.Background(), "https://fixture.test/cover.jpg", "")
@@ -87,7 +88,7 @@ func TestLoadThumbnailKeepsDirectionAndSizeBound(t *testing.T) {
 	if w, h := original.Size(); w != 400 || h != 800 {
 		t.Fatalf("original: %dx%d", w, h)
 	}
-	for i := range len(data) {
+	for i := range data {
 		jpegOrientation(data[:i])
 	} // Truncated metadata must not panic.
 }

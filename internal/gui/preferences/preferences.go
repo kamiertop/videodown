@@ -10,7 +10,7 @@ import (
 
 type Store interface {
 	Config() storage.Config
-	UpdateConfig(func(*storage.Config) error) error
+	UpdateConfig(update func(*storage.Config) error) error
 }
 
 type Data struct {
@@ -24,8 +24,10 @@ func Defaults() Data {
 }
 
 func FromConfig(c storage.Config) Data {
-	return Data{Directory: c.Download.Directory, Theme: c.App.Theme, Filename: c.Download.FilenameTemplate, GroupingRule: c.Download.GroupingRule, FFmpeg: c.Download.FFmpegPath,
-		AutoUpdate: c.App.AutoUpdate, SkipDownloaded: c.Download.SkipDownloaded, Grouping: c.Download.Grouping, Concurrency: float64(c.Download.Concurrency), Sleep: float64(c.Download.SleepSeconds), ParseConcurrency: float64(c.Bilibili.ParseConcurrency), ParseSleep: float64(c.Bilibili.ParseSleepSeconds)}
+	return Data{
+		Directory: c.Download.Directory, Theme: c.App.Theme, Filename: c.Download.FilenameTemplate, GroupingRule: c.Download.GroupingRule, FFmpeg: c.Download.FFmpegPath,
+		AutoUpdate: c.App.AutoUpdate, SkipDownloaded: c.Download.SkipDownloaded, Grouping: c.Download.Grouping, Concurrency: float64(c.Download.Concurrency), Sleep: float64(c.Download.SleepSeconds), ParseConcurrency: float64(c.Bilibili.ParseConcurrency), ParseSleep: float64(c.Bilibili.ParseSleepSeconds),
+	}
 }
 
 // Changes holds only edited fields, preserving unrelated settings and credentials.
@@ -84,9 +86,11 @@ func (p Changes) Merge(next Changes) Changes {
 
 	return p
 }
+
 func (p Changes) Empty() bool {
 	return p.Directory == nil && p.Theme == nil && p.Filename == nil && p.GroupingRule == nil && p.FFmpeg == nil && p.AutoUpdate == nil && p.SkipDownloaded == nil && p.Grouping == nil && p.Concurrency == nil && p.Sleep == nil && p.ParseConcurrency == nil && p.ParseSleep == nil
 }
+
 func (p Changes) apply(c *storage.Config) {
 	if p.Directory != nil {
 		c.Download.Directory = *p.Directory
@@ -128,16 +132,20 @@ func (p Changes) apply(c *storage.Config) {
 		c.Download.FilenameTemplate = strings.TrimSpace(c.Download.FilenameTemplate)
 	}
 }
+
 func Load(store Store) Data {
 	if store == nil {
 		return Defaults()
 	}
+
 	return FromConfig(store.Config())
 }
+
 func Save(store Store, p Changes) error {
 	if store == nil {
 		return errors.New("配置存储尚未初始化")
 	}
+
 	return store.UpdateConfig(func(c *storage.Config) error { p.apply(c); return nil })
 }
 
@@ -162,6 +170,7 @@ func (d *Data) Apply(p Changes) error {
 	c.Bilibili.ParseSleepSeconds = int(d.ParseSleep)
 	p.apply(&c)
 	*d = FromConfig(c)
+
 	return nil
 }
 

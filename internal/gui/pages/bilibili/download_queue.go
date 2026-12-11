@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	biliapi "github.com/kamiertop/videodown/bilibili/api"
 	bilidownload "github.com/kamiertop/videodown/bilibili/download"
 	"github.com/kamiertop/videodown/bilibili/model"
@@ -18,7 +20,7 @@ import (
 // 进度与附加任务（封面/音频），以及 FIFO 排队中的手动下载请求。
 type queueState struct {
 	resolves            map[string]*queueResolve
-	progress            map[string]bilidownload.Progress
+	progress            map[string]*ui.Signal[stagedProgress]
 	extraBusy           map[string]string
 	requested           map[string]bool
 	downloading         bool
@@ -41,10 +43,22 @@ func queueProgressKey(bvid string, cid int64) string {
 	if cid > 0 {
 		return fmt.Sprintf("%s:%d", bvid, cid)
 	}
+
 	return bvid
 }
 
-// UpdateDownloadProgress runs on the UI thread via Window.Update.
+// stagedProgress is a staged video's download report. Active turns on with the
+// first report of an attempt and off when the next one starts, so the card
+// shows its progress area from the signal alone.
+type stagedProgress struct {
+	bilidownload.Progress
+
+	Active bool
+}
+
+// UpdateDownloadProgress runs on the UI thread via Window.Update. It writes the
+// task's own progress signal: the card's bar and status follow it, and no
+// view is rebuilt, whatever the report rate.
 func (s *State) UpdateDownloadProgress(progress bilidownload.Progress) {
 	if s.stopped {
 		return
@@ -55,7 +69,7 @@ func (s *State) UpdateDownloadProgress(progress bilidownload.Progress) {
 		}
 		for _, item := range b.Items {
 			if item.Status == "downloading" && item.Task.Bvid == progress.Bvid && (item.Task.Cid == 0 || item.Task.Cid == progress.Cid) {
-				item.Progress = progress
+				item.setProgress(progress)
 				return
 			}
 		}
@@ -64,22 +78,33 @@ func (s *State) UpdateDownloadProgress(progress bilidownload.Progress) {
 	if !s.stage.keys[key] && !s.stage.keys[progress.Bvid] {
 		return
 	}
-	if s.queue.progress == nil {
-		s.queue.progress = make(map[string]bilidownload.Progress)
-	}
-	s.queue.progress[key] = progress
+	s.stagedProgress(key).Set(stagedProgress{Progress: progress, Active: true})
 }
 
-func (s *State) progressForKey(key string) (bilidownload.Progress, bool) {
+// stagedProgress is the progress signal of a staged stream, made on first use.
+func (s *State) stagedProgress(key string) *ui.Signal[stagedProgress] {
+	if s.queue.progress == nil {
+		s.queue.progress = make(map[string]*ui.Signal[stagedProgress])
+	}
+	if s.queue.progress[key] == nil {
+		s.queue.progress[key] = ui.NewSignal(stagedProgress{})
+	}
+
+	return s.queue.progress[key]
+}
+
+// progressForKey is the progress signal a staged card shows: keyed by the
+// stream's cid once resolved, as the download's reports are.
+func (s *State) progressForKey(key string) *ui.Signal[stagedProgress] {
 	if manual, ok := s.manualItem(key); ok {
-		progress, found := s.queue.progress[queueProgressKey(manual.Bvid, manual.Cid)]
-		return progress, found
+		return s.stagedProgress(queueProgressKey(manual.Bvid, manual.Cid))
 	}
+	var cid int64
 	if entry := s.queue.resolves[key]; entry != nil && entry.data.Loaded {
-		progress, found := s.queue.progress[queueProgressKey(key, entry.data.Data.Cid)]
-		return progress, found
+		cid = entry.data.Data.Cid
 	}
-	return bilidownload.Progress{}, false
+
+	return s.stagedProgress(queueProgressKey(key, cid))
 }
 
 // stagedOrder keeps queue order stable and excludes records already removed.
@@ -116,6 +141,7 @@ func (s *State) stagedOrder() []string {
 	for _, v := range s.stage.manual {
 		appendKey(v.Key)
 	}
+
 	return keys
 }
 
@@ -160,6 +186,7 @@ func (s *State) resolveQueueItem(key string) {
 		if videoURL == "" {
 			return result, errors.New("没有可下载的视频流")
 		}
+
 		return result, nil
 	}, func(result biliapi.PlayUrlResult) {
 		if !s.stage.keys[key] {
@@ -189,6 +216,7 @@ func bestQueueVideoID(play *model.VideoURLData) int {
 			best, bandwidth, pixels = item.Id, item.Bandwidth, item.Width*item.Height
 		}
 	}
+
 	return best
 }
 
@@ -199,6 +227,7 @@ func bestQueueAudioID(play *model.VideoURLData) int {
 			best, bandwidth = item.Id, item.Bandwidth
 		}
 	}
+
 	return best
 }
 
@@ -206,6 +235,7 @@ func queueStreamURL(primary, alternate string) string {
 	if url := strings.TrimSpace(primary); url != "" {
 		return url
 	}
+
 	return strings.TrimSpace(alternate)
 }
 
@@ -246,6 +276,7 @@ func queueVideoOptions(play *model.VideoURLData) []components.SelectOption[int] 
 		}
 		options = append(options, components.SelectOption[int]{Value: id, Label: label})
 	}
+
 	return options
 }
 
@@ -274,6 +305,7 @@ func queueAudioOptions(play *model.VideoURLData) []components.SelectOption[int] 
 		}
 		options = append(options, components.SelectOption[int]{Value: id, Label: label})
 	}
+
 	return options
 }
 
@@ -288,6 +320,7 @@ func queueVideoURL(play *model.VideoURLData, id int) string {
 	if url == "" && len(play.Durl) > 0 {
 		return strings.TrimSpace(play.Durl[0].Url)
 	}
+
 	return url
 }
 
@@ -299,6 +332,7 @@ func queueAudioURL(play *model.VideoURLData, id int) string {
 			url, bandwidth = candidate, item.Bandwidth
 		}
 	}
+
 	return url
 }
 
@@ -377,6 +411,7 @@ func (s *State) queuedTask(key string) (bilidownload.Task, bool) {
 	if task.UpperName == "" {
 		task.UpperName = view.Owner.Name
 	}
+
 	return task, task.VideoURL != ""
 }
 
@@ -386,12 +421,14 @@ type queuedDownload struct {
 	videoID, audioID int
 	validUntil       time.Time
 }
+
 type manualDownloadRequest struct {
 	order uint64
 	tasks []queuedDownload
 }
 
-func (s *State) startQueuedDownloads()                { s.startQueuedDownloadKeys(s.stagedOrder()) }
+func (s *State) startQueuedDownloads() { s.startQueuedDownloadKeys(s.stagedOrder()) }
+
 func (s *State) startSingleQueuedDownload(key string) { s.startQueuedDownloadKeys([]string{key}) }
 
 func (s *State) startQueuedDownloadKeys(keys []string) {
@@ -463,6 +500,7 @@ func (s *State) startQueueExtra(key, kind string) {
 		} else {
 			path, err = s.downloadBackend.DownloadAudio(task)
 		}
+
 		return err
 	}, func(err error) {
 		if s.stopped || s.epoch != epoch {
@@ -528,7 +566,8 @@ func (s *State) advanceManualDownloads() {
 
 func (s *State) runQueuedTask(work *manualWork, item queuedDownload) {
 	task := item.task
-	delete(s.queue.progress, queueProgressKey(task.Bvid, task.Cid))
+	// A new attempt starts with no report; a card still showing the last one drops it.
+	s.stagedProgress(queueProgressKey(task.Bvid, task.Cid)).Set(stagedProgress{})
 	resolveFailed := false
 	api, backend := s.api, s.downloadBackend
 	s.runtime.Background(func() error {
@@ -559,6 +598,7 @@ func (s *State) runQueuedTask(work *manualWork, item queuedDownload) {
 		}
 		resolveFailed = false
 		_, _, err := backend.DownloadVideoByDash(task)
+
 		return err
 	}, func(err error) {
 		if s.stopped || work.epoch != s.epoch {

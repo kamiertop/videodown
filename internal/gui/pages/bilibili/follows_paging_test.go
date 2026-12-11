@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/bilibili/model"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 // TestMergeFollowPagesAppendAndDedup covers the follow grid's append paging:
@@ -28,10 +28,10 @@ func TestMergeFollowPagesAppendAndDedup(t *testing.T) {
 }
 
 func followsTester(s *State) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		style.UseTheme(c)
+	return ui.NewTester(func() {
+		tokens.UseTheme()
 		s.activePath = "/bilibili/up"
-		s.Render(c, "up", func(string) {})
+		s.Render("up", func(string) {})
 	}, 1200, 880)
 }
 
@@ -71,6 +71,7 @@ func TestFollowsGridAutoLoadFooter(t *testing.T) {
 	for i := range 50 {
 		s.follows.list.Data.List = append(s.follows.list.Data.List, model.FollowDataList{Mid: int64(i + 1), Uname: fmt.Sprintf("UP%02d", i)})
 	}
+	s.refreshResources()
 	tester.Frame()
 	if !tester.HasText("已加载全部 50 位 UP 主") {
 		t.Fatal("all-loaded footer missing")
@@ -91,10 +92,10 @@ func TestUpToolbarStaysFixedWhileListScrolls(t *testing.T) {
 	for i := range 60 {
 		s.follows.list.Data.List = append(s.follows.list.Data.List, model.FollowDataList{Mid: int64(i + 1), Uname: fmt.Sprintf("UP%02d", i)})
 	}
-	test := ui.NewTester(func(c *ui.Context) {
-		style.UseTheme(c)
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
 		s.activePath = "/bilibili/up"
-		s.Render(c, "up", func(string) {})
+		s.Render("up", func(string) {})
 	}, 1200, 880)
 	test.Frame()
 	toolbar, ok := test.Find("刷新")
@@ -102,10 +103,10 @@ func TestUpToolbarStaysFixedWhileListScrolls(t *testing.T) {
 		t.Fatal("missing toolbar anchor")
 	}
 	scroll := s.scroll(followsScrollKey)
-	if scroll.MaxY <= 0 {
-		t.Fatalf("follow list does not scroll (MaxY=%.1f)", scroll.MaxY)
+	if scroll.MaxY() <= 0 {
+		t.Fatalf("follow list does not scroll (MaxY=%.1f)", scroll.MaxY())
 	}
-	scroll.Y = 150
+	scroll.ScrollTo(0, 150)
 	test.Frame()
 	after, ok := test.Find("刷新")
 	if !ok {

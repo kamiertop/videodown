@@ -5,8 +5,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	biliapi "github.com/kamiertop/videodown/bilibili/api"
 	"github.com/kamiertop/videodown/bilibili/model"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/guiruntime"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 // TestFollowCardOpensAuthorDetail pins the regression where the fixed-toolbar
@@ -19,11 +21,17 @@ func TestFollowCardOpensAuthorDetail(t *testing.T) {
 	s.follows.list.Data = model.FollowData{Total: 1, List: []model.FollowDataList{
 		{Mid: 42, Uname: "测试UP主", Sign: "签名"},
 	}}
-	path := "/bilibili/up"
-	render := func(c *ui.Context) {
-		style.UseTheme(c)
-		s.Layout(c, path, func(target string) { path = target }, func() {
-			s.Form(c, path, func(target string) { path = target }, func() {})
+	s.started = true
+	requests := 0
+	s.Configure(&biliapi.BiliBili{}, guiruntime.Runtime{
+		Run: func(func() error, func(error)) { requests++ },
+	})
+	path := ui.NewSignal("/bilibili/up")
+	render := func() {
+		tokens.UseTheme()
+		ui.Watch(path.Get, func(route, _ string) { s.Enter(route) })
+		s.Layout(path.Get, path.Set, func() {
+			ui.DynamicOn(path.Get, func(route string) { s.Form(route, path.Set, func() {}) })
 		})
 	}
 	test := ui.NewTester(render, 1200, 880)
@@ -35,8 +43,14 @@ func TestFollowCardOpensAuthorDetail(t *testing.T) {
 		t.Fatal(err)
 	}
 	test.Frame()
-	if path != "/bilibili/up/42" {
-		t.Fatalf("card did not navigate, path=%q", path)
+	if path.Get() != "/bilibili/up/42" {
+		t.Fatalf("card did not navigate, path=%q", path.Get())
+	}
+	if requests != 1 || !s.author.info.Loading {
+		t.Fatalf("author entry scheduled %d requests, loading = %v", requests, s.author.info.Loading)
+	}
+	if writes := test.OwnedWrites(); len(writes) != 0 {
+		t.Fatalf("signals written during view construction: %v", writes)
 	}
 	// 资料未加载时应显示 UP 主页的加载态，而不是回到关注列表。
 	if !test.HasText("正在加载 UP 主视频") {
@@ -48,6 +62,7 @@ func TestFollowCardOpensAuthorDetail(t *testing.T) {
 	// 资料加载完成后渲染详情页。
 	s.author.info.Loaded = true
 	s.author.info.Data = model.UserInfoData{Mid: 42, Name: "测试UP主"}
+	s.refreshResources()
 	test.Frame()
 	if !test.HasText("返回") || !test.HasText("投稿") {
 		t.Fatal("author detail page missing after profile load")

@@ -73,6 +73,7 @@ func TestSourceNamesAreInCatalog(t *testing.T) {
 				}
 			}
 		}
+
 		return nil
 	})
 	if err != nil {

@@ -81,7 +81,6 @@ func (b *BiliBili) PollQRCode(qrcodeKey string) (model.PollQRCodeData, error) {
 			constant.UserAgent:       util.UserAgent(),
 		}).
 		Get("https://passport.bilibili.com/x/passport-login/web/qrcode/poll")
-
 	if err != nil {
 		b.logger.Errorf("failed to poll bilibili qrcode: %v", err)
 		return model.PollQRCodeData{}, errors.New("轮询二维码状态失败")
@@ -114,6 +113,7 @@ func (b *BiliBili) PollQRCode(qrcodeKey string) (model.PollQRCodeData, error) {
 				return model.PollQRCodeData{}, err
 			}
 		}
+
 		return res.Data, nil
 	case model.PollQRCodeStatusNotScanned:
 		b.logger.Infof("bilibili qrcode not scanned yet: message=%s", res.Data.Message)
@@ -194,6 +194,7 @@ func (b *BiliBili) saveCookieMap(cookieMap map[string]string) error {
 	if err := b.store.UpdateConfig(func(c *storage.Config) error {
 		c.Bilibili.Auth.CSRF = csrf
 		c.Bilibili.Auth.Cookie = cookieStr
+
 		return nil
 	}); err != nil {
 		b.logger.Errorf("failed to save bilibili cookies: %v", err)
@@ -237,6 +238,7 @@ func (b *BiliBili) saveRefreshToken(refreshToken string) error {
 		b.logger.Errorf("failed to save bilibili refresh_token: %v", err)
 		return errors.New("保存刷新令牌失败")
 	}
+
 	return nil
 }
 
@@ -261,6 +263,7 @@ func (b *BiliBili) IsRefresh() (model.RefreshData, error) {
 	}
 	var response struct {
 		model.ApiResponse
+
 		Data model.RefreshData `json:"data"`
 	}
 	if err = b.client.
@@ -314,7 +317,7 @@ func (b *BiliBili) RefreshCookie() (model.CookieRefreshData, error) {
 		return model.CookieRefreshData{}, err
 	}
 
-	correspondPath, err := generateCorrespondPath(int64(refreshInfo.Timestamp))
+	correspondPath, err := generateCorrespondPath(refreshInfo.Timestamp)
 	if err != nil {
 		b.logger.Errorf("generate bilibili correspond path failed: %v", err)
 		return model.CookieRefreshData{}, errors.New("生成刷新凭证失败")
@@ -378,6 +381,7 @@ func (b *BiliBili) refreshCSRF(correspondPath, cookies string) (string, error) {
 func (b *BiliBili) refreshCookie(csrf, refreshCSRF, refreshToken, cookies string) (model.CookieRefreshData, error) {
 	var response struct {
 		model.ApiResponse
+
 		Data model.CookieRefreshData `json:"data"`
 	}
 
@@ -449,7 +453,7 @@ func (b *BiliBili) confirmRefresh(csrf, oldRefreshToken, cookies string) error {
 	return nil
 }
 
-func generateCorrespondPath(timestamp int64) (string, error) {
+func generateCorrespondPath(timestamp uint64) (string, error) {
 	const publicKeyPEM = `
 -----BEGIN PUBLIC KEY-----
 MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDLgd2OAkcGVtoE3ThUREbio0Eg

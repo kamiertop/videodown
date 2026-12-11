@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 
 	"github.com/kamiertop/videodown/douyin/model"
 )
@@ -142,7 +143,7 @@ func (d *Douyin) Dynamic(cursor int) (model.DynamicResponse, error) {
 		values.Set(key, fmt.Sprint(value))
 	}
 	values.Set("count", "20")
-	values.Set("cursor", fmt.Sprint(cursor))
+	values.Set("cursor", strconv.Itoa(cursor))
 	values.Set("webcast_sdk_version", "170400")
 	values.Set("webcast_version_code", "170400")
 	values.Set("room_ids", "")

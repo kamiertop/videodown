@@ -2,7 +2,6 @@ package api
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/kamiertop/videodown/bilibili/model"
 	"github.com/kamiertop/videodown/internal/constant"
@@ -12,6 +11,7 @@ import (
 func (b *BiliBili) Info(spaceURLOrMid string) (model.UserInfoData, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.UserInfoData `json:"data"`
 	}
 	userMid, err := parseMid(spaceURLOrMid)
@@ -48,7 +48,7 @@ func (b *BiliBili) Info(spaceURLOrMid string) (model.UserInfoData, error) {
 		SetQueryParams(params).
 		SetHeader(constant.Cookie, cookies).
 		SetHeader(constant.Origin, spaceOrigin).
-		SetHeader(constant.Referer, fmt.Sprintf("https://space.bilibili.com/%s", userMid)).
+		SetHeader(constant.Referer, "https://space.bilibili.com/"+userMid).
 		SetHeaders(publicHeaders()).
 		Do().
 		Into(&resp)

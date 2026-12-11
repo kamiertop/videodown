@@ -3,6 +3,7 @@ package gui
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -40,12 +41,14 @@ func (j *backgroundJobs) enqueue(job backgroundJob) {
 		go j.drain()
 	}
 }
+
 func (j *backgroundJobs) drain() {
 	for {
 		j.mu.Lock()
 		if len(j.queue) == 0 {
 			j.running = false
 			j.mu.Unlock()
+
 			return
 		}
 		job := j.queue[0]
@@ -55,16 +58,29 @@ func (j *backgroundJobs) drain() {
 		j.execute(job)
 	}
 }
+
 func (j *backgroundJobs) execute(job backgroundJob) {
 	defer j.wait.Done()
 	if j.ctx.Err() != nil || job.win.IsDestroyed() {
 		return
 	}
 	err := job.work()
-	if j.ctx.Err() == nil && !job.win.IsDestroyed() {
-		job.win.Update(func() { job.done(err) })
+	if job.done != nil {
+		j.post(job.win, func() { job.done(err) })
 	}
 }
+
+func (j *backgroundJobs) post(win *mygo.Window, fn func()) {
+	if win == nil || win.IsDestroyed() || j.ctx.Err() != nil {
+		return
+	}
+	win.Update(func() {
+		if j.ctx.Err() == nil && !win.IsDestroyed() {
+			fn()
+		}
+	})
+}
+
 func (s *Shell) pageRuntime() guiruntime.Runtime {
 	return guiruntime.Runtime{
 		OpenFile:     mediafile.OpenLocalFile,
@@ -103,20 +119,23 @@ func (s *Shell) pageRuntime() guiruntime.Runtime {
 			}()
 		},
 		Dispatch: func(fn func()) {
-			win := s.win
-			if win != nil && !win.IsDestroyed() && s.jobs.ctx.Err() == nil {
-				win.Update(fn)
-			}
+			s.jobs.post(s.win, fn)
 		},
 		After: func(delay time.Duration, fn func()) func() {
 			win := s.win
-			ctx := s.jobs.ctx
+			var canceled atomic.Bool
 			timer := time.AfterFunc(delay, func() {
-				if ctx.Err() == nil && win != nil && !win.IsDestroyed() {
-					win.Update(fn)
-				}
+				s.jobs.post(win, func() {
+					if !canceled.Load() {
+						fn()
+					}
+				})
 			})
-			return func() { timer.Stop() }
+
+			return func() {
+				canceled.Store(true)
+				timer.Stop()
+			}
 		},
 	}
 }

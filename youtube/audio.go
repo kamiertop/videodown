@@ -27,6 +27,7 @@ func downloadFormat(formats extractor.FormatList, audioFormats []*extractor.Form
 			return f
 		}
 	}
+
 	return nil
 }
 
@@ -38,6 +39,7 @@ func audioID(f *extractor.Format) int {
 	if f.IsDRC {
 		return f.ItagNo + drcAudioIDOffset
 	}
+
 	return f.ItagNo
 }
 
@@ -45,6 +47,7 @@ func audioBitrate(f *extractor.Format) int {
 	if f.AverageBitrate > 0 {
 		return f.AverageBitrate
 	}
+
 	return f.Bitrate
 }
 
@@ -76,8 +79,10 @@ func selectableAudioFormats(formats extractor.FormatList) []*extractor.Format {
 		if result[i].IsDRC != result[j].IsDRC {
 			return !result[i].IsDRC
 		}
+
 		return audioBitrate(result[i]) > audioBitrate(result[j])
 	})
+
 	return result
 }
 
@@ -108,5 +113,6 @@ func audioFormat(f extractor.Format) Format {
 		summary += " · DRC"
 	}
 	heading := fmt.Sprintf("%s · %d kbps · %s", codec, bitrate/1000, container)
+
 	return Format{ID: audioID(&f), Label: fmt.Sprintf("%s · %d声道 · %s · #%d", heading, f.AudioChannels, variant, f.ItagNo), Summary: summary, Audio: true, Mime: f.MimeType}
 }

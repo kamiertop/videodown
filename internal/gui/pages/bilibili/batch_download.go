@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	biliapi "github.com/kamiertop/videodown/bilibili/api"
 	bilidownload "github.com/kamiertop/videodown/bilibili/download"
 )
@@ -22,22 +24,41 @@ type batchPage struct {
 	Total, Received int
 	HasMore         bool
 }
+
 type batchSource struct {
 	Key, Title string
 	Total      int
 	// Captures source values at click time; independent of the visible page.
 	Load func(int) (batchPage, error)
 }
+
 type batchItem struct {
 	Task          bilidownload.Task
 	Status, Error string
 	Progress      bilidownload.Progress
+	// progress is what the item's row binds to; Progress is the same report for logic.
+	progress *ui.Signal[bilidownload.Progress]
 }
+
+// setProgress records a report and moves the row's bar with it.
+func (item *batchItem) setProgress(p bilidownload.Progress) {
+	item.Progress = p
+	item.progressSignal().Set(p)
+}
+
+func (item *batchItem) progressSignal() *ui.Signal[bilidownload.Progress] {
+	if item.progress == nil {
+		item.progress = ui.NewSignal(bilidownload.Progress{})
+	}
+
+	return item.progress
+}
+
 type batchSession struct {
 	ID                                 uint64
 	Order, FinishVersion               uint64
 	Source                             batchSource
-	Expanded                           bool
+	Expanded                           *ui.Signal[bool]
 	Items                              []*batchItem
 	Seen                               map[string]bool
 	Page, Total, Done, Failed, Skipped int
@@ -47,12 +68,22 @@ type batchSession struct {
 	Loading                            bool
 }
 
+// expanded is the session card's disclosure state, open by default.
+func (b *batchSession) expanded() *ui.Signal[bool] {
+	if b.Expanded == nil {
+		b.Expanded = ui.NewSignal(true)
+	}
+
+	return b.Expanded
+}
+
 func (s *State) batchesRunning() bool {
 	for _, b := range s.batches.sessions {
 		if b.Active && b.Status != "queued" {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -66,6 +97,7 @@ func (s *State) PendingDownloadCount() int {
 	if s.queue.downloading {
 		count++
 	}
+
 	return count + len(s.queue.pending) + len(s.queue.extraBusy)
 }
 
@@ -79,12 +111,13 @@ func (s *State) enqueueBatch(source batchSource, navigate ...func(string)) {
 			if len(navigate) > 0 {
 				navigate[0]("/bilibili/download")
 			}
+
 			return
 		}
 	}
 	s.batches.nextID++
 	s.queue.nextOrder++
-	b := &batchSession{ID: s.batches.nextID, Order: s.queue.nextOrder, Source: source, Expanded: true, Seen: map[string]bool{}, Page: 1, Total: source.Total, HasMore: true, Active: true, Status: "queued"}
+	b := &batchSession{ID: s.batches.nextID, Order: s.queue.nextOrder, Source: source, Expanded: ui.NewSignal(true), Seen: map[string]bool{}, Page: 1, Total: source.Total, HasMore: true, Active: true, Status: "queued"}
 	s.batches.sessions = append(s.batches.sessions, b)
 	s.stage.error = ""
 	if len(navigate) > 0 {
@@ -116,6 +149,7 @@ func (s *State) pumpDownloads() {
 		s.queue.error = ""
 		s.queue.active = &manualWork{tasks: request.tasks, epoch: s.epoch}
 		s.advanceManualDownloads()
+
 		return
 	}
 	if next != nil {
@@ -134,6 +168,7 @@ func (s *State) finishBatch(b *batchSession, status string) {
 			s.runtime.After(3*time.Second, func() {
 				if !s.stopped && s.epoch == epoch && b.FinishVersion == version && !b.Active && b.Status == "done" && b.Failed == 0 {
 					s.dismissBatch(b)
+					s.refreshDownloads()
 				}
 			})
 		}
@@ -149,12 +184,14 @@ func (s *State) advanceBatch(b *batchSession) {
 		if b.InFlight == 0 {
 			b.Status = "loading"
 		}
+
 		return
 	}
 	if b.StopRequested {
 		if b.InFlight == 0 {
 			s.finishBatch(b, "stopped")
 		}
+
 		return
 	}
 	limit := s.downloadConcurrency()
@@ -173,6 +210,7 @@ func (s *State) advanceBatch(b *batchSession) {
 		if b.InFlight == 0 {
 			s.finishBatch(b, "done")
 		}
+
 		return
 	}
 	b.Loading = true
@@ -192,6 +230,7 @@ func (s *State) advanceBatch(b *batchSession) {
 			b.Error = err.Error()
 			b.StopRequested = true
 			s.advanceBatch(b)
+
 			return
 		}
 		fresh := 0
@@ -213,6 +252,7 @@ func (s *State) advanceBatch(b *batchSession) {
 			b.Error = "分页没有返回新视频，请刷新来源后重试"
 			b.StopRequested = true
 			s.advanceBatch(b)
+
 			return
 		}
 		b.Page++
@@ -223,7 +263,7 @@ func (s *State) advanceBatch(b *batchSession) {
 func (s *State) runBatchItem(b *batchSession, item *batchItem) {
 	b.Status = "downloading"
 	b.InFlight++
-	item.Progress = bilidownload.Progress{}
+	item.setProgress(bilidownload.Progress{})
 	item.Status, item.Error = "downloading", ""
 	task, api, backend, epoch := item.Task, s.api, s.downloadBackend, s.epoch
 	skipped := false
@@ -268,6 +308,7 @@ func (s *State) runBatchItem(b *batchSession, item *batchItem) {
 		}
 		var err error
 		_, skipped, err = backend.DownloadVideoByDash(task)
+
 		return err
 	}, func(err error) {
 		if s.stopped || epoch != s.epoch {
@@ -299,6 +340,7 @@ func (s *State) stopBatch(b *batchSession) {
 		s.finishBatch(b, "stopped")
 	}
 }
+
 func (s *State) resumeBatch(b *batchSession) {
 	if b.Active {
 		return
@@ -315,6 +357,7 @@ func (s *State) resumeBatch(b *batchSession) {
 	b.Active, b.Status = true, "queued"
 	s.pumpDownloads()
 }
+
 func (s *State) dismissBatch(b *batchSession) {
 	if !b.Active {
 		s.batches.sessions = slices.DeleteFunc(s.batches.sessions, func(v *batchSession) bool { return v.ID == b.ID })
@@ -325,5 +368,6 @@ func (s *State) downloadConcurrency() int {
 	if s.downloadBackend == nil {
 		return 1
 	}
+
 	return max(1, min(10, s.downloadBackend.DownloadConcurrency()))
 }

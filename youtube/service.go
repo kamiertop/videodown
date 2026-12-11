@@ -41,6 +41,7 @@ type Format struct {
 	Audio   bool
 	Mime    string
 }
+
 type Video struct {
 	ID, Title, Author, Cover string
 	Duration                 time.Duration
@@ -158,6 +159,7 @@ func VideoID(input string) (string, error) {
 	if !videoIDPattern.MatchString(id) {
 		return "", errors.New("不支持的 YouTube 链接，请使用单个视频链接")
 	}
+
 	return id, nil
 }
 
@@ -189,6 +191,7 @@ func describe(v *extractor.Video) Video {
 		out.AudioFormats = append(out.AudioFormats, audioFormat(*f))
 	}
 	sort.SliceStable(out.Formats, func(i, j int) bool { return out.Formats[i].Height > out.Formats[j].Height })
+
 	return out
 }
 
@@ -264,6 +267,7 @@ func (s *Service) History() ([]History, error) {
 			result = append(result, item)
 		}
 	}
+
 	return result, nil
 }
 
@@ -273,6 +277,7 @@ func (s *Service) DeleteHistory(videoID string) error {
 	if strings.TrimSpace(videoID) == "" {
 		return errors.New("视频ID为空")
 	}
+
 	return s.store.DeleteHistoryPrefix("youtube:downloaded:" + videoID + ":")
 }
 
@@ -281,6 +286,7 @@ func (s *Service) DeleteHistoryRecord(item History) error {
 	if strings.TrimSpace(item.ID) == "" {
 		return errors.New("视频ID为空")
 	}
+
 	return s.store.DeleteHistoryByPath("youtube:downloaded:"+item.ID+":", item.Path)
 }
 
@@ -359,14 +365,16 @@ func (s *Service) Download(ctx context.Context, video Video, formatID int, notif
 	audioOnly := strings.HasPrefix(selected.MimeType, "audio/")
 	dir := s.mediaDirectory(cfg.Download, raw.Author)
 	name := mediafile.ApplyFilenameTemplate(cfg.Download.FilenameTemplate,
-		map[string]string{"title": raw.Title,
+		map[string]string{
+			"title":        raw.Title,
 			"author":       raw.Author,
 			"id":           raw.ID,
 			"author_id":    raw.ChannelID,
 			"source":       "YouTube",
 			"date":         time.Now().Format(time.DateOnly),
 			"time":         time.Now().Format(time.TimeOnly),
-			"publish_date": raw.PublishDate.Format(time.DateOnly)})
+			"publish_date": raw.PublishDate.Format(time.DateOnly),
+		})
 	if name == "" || len(name) > 200 {
 		name = raw.ID
 	}
@@ -394,11 +402,11 @@ func (s *Service) Download(ctx context.Context, video Video, formatID int, notif
 		if audio == nil {
 			return "", errors.New("未找到配套音频")
 		}
-		if _, _, err = ffmpeg.Check(cfg.Download.FFmpegPath); err != nil {
+		if _, _, err = ffmpeg.CheckContext(ctx, cfg.Download.FFmpegPath); err != nil {
 			return "", err
 		}
 	}
-	if err = os.MkdirAll(dir, 0755); err != nil {
+	if err = os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
 	temp, err := os.MkdirTemp(dir, ".youtube-")
@@ -453,7 +461,10 @@ func (s *Service) Download(ctx context.Context, video Video, formatID int, notif
 	if audioOnly {
 		kind = "audio"
 	}
-	payload, _ := json.Marshal(History{Kind: kind, ID: raw.ID, Title: raw.Title, Author: raw.Author, Path: final, Downloaded: time.Now().UTC().Format(time.RFC3339)})
+	payload, err := json.Marshal(History{Kind: kind, ID: raw.ID, Title: raw.Title, Author: raw.Author, Path: final, Downloaded: time.Now().UTC().Format(time.RFC3339)})
+	if err != nil {
+		return final, fmt.Errorf("视频已保存，但历史记录编码失败：%w", err)
+	}
 	if err = s.store.SaveHistory(key, string(payload)); err != nil {
 		return final, fmt.Errorf("视频已保存，但历史记录写入失败：%w", err)
 	}
@@ -476,6 +487,7 @@ func (s *Service) mediaDirectory(cfg storage.DownloadConfig, author string) stri
 			dir = filepath.Join(dir, time.Now().Format(time.DateOnly))
 		}
 	}
+
 	return dir
 }
 
@@ -507,6 +519,7 @@ func (s *Service) fetchVideo(ctx context.Context, id string, formatID int) (*ext
 			accountErr = fmt.Errorf("%w：%w", errAuthenticatedPlayback, accountErr)
 		}
 	}
+
 	return client, video, accountErr
 }
 
@@ -516,6 +529,7 @@ func (s *Service) fetchVideoSession(ctx context.Context, client *extractor.Clien
 		if formatID != 0 && downloadFormat(hit.video.Formats, selectableAudioFormats(hit.video.Formats), formatID) == nil {
 			return nil, nil, errSelectedFormatUnavailable
 		}
+
 		return hit.client.Clone(), hit.video, nil
 	}
 	video, err := client.GetVideoContext(ctx, id)
@@ -542,6 +556,7 @@ func (s *Service) fetchVideoSession(ctx context.Context, client *extractor.Clien
 	if formatID != 0 && downloadFormat(video.Formats, selectableAudioFormats(video.Formats), formatID) == nil {
 		return nil, nil, errSelectedFormatUnavailable
 	}
+
 	return client, video, nil
 }
 
@@ -552,7 +567,8 @@ func requiresAccount(err error) bool {
 	if !errors.Is(err, extractor.ErrLoginRequired) {
 		return false
 	}
-	var status *extractor.ErrPlayabiltyStatus
+	var status *extractor.PlayabilityStatusError
+
 	return !errors.As(err, &status) || !strings.Contains(strings.ToLower(status.Reason), "not a bot")
 }
 
@@ -566,6 +582,7 @@ func (s *Service) Account(ctx context.Context) (AccountInfo, error) {
 	if err != nil {
 		return AccountInfo{}, err
 	}
+
 	return AccountInfo{LoggedIn: account.LoggedIn, Name: account.Name, Email: account.Email, Avatar: account.Avatar}, nil
 }
 
@@ -576,7 +593,7 @@ func (s *Service) parseError(err error) error {
 	if errors.Is(err, errSelectedFormatUnavailable) {
 		return err
 	}
-	var status *extractor.ErrPlayabiltyStatus
+	var status *extractor.PlayabilityStatusError
 	if errors.As(err, &status) && strings.Contains(strings.ToLower(status.Reason), "page needs to be reloaded") {
 		return fmt.Errorf("YouTube 未通过当前客户端的播放校验：%s", status.Reason)
 	}
@@ -584,11 +601,13 @@ func (s *Service) parseError(err error) error {
 		if s.Cookie() != "" {
 			return fmt.Errorf("YouTube 拒绝了账号访问：%w。请在账号页检查 Cookie 和账号权限", err)
 		}
+
 		return fmt.Errorf("此内容需要 YouTube 账号：%w，可在账号页填写 Cookie", err)
 	}
 	if errors.Is(err, extractor.ErrLoginRequired) {
 		return fmt.Errorf("YouTube 要求验证当前网络：%w。请确认程序与浏览器使用相同的网络出口", err)
 	}
+
 	return fmt.Errorf("YouTube 解析失败：%w", err)
 }
 
@@ -598,6 +617,7 @@ func formatSummary(f extractor.Format) string {
 	if f.FPS > 30 {
 		summary += fmt.Sprintf(" · %d帧", f.FPS)
 	}
+
 	return summary
 }
 
@@ -607,6 +627,7 @@ func (s *Service) proxySettings() (string, bool) {
 	if value == "" {
 		value = netclient.DefaultProxy
 	}
+
 	return value, config.ProxyEnabled
 }
 
@@ -639,6 +660,7 @@ func (s *Service) SetProxy(raw string, enabled bool) error {
 	s.parseMu.Lock()
 	s.cache = nil
 	s.parseMu.Unlock()
+
 	return nil
 }
 
@@ -654,5 +676,6 @@ func (s *Service) requestClient() *req.Client {
 		s.network = netclient.NewWithProxy(proxy, enabled, 30*time.Second, s.transport)
 		s.networkProxy = key
 	}
+
 	return s.network
 }

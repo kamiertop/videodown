@@ -11,6 +11,7 @@ import (
 func (b *BiliBili) MyInfo() (model.MyInfoProfile, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.MyInfoData `json:"data"`
 	}
 	cookies, err := b.getCookies()
