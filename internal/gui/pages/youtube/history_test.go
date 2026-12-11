@@ -146,7 +146,6 @@ func TestHistorySearchDebouncesEdits(t *testing.T) {
 			t.Fatalf("search delay = %v", delay)
 		}
 		callbacks = append(callbacks, fn)
-
 		return func() {}
 	}
 	scroll := ui.NewScrollState()

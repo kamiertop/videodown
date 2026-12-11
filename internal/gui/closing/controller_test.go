@@ -19,7 +19,6 @@ func (p *memoryPreferences) SetCloseToTray(value bool) error {
 		return p.writeErr
 	}
 	p.enabled, p.configured = value, true
-
 	return nil
 }
 

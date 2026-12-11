@@ -20,14 +20,12 @@ func (pb *ProtoBuilder) ToBytes() []byte {
 
 func (pb *ProtoBuilder) ToURLEncodedBase64() string {
 	b64 := base64.URLEncoding.EncodeToString(pb.ToBytes())
-
 	return url.QueryEscape(b64)
 }
 
 func (pb *ProtoBuilder) writeVarint(val int64) {
 	if val == 0 {
 		pb.byteBuffer.WriteByte(0)
-
 		return
 	}
 	for {

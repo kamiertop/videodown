@@ -121,7 +121,6 @@ func (s *State) accountProxySettings() {
 		s.accountRevision.Get()
 		s.queueRevision.Get()
 		s.playlistRevision.Get()
-
 		return s.busy || s.playlistLoading || s.detailsInFlight > 0 || s.readyCount() > 0 || s.PendingDownloadCount() > 0 || s.api == nil
 	}
 	panel("YouTube 代理设置", func() {

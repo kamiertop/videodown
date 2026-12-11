@@ -55,7 +55,6 @@ func (s *Shell) installUpdate() {
 	s.runUpdateJob(func() error {
 		var err error
 		path, err = checker.DownloadUpdate(ctx, downloadURL)
-
 		return err
 	}, func(err error) {
 		defer cancel()
@@ -70,7 +69,6 @@ func (s *Shell) installUpdate() {
 		if err != nil {
 			s.updateInstalling = false
 			s.updateError = "下载更新失败：" + err.Error()
-
 			return
 		}
 		s.updateDownloaded = true
@@ -80,7 +78,6 @@ func (s *Shell) installUpdate() {
 			s.updateInstalling = false
 			s.updateDownloaded = false
 			s.updateError = err.Error()
-
 			return
 		}
 	})

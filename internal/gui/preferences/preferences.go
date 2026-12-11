@@ -145,7 +145,6 @@ func Save(store Store, p Changes) error {
 	if store == nil {
 		return errors.New("配置存储尚未初始化")
 	}
-
 	return store.UpdateConfig(func(c *storage.Config) error { p.apply(c); return nil })
 }
 

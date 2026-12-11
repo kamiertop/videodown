@@ -58,7 +58,6 @@ func (s *State) imageWithAspect(url string, width, height float32, avatar bool, 
 		s.runtime.Image(func() error {
 			var err error
 			bitmap, err = imagecache.LoadThumbnail(ctx, url, "https://www.douyin.com/")
-
 			return err
 		}, func(err error) {
 			entry.Loading = false

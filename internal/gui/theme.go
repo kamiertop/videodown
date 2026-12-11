@@ -18,7 +18,6 @@ func (s *Shell) applyTheme() {
 	ui.Watch(func() appearance {
 		s.settingsSignal().Get()
 		prefs := c.Preferences()
-
 		return appearance{s.pages.Settings.Config.Theme, prefs.HighContrast, prefs.TextScale}
 	}, func(pref, _ appearance) {
 		configure := func(t *ui.Theme) *ui.Theme {

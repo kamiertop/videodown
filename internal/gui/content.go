@@ -40,7 +40,6 @@ func (s *Shell) content() {
 		if !ok {
 			r.Title("未找到")
 			ui.Text("页面不存在：" + r.Path())
-
 			return
 		}
 		r.Title(p.Label)

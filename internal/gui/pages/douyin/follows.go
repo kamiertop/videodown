@@ -141,7 +141,6 @@ func (s *State) authorsPage(navigate func(string)) {
 			columnsStyle := func() mygostyle.Attr {
 				width := c.Size().Get().Width
 				columns := max(1, min(tokens.AuthorGridMaxColumns, int((width-tokens.PlatformNavWidth-2*tokens.PagePadding)/tokens.AuthorCardMinWidth)))
-
 				return mygostyle.Columns(mygostyle.Repeat(columns, mygostyle.Fr(1)))
 			}
 			ui.Box().Style(mygostyle.Dynamic(columnsStyle), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {

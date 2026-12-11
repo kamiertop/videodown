@@ -118,7 +118,6 @@ const MaxFileNameBytes = 200
 // ExistingVideoFile reports whether path points to a non-empty regular file.
 func ExistingVideoFile(path string) bool {
 	info, err := os.Stat(path)
-
 	return err == nil && info.Mode().IsRegular() && info.Size() > 0
 }
 
@@ -129,7 +128,6 @@ func PublishFile(tempPath, targetPath string) (string, error) {
 	publishMu.Lock()
 	defer publishMu.Unlock()
 	path := UniqueFilePath(targetPath)
-
 	return path, os.Rename(tempPath, path)
 }
 

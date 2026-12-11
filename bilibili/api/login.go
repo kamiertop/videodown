@@ -194,7 +194,6 @@ func (b *BiliBili) saveCookieMap(cookieMap map[string]string) error {
 	if err := b.store.UpdateConfig(func(c *storage.Config) error {
 		c.Bilibili.Auth.CSRF = csrf
 		c.Bilibili.Auth.Cookie = cookieStr
-
 		return nil
 	}); err != nil {
 		b.logger.Errorf("failed to save bilibili cookies: %v", err)

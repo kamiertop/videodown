@@ -40,7 +40,6 @@ func (s *State) maybeAutoAuthorLists(mid uint64) {
 	scrollKey := fmt.Sprintf("author-videos/%d", mid)
 	s.maybeAutoPage(key, scrollKey, func() bool {
 		lists := s.author.lists.Data.ItemsLists
-
 		return s.activePath == navigation.BilibiliAuthorPath(mid) && s.author.info.Data.Mid == mid && s.author.tab == "lists" &&
 			s.author.lists.Loaded && !s.author.lists.Loading && s.author.lists.Error == "" &&
 			len(lists.SeasonsList)+len(lists.SeriesList) < lists.Page.Total

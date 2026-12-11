@@ -145,7 +145,6 @@ func authorColumns() int {
 	width := c.Size().Get().Width
 	available := width - tokens.PlatformNavWidth - 2*tokens.PagePadding - 2*tokens.SpaceMedium
 	columns := int((available + tokens.SpaceMedium) / (tokens.AuthorCardMinWidth + tokens.SpaceMedium))
-
 	return max(1, min(tokens.AuthorGridMaxColumns, columns))
 }
 

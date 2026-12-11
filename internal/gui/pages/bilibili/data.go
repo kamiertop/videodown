@@ -263,7 +263,6 @@ func (s *State) loadFavorites() {
 			s.library.folderDetail.seq++
 			s.library.folderDetail.Loading = false
 			s.library.folderDetail.Data = model.FavoriteData{}
-
 			return
 		}
 		found := false
@@ -325,7 +324,6 @@ func (s *State) loadCollections(page int, more bool) {
 			s.library.collectionDetail.seq++
 			s.library.collectionDetail.Loading = false
 			s.library.collectionDetail.Data = model.CollectionItemData{}
-
 			return
 		}
 		found := false

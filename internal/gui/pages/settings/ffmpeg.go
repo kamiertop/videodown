@@ -19,7 +19,6 @@ func (s *State) ffmpegStatusCard(w Services) {
 		if w.CheckFFmpeg == nil {
 			statusRow("尚未检测", "请安装或手动指定 FFmpeg 路径")
 			detect(w, nil)
-
 			return
 		}
 		path := s.FFmpegPath()

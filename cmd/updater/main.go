@@ -130,7 +130,6 @@ func extractZip(path, dir string) (filePath string, err error) {
 		copyErr := func() (err error) {
 			_, copyErr := io.Copy(out, in)
 			err = errors.Join(copyErr, in.Close(), out.Close())
-
 			return err
 		}()
 		if copyErr != nil {

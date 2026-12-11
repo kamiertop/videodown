@@ -175,7 +175,6 @@ func TextInput(value *ui.Signal[string], opts TextInputOptions) *ui.TextInputEle
 	field := ui.TextInput(value)
 	field.Placeholder(opts.Placeholder)
 	field.Label(opts.Label).Disabled(opts.Disabled)
-
 	return field
 }
 

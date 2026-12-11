@@ -202,7 +202,6 @@ func (s *State) resolve() {
 		defer cancel()
 		var err error
 		video, err = api.Resolve(ctx, input)
-
 		return err
 	}, func(err error) {
 		if s.stopped || generation != s.generation {
@@ -296,7 +295,6 @@ func (s *State) checkAccount() {
 		defer cancel()
 		var err error
 		account, err = loader(ctx)
-
 		return err
 	}, func(err error) {
 		if s.stopped || generation != s.accountGeneration {

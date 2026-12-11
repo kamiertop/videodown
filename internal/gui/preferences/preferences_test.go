@@ -72,7 +72,6 @@ func TestPartialChangesPreserveCredentialsAndMergeLatestValue(t *testing.T) {
 	if err := store.UpdateConfig(func(c *storage.Config) error {
 		c.Douyin.Cookie = "fixture"
 		c.Bilibili.Auth.Cookie = "fixture"
-
 		return nil
 	}); err != nil {
 		t.Fatal(err)

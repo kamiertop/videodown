@@ -230,7 +230,6 @@ func (s *State) advanceBatch(b *batchSession) {
 			b.Error = err.Error()
 			b.StopRequested = true
 			s.advanceBatch(b)
-
 			return
 		}
 		fresh := 0
@@ -252,7 +251,6 @@ func (s *State) advanceBatch(b *batchSession) {
 			b.Error = "分页没有返回新视频，请刷新来源后重试"
 			b.StopRequested = true
 			s.advanceBatch(b)
-
 			return
 		}
 		b.Page++

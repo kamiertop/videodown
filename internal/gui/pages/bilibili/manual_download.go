@@ -227,7 +227,6 @@ func (s *State) parseDownloadInput() {
 		if group := groupFromView(detail.View, part); group != nil {
 			s.setParsedGroup(group)
 			s.stage.notice = ""
-
 			return
 		}
 		item := manualFromView(detail.View)

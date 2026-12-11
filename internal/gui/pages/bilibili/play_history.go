@@ -204,7 +204,6 @@ func (s *State) playHistoryVideos(navigate func(string)) {
 		ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceLarge)).Children(func() {
 			s.errorRow(s.play.items.Error, func() { s.loadPlayHistory(false) })
 		})
-
 		return
 	}
 	if len(items) == 0 {

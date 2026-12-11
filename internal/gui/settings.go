@@ -163,7 +163,6 @@ func (s *Shell) flushPendingSettings() {
 		pending := s.pendingSettings
 		s.pendingSettings = preferences.Changes{}
 		s.saveSettings(pending)
-
 		return
 	}
 	if s.pendingBrowse != nil {

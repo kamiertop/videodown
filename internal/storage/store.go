@@ -147,7 +147,6 @@ func (s *Store) SaveHistory(key, value string) error {
 
 func (s *Store) DeleteHistory(key string) error {
 	_, err := s.db.Exec(`DELETE FROM download_history WHERE key=?`, key)
-
 	return err
 }
 
@@ -156,7 +155,6 @@ func (s *Store) DeleteHistoryPrefix(prefix string) error {
 		return errors.New("unsupported prefix")
 	}
 	_, err := s.db.Exec(`DELETE FROM download_history WHERE substr(key,1,length(?))=?`, prefix, prefix)
-
 	return err
 }
 
@@ -175,7 +173,6 @@ func (s *Store) DeleteHistoryByPath(prefix, path string) error {
 // HistoryRows returns JSON models stored for one platform, newest first.
 func (s *Store) HistoryRows(platform string) ([]string, error) {
 	var rows []string
-
 	return rows, s.db.
 		Select(&rows, `SELECT payload FROM download_history WHERE platform=? ORDER BY downloaded DESC`, platform)
 }
