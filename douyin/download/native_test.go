@@ -24,7 +24,6 @@ func TestNativeDownloadsUseConfiguredWorkersAndPublishProgress(t *testing.T) {
 		c.Download.GroupingRule = "none"
 		c.Download.Concurrency = 3
 		c.Download.SleepSeconds = 0
-
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -45,7 +44,6 @@ func TestNativeDownloadsUseConfiguredWorkersAndPublishProgress(t *testing.T) {
 	s.client.GetClient().Transport = nativeTransport(func(r *http.Request) (*http.Response, error) {
 		started <- r.URL.Path
 		<-release
-
 		return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Header: http.Header{"Content-Type": {"video/mp4"}}, Body: io.NopCloser(strings.NewReader("fixture-video")), ContentLength: 13, Request: r}, nil
 	})
 	tasks := make([]Task, 0, 5)

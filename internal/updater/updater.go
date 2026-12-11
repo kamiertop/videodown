@@ -120,7 +120,6 @@ func CurrentVersion() string {
 
 func newerRelease(latest string) bool {
 	current := CurrentVersion()
-
 	return !semver.IsValid(current) || semver.Compare(latest, current) > 0
 }
 

@@ -111,7 +111,6 @@ func (c Config) Validate() error {
 func (s *Store) Config() Config {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
 	return s.config
 }
 

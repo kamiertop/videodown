@@ -22,7 +22,6 @@ func TestAudioDownloadKeepsOriginalStreamAndSeparateHistory(t *testing.T) {
 	if err := store.UpdateConfig(func(c *storage.Config) error {
 		c.Download.Directory = t.TempDir()
 		c.Download.FFmpegPath = "/missing/ffmpeg"
-
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -103,7 +102,6 @@ func TestAudioDuplicatesAndDRCChooseMatchingMedia(t *testing.T) {
 		c.Download.Directory = t.TempDir()
 		c.Download.Grouping = false
 		c.Download.SkipDownloaded = false
-
 		return nil
 	}); err != nil {
 		t.Fatal(err)

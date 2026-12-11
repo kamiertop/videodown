@@ -49,5 +49,4 @@ func sidAuthorization(raw, origin string, now time.Time, userSession ...string) 
 
 	return strings.Join(auth, " ")
 }
-
 func (c *Client) UserAgent() string { c.assureClient(); return c.client.UserAgent }

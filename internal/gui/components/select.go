@@ -34,7 +34,6 @@ func SelectPopup[T comparable](selectParts *ui.SelectParts[T], build func(ui.Ele
 	selectParts.Popup(func(panel ui.Element) {
 		panel.Style(s.Dynamic(func() s.Attr {
 			t := c.Theme()
-
 			return s.Of(s.Padding(t.Space(1)), s.Radius(t.Radius*1.5), s.Shadow(s.BoxShadow{
 				Y: t.Space(1), Blur: t.Space(4), Color: s.RGBA(0, 0, 0, 0.14),
 			}))

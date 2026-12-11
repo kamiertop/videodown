@@ -73,6 +73,5 @@ func qualitySelect(value *int, formats []yt.Format, compactWidth float32, contro
 func qualityLines(label string) (string, string) {
 	parts := strings.Split(label, " · ")
 	split := min(3, len(parts))
-
 	return strings.Join(parts[:split], " · "), strings.Join(parts[split:], " · ")
 }

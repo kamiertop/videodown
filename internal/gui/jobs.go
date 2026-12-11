@@ -48,7 +48,6 @@ func (j *backgroundJobs) drain() {
 		if len(j.queue) == 0 {
 			j.running = false
 			j.mu.Unlock()
-
 			return
 		}
 		job := j.queue[0]

@@ -66,7 +66,6 @@ func (s *State) downloadResults() {
 	rows := func() []any {
 		s.queueRevision.Get()
 		s.downloadRows = s.makeDownloadRows()
-
 		return s.downloadRows
 	}
 	s.downloadList = ui.List(rows, func(item any) any { return item }, func(value any, _ ui.ListRow) {

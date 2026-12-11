@@ -30,7 +30,6 @@ func (s *Shell) setupTray() {
 	if err != nil {
 		s.trayError = "系统托盘不可用，请选择退出程序或取消关闭。"
 		log.Printf("create system tray: %v", err)
-
 		return
 	}
 	s.tray = tray

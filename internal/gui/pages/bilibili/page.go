@@ -163,7 +163,6 @@ func (s *State) Form(path string, navigate func(string), goBack func()) {
 			ui.Column().Key(path).Style(tokens.FullFill, tokens.PageContent, mygostyle.FontSize(tokens.Body())).Children(func() {
 				s.authorRoute(mid, navigate, goBack)
 			})
-
 			return
 		}
 		ui.Show(detail, func() {

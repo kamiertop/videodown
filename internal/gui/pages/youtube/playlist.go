@@ -55,7 +55,6 @@ func (s *State) loadPlaylist(more bool) {
 			defer cancel()
 			var err error
 			result, err = api.Playlist(ctx, input, token)
-
 			return err
 		},
 		func(err error) {
@@ -115,7 +114,6 @@ func (s *State) removePlaylistRows(remove func(*playlistRow) bool) {
 			return false
 		}
 		s.playlistRemoved[row.Video.ID] = true
-
 		return true
 	})
 	s.playlistError = ""
@@ -230,7 +228,6 @@ func (s *State) playlistResults() {
 		if row == nil {
 			components.Button("加载更多", components.ButtonOptions{Variant: components.ButtonOutline, Loading: s.playlistLoading, Disabled: s.playlistLoading}).
 				Key("more").OnClick(func() { s.loadPlaylist(true) })
-
 			return
 		}
 		s.playlistCard(row)

@@ -45,7 +45,6 @@ func Dialog(open *ui.Signal[bool], opts DialogOptions, content func()) {
 					s.Dynamic(func() s.Attr {
 						t := c.Theme()
 						size := viewport.Get()
-
 						return s.Of(s.Width(t.Space(110)), s.MaxWidth(max(0, size.Width-2*inset)),
 							s.MaxHeight(max(0, size.Height-2*inset)), s.Padding(t.Space(5)),
 							s.Radius(t.Radius*2), s.Shadow(s.BoxShadow{Y: t.Space(2), Blur: t.Space(6), Color: s.RGBA(0, 0, 0, .12)}))

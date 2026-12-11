@@ -24,7 +24,6 @@ func TestConcurrentSameTitleDownloadsKeepBothFiles(t *testing.T) {
 		c.Download.Grouping = false
 		c.Download.SkipDownloaded = false
 		c.Download.Concurrency = 2
-
 		return nil
 	}); err != nil {
 		t.Fatal(err)

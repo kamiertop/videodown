@@ -289,7 +289,6 @@ func (s *State) queueStreamControls(bvid string) {
 	if entry.data.Error != "" {
 		s.errorRow(entry.data.Error, nil)
 		button("重新解析", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() { s.retryQueueItem(bvid) })
-
 		return
 	}
 	if !entry.data.Loaded || entry.data.Data.PlayURL == nil {

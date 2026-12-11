@@ -23,7 +23,6 @@ func TestDownloadCoverSavesOriginalAndRecordsHistory(t *testing.T) {
 	if err := store.UpdateConfig(func(c *storage.Config) error {
 		c.Download.Directory = dir
 		c.Download.GroupingRule = "author_source"
-
 		return nil
 	}); err != nil {
 		t.Fatal(err)

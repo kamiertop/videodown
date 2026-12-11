@@ -65,7 +65,6 @@ func (d *Douyin) getMsToken() (string, error) {
 		if strings.HasPrefix(resp.Name, "msToken") {
 			d.msToken.value = resp.Value
 			d.msToken.lastUpdated = time.Now()
-
 			return d.msToken.value, nil
 		}
 	}

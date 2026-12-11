@@ -51,7 +51,6 @@ func userAgent() string {
 // osName 返回操作系统名称，首字母大写，例如 Windows、Linux
 func osName() string {
 	goOS := runtime.GOOS
-
 	return strings.ToUpper(goOS[:1]) + goOS[1:]
 }
 
@@ -207,7 +206,6 @@ func NewABogus(platform string) *ABogus {
 func initRegCopy() []uint32 {
 	r := make([]uint32, len(initReg))
 	copy(r, initReg)
-
 	return r
 }
 
@@ -260,7 +258,6 @@ func list3(rng *rand.Rand, randomNum *float64) []int {
 func (a *ABogus) generateString1(randomNum1, randomNum2, randomNum3 *float64) string {
 	v := append(list1(a.rng, randomNum1), list2(a.rng, randomNum2)...)
 	v = append(v, list3(a.rng, randomNum3)...)
-
 	return fromCharCode(v...)
 }
 
@@ -269,7 +266,6 @@ func (a *ABogus) generateString2(urlParams, method string, startTime, endTime in
 	check := endCheckNum(values)
 	values = append(values, a.browserCode...)
 	values = append(values, check)
-
 	return rc4Encrypt(fromCharCode(values...), "y")
 }
 
@@ -323,7 +319,6 @@ func endCheckNum(values []int) int {
 func (a *ABogus) generateUACode(userAgent string) []int {
 	u := rc4Encrypt(userAgent, uaKey)
 	u = generateResult(u, "s3")
-
 	return a.sumString(u, 60)
 }
 
@@ -373,7 +368,6 @@ func (a *ABogus) sumString(s string, length int) []int {
 	a.writeString(s)
 	a.fill(length)
 	a.compress(a.chunk)
-
 	return regToArray(a.reg)
 }
 

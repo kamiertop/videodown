@@ -179,7 +179,6 @@ func (s *State) dynamicVideos(navigate func(string)) {
 				ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceLarge)).Children(func() {
 					s.errorRow(s.dynamic.items.Error, func() { s.loadDynamics(false) })
 				})
-
 				return
 			}
 			if len(items) == 0 {

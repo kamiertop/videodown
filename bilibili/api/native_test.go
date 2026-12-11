@@ -39,7 +39,6 @@ func TestNativeQRLoginPersistsAndLogoutClearsSharedStore(t *testing.T) {
 			resp := response(r, `{"code":0,"data":{"code":0,"refresh_token":"test-refresh"}}`)
 			resp.Header.Add("Set-Cookie", "SESSDATA=test-session; Path=/")
 			resp.Header.Add("Set-Cookie", "bili_jct=test-csrf; Path=/")
-
 			return resp, nil
 		}
 		if strings.Contains(r.URL.Path, "myinfo") {

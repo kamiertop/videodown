@@ -250,7 +250,6 @@ func (s *State) findAuthor(navigate func(string)) {
 		s.apiMu.Lock()
 		defer s.apiMu.Unlock()
 		uid, err = api.ParseSecUserID(raw)
-
 		return err
 	}, func(err error) {
 		if s.stopped || s.epoch != epoch || s.authorSeq != seq || s.activePath != origin {
@@ -586,7 +585,6 @@ func (s *State) restoreFolder(kind string) bool {
 		if f.Key == s.pendingFolder {
 			s.pendingFolder = ""
 			s.openList(&s.folderFeed, s.folderSource(cat.sourceKind(), f))
-
 			return true
 		}
 	}

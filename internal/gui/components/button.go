@@ -109,7 +109,6 @@ func buttonFace(variant ButtonVariant, disabled bool) ui.Element {
 		return b.Style(s.Dynamic(func() s.Attr {
 			color := ui.Current().Theme().Danger
 			black := s.RGB(0, 0, 0)
-
 			return s.Of(s.Hover(s.Background(color.Mix(black, 0.12))), s.Pressed(s.Background(color.Mix(black, 0.25))))
 		}))
 	}

@@ -323,7 +323,6 @@ func (s *State) advance(g *downloadGroup) {
 					g.Error = err.Error()
 					g.Stop = true
 					s.advance(g)
-
 					return
 				}
 				fresh := 0
@@ -338,7 +337,6 @@ func (s *State) advance(g *downloadGroup) {
 					g.Error = "分页没有返回新作品"
 					g.Stop = true
 					s.advance(g)
-
 					return
 				}
 				g.Cursor, g.More = page.Next, page.More
@@ -360,7 +358,6 @@ func (s *State) advance(g *downloadGroup) {
 	if g.Title == "" {
 		s.dismiss(g)
 		s.pump()
-
 		return
 	}
 	if g.Status == "done" && g.Failed == 0 && s.runtime.After != nil {

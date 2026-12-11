@@ -20,7 +20,6 @@ func TestTOMLAndSQLitePersistIndependently(t *testing.T) {
 	if err := s.UpdateConfig(func(c *Config) error {
 		c.Bilibili.Auth.Cookie = "SESSDATA=secret"
 		c.Bilibili.Auth.CSRF = "secret"
-
 		return nil
 	}); err != nil {
 		t.Fatal(err)

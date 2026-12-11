@@ -154,7 +154,6 @@ const (
 // Font 返回随系统文字缩放变化的字号绑定。
 func Font(size float32) func() float32 {
 	c := ui.Current()
-
 	return func() float32 {
 		return scaledFont(size, c.Preferences().TextScale)
 	}

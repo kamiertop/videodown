@@ -65,7 +65,6 @@ func (s *State) videoCard(v model.AwemeItem, navigate func(string)) {
 	selected := func() bool {
 		s.selectionRevision.Get()
 		s.resourceRevision.Get()
-
 		return s.selected[v.AwemeId]
 	}
 	card.Style(mygostyle.Hover(mygostyle.Background(mygostyle.Palette.SurfaceHover)),

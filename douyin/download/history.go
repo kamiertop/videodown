@@ -50,7 +50,6 @@ func (d *Service) ClearDownloadHistory() error {
 		return err
 	}
 	d.invalidateHistory()
-
 	return nil
 }
 
@@ -114,7 +113,6 @@ func (d *Service) historySnapshot() ([]HistoryItem, error) {
 	if d.historyValid {
 		items := d.historyItems
 		d.historyMu.RUnlock()
-
 		return items, nil
 	}
 	d.historyMu.RUnlock()

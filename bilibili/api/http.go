@@ -20,7 +20,6 @@ const (
 
 func secPlatform() string {
 	goOS := runtime.GOOS
-
 	return fmt.Sprintf(`"%s"`, strings.ToUpper(goOS[:1])+goOS[1:])
 }
 
