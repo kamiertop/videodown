@@ -44,9 +44,9 @@ func TestFFmpegStatusFollowsProbe(t *testing.T) {
 	}}
 	test := ui.NewTester(func() { tokens.UseTheme(); state.ffmpegStatusCard(services) }, 700, 300)
 	test.Frame()
-	if calls.Load() == 0 {
-		t.Fatalf("the card did not probe as it was made: %v", test.Texts())
-	}
+	// The probe starts on its own goroutine, so wait for it to be asked rather
+	// than expect it within the first frame.
+	waitFor(t, test, func() bool { return calls.Load() == 1 }, "the card did not probe as it was made")
 	// The answer lands from the probe's goroutine on a later frame.
 	waitFor(t, test, func() bool { return test.HasText("已就绪") && test.HasText("/usr/bin/ffmpeg") }, "probe result not shown")
 	if !test.HasText("ffmpeg version 7.1") {
@@ -83,7 +83,7 @@ func TestFFmpegStatusFollowsProbe(t *testing.T) {
 
 // TestFFmpegStatusRebuiltCardKeepsLastAnswer covers the settings form being
 // rebuilt by a save: the new card probes again and shows the last answer
-// meanwhile, rather than flash a placeholder.
+// meanwhile, rather than flash a placeholder, then its own answer.
 func TestFFmpegStatusRebuiltCardKeepsLastAnswer(t *testing.T) {
 	state := NewState()
 	release := make(chan struct{})
@@ -91,26 +91,34 @@ func TestFFmpegStatusRebuiltCardKeepsLastAnswer(t *testing.T) {
 	releaseProbe := func() { releaseOnce.Do(func() { close(release) }) }
 	t.Cleanup(releaseProbe)
 	var calls atomic.Int32
+	const first, second = "ffmpeg version 7.1", "ffmpeg version 8.0"
 	services := Services{SettingsAvailable: true, CheckFFmpeg: func(_ string) (FFmpegStatus, error) {
+		version := first
 		if calls.Add(1) > 1 {
 			<-release
+			version = second
 		}
 
-		return FFmpegStatus{Path: "/usr/bin/ffmpeg", Version: "ffmpeg version 7.1"}, nil
+		return FFmpegStatus{Path: "/usr/bin/ffmpeg", Version: version}, nil
 	}}
 	revision := ui.NewSignal(0)
 	test := ui.NewTester(func() {
 		tokens.UseTheme()
 		ui.Dynamic(func() { revision.Get(); state.ffmpegStatusCard(services) })
 	}, 700, 300)
-	waitFor(t, test, func() bool { return test.HasText("已就绪") && calls.Load() == 1 }, "first probe not shown")
+	waitFor(t, test, func() bool { return test.HasText(first) && calls.Load() == 1 }, "first probe not shown")
 
-	// A save rebuilds the form; the probe it starts waits for its answer.
+	// A save rebuilds the form. The probe the new card starts waits for its
+	// answer (it blocks on release); the probe begins on its own goroutine, so
+	// wait until it has been asked, then the card must still show the last
+	// answer and no placeholder.
 	revision.Set(1)
-	test.Frame()
-	if calls.Load() != 2 || !test.HasText("已就绪") || test.HasText("检测中") {
-		t.Fatalf("rebuilt card probed %d times and shows %v; want the last answer while probing", calls.Load(), test.Texts())
+	waitFor(t, test, func() bool { return calls.Load() == 2 }, "the rebuilt card did not probe again")
+	if !test.HasText("已就绪") || !test.HasText(first) || test.HasText(second) || test.HasText("检测中") {
+		t.Fatalf("rebuilt card shows %v; want the last answer while probing", test.Texts())
 	}
+
+	// Once it lands, the rebuilt card shows its own answer.
 	releaseProbe()
-	waitFor(t, test, func() bool { return test.HasText("ffmpeg version 7.1") }, "answer after the rebuild not shown")
+	waitFor(t, test, func() bool { return test.HasText(second) && !test.HasText(first) }, "answer after the rebuild not shown")
 }
