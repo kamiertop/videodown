@@ -10,7 +10,7 @@ import (
 func TestTitleBarNavigation(t *testing.T) {
 	for _, width := range []int{760, 1200} {
 		s := NewShell()
-		test := ui.NewTester(s.view, width, 600)
+		test := ui.NewTester(s.view, float32(width), float32(600))
 		test.Frame()
 		for _, label := range []string{"前往首页", "前往B 站", "前往抖音", "前往YouTube", "打开 GitHub 仓库", "打开设置", "最小化", "最大化", "关闭"} {
 			r, ok := test.Find(label)
@@ -47,6 +47,24 @@ func TestTitleBarNavigation(t *testing.T) {
 		test.Frame()
 		if s.router.Path() != "/" {
 			t.Fatalf("Home navigation: %s", s.router.Path())
+		}
+	}
+}
+
+func TestTitleBarNavigationAtLargeTextScales(t *testing.T) {
+	shell := NewShell()
+	test := ui.NewTester(shell.view, 1000, 720)
+	t.Cleanup(test.Close)
+	for _, scale := range []float32{1, 1.5, 2} {
+		test.SetPreferences(ui.Preferences{TextScale: scale})
+		for _, width := range []float32{760, 1000, 1200, 1500} {
+			test.Resize(width, 720)
+			nav, navOK := test.Find("前往YouTube")
+			brand, brandOK := test.Find("应用标识")
+			controls, controlsOK := test.Find("打开 GitHub 仓库")
+			if !navOK || !brandOK || !controlsOK || nav.X+nav.W > brand.X || controls.X < brand.X+brand.W {
+				t.Fatalf("width %.0f, text scale %.1f: navigation %v, brand %v, controls %v overlap or are missing", width, scale, nav, brand, controls)
+			}
 		}
 	}
 }

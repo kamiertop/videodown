@@ -1,6 +1,8 @@
 package ffmpeg
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,7 +17,7 @@ func TestFFmpegUsesCustomExecutableForDetectionAndDownload(t *testing.T) {
 	custom := filepath.Join(dir, "custom-ffmpeg")
 	output := filepath.Join(dir, "result.m4a")
 	script := "#!/bin/sh\nif [ \"$1\" = '-version' ]; then echo 'ffmpeg version fixture'; exit 0; fi\nfor arg do last=\"$arg\"; done\nprintf fixture > \"$last\"\n"
-	if err := os.WriteFile(custom, []byte(script), 0700); err != nil {
+	if err := os.WriteFile(custom, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	path, version, err := Check(custom)
@@ -30,5 +32,14 @@ func TestFFmpegUsesCustomExecutableForDetectionAndDownload(t *testing.T) {
 	}
 	if _, _, err := Check(filepath.Join(dir, "missing")); err == nil {
 		t.Fatal("invalid custom path fell back to system executable")
+	}
+}
+
+func TestCheckContextHonorsCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if _, _, err := CheckContext(ctx, "unused-ffmpeg"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("CheckContext returned %v, want context.Canceled", err)
 	}
 }

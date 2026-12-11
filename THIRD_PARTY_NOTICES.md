@@ -55,10 +55,14 @@ on 2026-10-30. The Go picker filters duplicate default-language renditions, give
 DRC its own stable selection ID, and uses the same selection rules for the UI,
 audio downloads and video/audio merging.
 
-## Lucide icons (via oneo-me/onevra)
+## Lucide icons
 
-- Source: https://github.com/oneo-me/onevra (module `github.com/oneo-me/onevra/source`, package `icons/lucide`)
-- Upstream: https://lucide.dev, pinned per the module's `upstream.json`
-- License: ISC; full copyright and permission notice in the module's `icons/lucide/LICENSE`.
-- Use: the application resolves named icons (`internal/gui/icons`) to the generated
-  Lucide accessors and renders them as SVGs through MyGo.
+- Upstream: https://github.com/lucide-icons/lucide, commit `440a1e1dfb1e712505308da46bead3c28b1f1398`.
+- The SVGs were previously supplied by Onevra and are now embedded in `internal/gui/icons`.
+- License: see `internal/gui/icons/LICENSE.lucide` for the Lucide and Feather notices.
+
+## Onevra palette
+
+- Source: https://github.com/oneo-me/onevra, module `github.com/oneo-me/onevra/source` v0.2026.19.
+- Use: the light and dark palette definitions in `internal/gui/tokens/palette.go`.
+- License: MIT. See `internal/gui/tokens/LICENSE.onevra`.

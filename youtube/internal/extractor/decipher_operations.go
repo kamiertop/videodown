@@ -14,6 +14,7 @@ func newSwapFunc(arg int) DecipherOperation {
 	return func(bs []byte) []byte {
 		pos := arg % len(bs)
 		bs[0], bs[pos] = bs[pos], bs[0]
+
 		return bs
 	}
 }
@@ -25,5 +26,6 @@ func reverseFunc(bs []byte) []byte {
 		l++
 		r--
 	}
+
 	return bs
 }

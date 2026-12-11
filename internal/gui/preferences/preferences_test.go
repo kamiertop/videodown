@@ -36,6 +36,7 @@ func TestSavedSettingsSurviveRestart(t *testing.T) {
 		t.Fatal("default settings must not create a close preference")
 	}
 }
+
 func TestInvalidSettingsAreAtomic(t *testing.T) {
 	store, err := storage.OpenMemory()
 	if err != nil {
@@ -49,7 +50,8 @@ func TestInvalidSettingsAreAtomic(t *testing.T) {
 		{Theme: new("dark"), Concurrency: new(0)},
 		{Filename: new(""), GroupingRule: new("author")},
 		{Filename: new("literal without variables")},
-		{ParseConcurrency: new(6)}, {Sleep: new(int64(3601))},
+		{ParseConcurrency: new(6)},
+		{Sleep: new(int64(3601))},
 	} {
 		if err := Save(store, values); err == nil {
 			t.Fatalf("invalid values accepted: %v", values)
@@ -70,6 +72,7 @@ func TestPartialChangesPreserveCredentialsAndMergeLatestValue(t *testing.T) {
 	if err := store.UpdateConfig(func(c *storage.Config) error {
 		c.Douyin.Cookie = "fixture"
 		c.Bilibili.Auth.Cookie = "fixture"
+
 		return nil
 	}); err != nil {
 		t.Fatal(err)

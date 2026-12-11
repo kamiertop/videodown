@@ -1,65 +1,79 @@
 package gui
 
 import (
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	newctheme "github.com/oneo-me/onevra/source/theme"
 
-	"github.com/kamiertop/videodown/internal/gui/pages/settings"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
-// applyTheme installs the window's Onevra palette, following the configured
-// mode and the desktop's high-contrast preference.
-func (s *Shell) applyTheme(c *ui.Context) {
-	var t *ui.Theme
-	switch s.pages.Settings.Config.Theme {
-	case "cupcake":
-		t = cupcakeTheme()
-	case "caramellatte":
-		t = caramellatteTheme()
-	default:
-		dark := s.pages.Settings.Mode == settings.ModeDark
-		if s.pages.Settings.Mode == settings.ModeSystem {
-			dark = c.Theme().Dark
+// applyTheme follows the configured appearance and desktop contrast.
+func (s *Shell) applyTheme() {
+	c := ui.Current()
+	type appearance struct {
+		theme     string
+		contrast  bool
+		textScale float32
+	}
+	ui.Watch(func() appearance {
+		s.settingsSignal().Get()
+		prefs := c.Preferences()
+
+		return appearance{s.pages.Settings.Config.Theme, prefs.HighContrast, prefs.TextScale}
+	}, func(pref, _ appearance) {
+		configure := func(t *ui.Theme) *ui.Theme {
+			tokens.ConfigureTheme(t, pref.textScale)
+			if pref.contrast {
+				t.Border = t.Border.Mix(t.Text, 0.45)
+				t.TextMuted = t.TextMuted.Mix(t.Text, 0.4)
+				t.Selection = t.Surface.Mix(t.Text, 0.18)
+				t.Focus.A = 255
+				t.Scrollbar = t.Scrollbar.Alpha(1.6)
+			}
+
+			return t
 		}
-		t = newctheme.Palette(dark)
-	}
-	if p := c.Preferences(); p.HighContrast {
-		t.Border = t.Border.Mix(t.Text, 0.45)
-		t.TextMuted = t.TextMuted.Mix(t.Text, 0.4)
-		t.Focus.A = 255
-		t.Scrollbar = t.Scrollbar.Alpha(1.6)
-	}
-	c.SetTheme(t)
+		switch pref.theme {
+		case "cupcake":
+			c.SetTheme(configure(cupcakeTheme()))
+		case "caramellatte":
+			c.SetTheme(configure(caramellatteTheme()))
+		case "system":
+			c.SetThemes(configure(tokens.LightPalette()), configure(tokens.DarkPalette()))
+		default:
+			c.SetTheme(configure(tokens.Palette(pref.theme == "dark")))
+		}
+	})
 }
 
-// cupcakeTheme is the pastel cupcake appearance on Onevra's light palette.
+// cupcakeTheme is the pastel cupcake appearance on the default light palette.
 func cupcakeTheme() *ui.Theme {
-	t := newctheme.LightPalette()
-	t.Background = ui.Hex("#FAF7F5")
-	t.Surface = ui.Hex("#FFFFFF")
-	t.SurfaceHover = ui.Hex("#F3E6E9")
-	t.SurfacePressed = ui.Hex("#D9EFEF")
-	t.Border = ui.Hex("#E7DCD8")
-	t.Accent = ui.Hex("#65C3C8")
-	t.AccentHover = ui.Hex("#52A9AF")
-	t.AccentPressed = ui.Hex("#438C91")
-	t.AccentText = ui.Hex("#123538")
-	t.Selection = ui.Hex("#D9EFEF")
+	t := tokens.LightPalette()
+	t.Background = mygostyle.Hex("#FAF7F5")
+	t.Surface = mygostyle.Hex("#FFFFFF")
+	t.SurfaceHover = mygostyle.Hex("#F3E6E9")
+	t.SurfacePressed = mygostyle.Hex("#D9EFEF")
+	t.Border = mygostyle.Hex("#E7DCD8")
+	t.Accent = mygostyle.Hex("#65C3C8")
+	t.AccentHover = mygostyle.Hex("#52A9AF")
+	t.AccentPressed = mygostyle.Hex("#438C91")
+	t.AccentText = mygostyle.Hex("#123538")
+	t.Selection = mygostyle.Hex("#D9EFEF")
 	t.Focus = t.Accent
 
 	return t
 }
 
-// caramellatteTheme is the warm caramel appearance on Onevra's light palette.
+// caramellatteTheme is the warm caramel appearance on the default light palette.
 func caramellatteTheme() *ui.Theme {
-	t := newctheme.LightPalette()
-	t.Background = ui.Hex("#F6EDE2")
-	t.Surface = ui.Hex("#FFFAF5")
-	t.Accent = ui.Hex("#A45A32")
-	t.AccentHover = ui.Hex("#8E4C29")
-	t.AccentPressed = ui.Hex("#753E21")
-	t.AccentText = ui.Hex("#FFF8EE")
-	t.Selection = ui.Hex("#F3DDC4")
+	t := tokens.LightPalette()
+	t.Background = mygostyle.Hex("#F6EDE2")
+	t.Surface = mygostyle.Hex("#FFFAF5")
+	t.Accent = mygostyle.Hex("#A45A32")
+	t.AccentHover = mygostyle.Hex("#8E4C29")
+	t.AccentPressed = mygostyle.Hex("#753E21")
+	t.AccentText = mygostyle.Hex("#FFF8EE")
+	t.Selection = mygostyle.Hex("#F3DDC4")
 	t.Focus = t.Accent
 
 	return t

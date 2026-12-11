@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -56,7 +57,7 @@ func TestHTTPAndSOCKSProxyRouting(t *testing.T) {
 							return
 						}
 						if greeting[0] != 5 || greeting[1] != 1 || greeting[2] != 0 {
-							result <- fmt.Errorf("bad SOCKS greeting")
+							result <- errors.New("bad SOCKS greeting")
 							return
 						}
 						if _, err := remote.Write([]byte{5, 0}); err != nil {
@@ -69,7 +70,7 @@ func TestHTTPAndSOCKSProxyRouting(t *testing.T) {
 							return
 						}
 						if header[0] != 5 || header[1] != 1 || header[3] != 3 {
-							result <- fmt.Errorf("bad SOCKS connect")
+							result <- errors.New("bad SOCKS connect")
 							return
 						}
 						target := make([]byte, int(header[4])+2)
@@ -78,7 +79,7 @@ func TestHTTPAndSOCKSProxyRouting(t *testing.T) {
 							return
 						}
 						if string(target[:len(target)-2]) != "media.test" {
-							result <- fmt.Errorf("SOCKS target mismatch")
+							result <- errors.New("SOCKS target mismatch")
 							return
 						}
 						if _, err := remote.Write([]byte{5, 0, 0, 1, 127, 0, 0, 1, 0, 80}); err != nil {
@@ -93,12 +94,13 @@ func TestHTTPAndSOCKSProxyRouting(t *testing.T) {
 					}
 					defer request.Body.Close()
 					if request.Host != "media.test" || request.URL.Path != "/video" {
-						result <- fmt.Errorf("wrong target")
+						result <- errors.New("wrong target")
 						return
 					}
 					_, err = io.WriteString(remote, "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\ndata")
 					result <- err
 				}()
+
 				return local, nil
 			})
 			response, err := client.R().Get("http://media.test/video")
@@ -138,7 +140,7 @@ func TestHTTPSDownloadThroughAuthenticatedConnectProxy(t *testing.T) {
 	result := make(chan error, 1)
 	client.SetDial(func(ctx context.Context, network, address string) (net.Conn, error) {
 		if address != "proxy.test:1080" {
-			return nil, fmt.Errorf("bypassed proxy")
+			return nil, errors.New("bypassed proxy")
 		}
 		local, remote := net.Pipe()
 		go func() {
@@ -149,8 +151,8 @@ func TestHTTPSDownloadThroughAuthenticatedConnectProxy(t *testing.T) {
 				result <- err
 				return
 			}
-			if connect.Method != "CONNECT" || connect.Host != "media.test:443" || connect.Header.Get("Proxy-Authorization") != "Basic dXNlcjpwYXNz" {
-				result <- fmt.Errorf("invalid CONNECT target or proxy authentication")
+			if connect.Method != http.MethodConnect || connect.Host != "media.test:443" || connect.Header.Get("Proxy-Authorization") != "Basic dXNlcjpwYXNz" {
+				result <- errors.New("invalid CONNECT target or proxy authentication")
 				return
 			}
 			if _, err = io.WriteString(remote, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
@@ -167,12 +169,13 @@ func TestHTTPSDownloadThroughAuthenticatedConnectProxy(t *testing.T) {
 			}
 			defer request.Body.Close()
 			if request.Header.Get("Proxy-Authorization") != "" {
-				result <- fmt.Errorf("proxy credentials leaked to origin")
+				result <- errors.New("proxy credentials leaked to origin")
 				return
 			}
 			_, err = io.WriteString(tunnel, "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\ndata")
 			result <- err
 		}()
+
 		return local, nil
 	})
 	response, err := client.R().Get("https://media.test/video")
@@ -206,6 +209,7 @@ func TestStreamBodyRemainsCancelable(t *testing.T) {
 			var b [1]byte
 			remote.Read(b[:])
 		}()
+
 		return local, nil
 	})
 	ctx, cancel := context.WithCancel(context.Background())

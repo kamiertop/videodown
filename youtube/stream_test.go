@@ -43,8 +43,9 @@ func TestParallelRangesWriteInOrderAndReportMonotonicProgress(t *testing.T) {
 		if _, err := fmt.Sscanf(r.URL.Query().Get("range"), "%d-%d", &start, &end); err != nil {
 			return nil, err
 		}
-		data := bytes.Repeat([]byte{byte(start / streamChunkSize)}, int(end-start+1))
-		return &http.Response{StatusCode: 200, ContentLength: int64(len(data)), Body: io.NopCloser(bytes.NewReader(data)), Header: make(http.Header)}, nil
+		data := bytes.Repeat([]byte{byte((start / streamChunkSize) & 0xff)}, int(end-start+1))
+
+		return &http.Response{StatusCode: http.StatusOK, ContentLength: int64(len(data)), Body: io.NopCloser(bytes.NewReader(data)), Header: make(http.Header)}, nil
 	}))
 	file, err := os.CreateTemp(t.TempDir(), "parts")
 	if err != nil {
@@ -75,6 +76,7 @@ func TestParallelRangesWriteInOrderAndReportMonotonicProgress(t *testing.T) {
 		}
 	}
 }
+
 func TestRangeRetryDoesNotDoubleCountOrCorruptFile(t *testing.T) {
 	requests := 0
 	client := netclient.New("", 0, transportFunc(func(r *http.Request) (*http.Response, error) {
@@ -83,7 +85,8 @@ func TestRangeRetryDoesNotDoubleCountOrCorruptFile(t *testing.T) {
 		if requests == 1 {
 			data = "ab"
 		}
-		return &http.Response{StatusCode: 200, ContentLength: 4, Body: io.NopCloser(bytes.NewBufferString(data)), Header: make(http.Header)}, nil
+
+		return &http.Response{StatusCode: http.StatusOK, ContentLength: 4, Body: io.NopCloser(bytes.NewBufferString(data)), Header: make(http.Header)}, nil
 	}))
 	file, err := os.CreateTemp(t.TempDir(), "retry")
 	if err != nil {

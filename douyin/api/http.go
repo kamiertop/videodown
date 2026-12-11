@@ -80,6 +80,7 @@ func (d *Douyin) publicQueryParams() (map[string]any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("获取 cookie 参数失败: %w", err)
 	}
+
 	return map[string]any{
 		"device_platform":     "webapp",
 		"aid":                 6383,
@@ -199,12 +200,14 @@ func NewABogus(platform string) *ABogus {
 	}
 	a.browserLen = len(a.browser)
 	a.browserCode = charCodeAt(a.browser)
+
 	return a
 }
 
 func initRegCopy() []uint32 {
 	r := make([]uint32, len(initReg))
 	copy(r, initReg)
+
 	return r
 }
 
@@ -213,14 +216,16 @@ func charCodeAt(s string) []int {
 	for i := range s {
 		out[i] = int(s[i])
 	}
+
 	return out
 }
 
 func fromCharCode(values ...int) string {
 	b := make([]byte, len(values))
 	for i, v := range values {
-		b[i] = byte(v)
+		b[i] = byte(v & 0xff)
 	}
+
 	return string(b)
 }
 
@@ -231,6 +236,7 @@ func randomList(rng *rand.Rand, randomNum *float64, b, c, d, e, f, g int) []int 
 	}
 	v1 := int(r) & 255
 	v2 := int(r) >> 8
+
 	return []int{
 		v1&b | d,
 		v1&c | e,
@@ -254,6 +260,7 @@ func list3(rng *rand.Rand, randomNum *float64) []int {
 func (a *ABogus) generateString1(randomNum1, randomNum2, randomNum3 *float64) string {
 	v := append(list1(a.rng, randomNum1), list2(a.rng, randomNum2)...)
 	v = append(v, list3(a.rng, randomNum3)...)
+
 	return fromCharCode(v...)
 }
 
@@ -262,6 +269,7 @@ func (a *ABogus) generateString2(urlParams, method string, startTime, endTime in
 	check := endCheckNum(values)
 	values = append(values, a.browserCode...)
 	values = append(values, check)
+
 	return rc4Encrypt(fromCharCode(values...), "y")
 }
 
@@ -274,6 +282,7 @@ func (a *ABogus) generateString2List(urlParams, method string, startTime, endTim
 	}
 	paramsArray := sm3ToArray(sm3ToArrayString(urlParams + endString))
 	methodArray := sm3ToArray(sm3ToArrayString(method + endString))
+
 	return list4(
 		int((endTime>>24)&255),
 		paramsArray[21],
@@ -307,12 +316,14 @@ func endCheckNum(values []int) int {
 	for _, v := range values {
 		n ^= v
 	}
+
 	return n
 }
 
 func (a *ABogus) generateUACode(userAgent string) []int {
 	u := rc4Encrypt(userAgent, uaKey)
 	u = generateResult(u, "s3")
+
 	return a.sumString(u, 60)
 }
 
@@ -349,6 +360,7 @@ func percentDecodeBytes(s string) []byte {
 		}
 		out = append(out, s[i])
 	}
+
 	return out
 }
 
@@ -361,6 +373,7 @@ func (a *ABogus) sumString(s string, length int) []int {
 	a.writeString(s)
 	a.fill(length)
 	a.compress(a.chunk)
+
 	return regToArray(a.reg)
 }
 
@@ -387,6 +400,7 @@ func regToArray(reg []uint32) []int {
 		c >>= 8
 		out[4*i] = int(255 & c)
 	}
+
 	return out
 }
 
@@ -431,6 +445,7 @@ func generateF(e []byte) []uint32 {
 	for n := 68; n < 132; n++ {
 		r[n] = (r[n-68] ^ r[n-64]) & 0xFFFFFFFF
 	}
+
 	return r
 }
 
@@ -443,6 +458,7 @@ func pe(e int) uint32 {
 	if e >= 0 && e < 16 {
 		return 2043430169
 	}
+
 	return 2055708042
 }
 
@@ -450,6 +466,7 @@ func he(e int, r, t, n uint32) uint32 {
 	if e >= 0 && e < 16 {
 		return (r ^ t ^ n) & 0xFFFFFFFF
 	}
+
 	return (r&t | r&n | t&n) & 0xFFFFFFFF
 }
 
@@ -457,6 +474,7 @@ func ve(e int, r, t, n uint32) uint32 {
 	if e >= 0 && e < 16 {
 		return (r ^ t ^ n) & 0xFFFFFFFF
 	}
+
 	return (r&t | ^r&n) & 0xFFFFFFFF
 }
 
@@ -467,8 +485,9 @@ func sm3ToArrayString(s string) []int {
 func sm3ToArray(values []int) []int {
 	data := make([]byte, len(values))
 	for i, v := range values {
-		data[i] = byte(v)
+		data[i] = byte(v & 0xff)
 	}
+
 	return sm3Digest(data)
 }
 
@@ -480,13 +499,14 @@ func sm3Digest(data []byte) []int {
 		msg = append(msg, 0)
 	}
 	for i := 7; i >= 0; i-- {
-		msg = append(msg, byte(bitLen>>(uint(i)*8)))
+		msg = append(msg, byte((bitLen>>(uint(i)*8))&0xff))
 	}
 
 	reg := initRegCopy()
 	for i := 0; i < len(msg); i += 64 {
 		compressSM3(reg, msg[i:i+64])
 	}
+
 	return regToArray(reg)
 }
 
@@ -559,6 +579,7 @@ func generateBrowserInfo(platform string, rng *rand.Rand) string {
 		"24",
 		platform,
 	}
+
 	return strings.Join(values, "|")
 }
 
@@ -575,13 +596,14 @@ func rc4Encrypt(plaintext, key string) string {
 	out := make([]byte, len(plaintext))
 	i := 0
 	j = 0
-	for k := 0; k < len(plaintext); k++ {
+	for k := range len(plaintext) {
 		i = (i + 1) % 256
 		j = (j + s[i]) % 256
 		s[i], s[j] = s[j], s[i]
 		t := (s[i] + s[j]) % 256
-		out[k] = byte(s[t] ^ int(plaintext[k]))
+		out[k] = byte(s[t]&0xff) ^ plaintext[k]
 	}
+
 	return string(out)
 }
 
@@ -613,6 +635,7 @@ func generateResult(s, alphabetName string) string {
 	for result.Len()%4 != 0 {
 		result.WriteByte('=')
 	}
+
 	return result.String()
 }
 
@@ -631,6 +654,7 @@ func (a *ABogus) GetValue(urlParams any, method string, startTime, endTime int64
 	}
 	string1 := a.generateString1(randomNum1, randomNum2, randomNum3)
 	string2 := a.generateString2(params, method, startTime, endTime)
+
 	return generateResult(string1+string2, "s4")
 }
 

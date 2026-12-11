@@ -8,13 +8,13 @@ import (
 
 	dyapi "github.com/kamiertop/videodown/douyin/api"
 	"github.com/kamiertop/videodown/douyin/download"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 func TestParseFailureDoesNotPersistAcrossPages(t *testing.T) {
 	s := NewState()
 	s.api = &dyapi.Douyin{}
-	s.link = "无效链接"
+	s.link.Set("无效链接")
 	s.runtime.Run = func(work func() error, done func(error)) { done(work()) }
 	var notifications []string
 	s.runtime.Notify = func(message string, failed bool) {
@@ -23,9 +23,9 @@ func TestParseFailureDoesNotPersistAcrossPages(t *testing.T) {
 		}
 	}
 	path := "/douyin/download"
-	test := ui.NewTester(func(c *ui.Context) {
-		style.UseTheme(c)
-		s.Form(c, path, func(string) {}, func() {})
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
+		s.Form(path, func(string) {}, func() {})
 	}, 1200, 720)
 	test.Frame()
 	if err := test.Click("解析"); err != nil {
@@ -58,9 +58,9 @@ func TestHistoryOpenFailureShowsToast(t *testing.T) {
 			toasts = append(toasts, message)
 		}
 	}
-	test := ui.NewTester(func(c *ui.Context) {
-		style.UseTheme(c)
-		s.Form(c, "/douyin/history", func(string) {}, func() {})
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
+		s.Form("/douyin/history", func(string) {}, func() {})
 	}, 1200, 720)
 	test.Frame()
 	if err := test.Click("本地打开"); err != nil {
@@ -95,9 +95,9 @@ func TestHistoryOpenFailureInlineFallback(t *testing.T) {
 	s.history.Data.Items = []download.HistoryItem{{AwemeID: "gone2", Title: "被移动的视频", Path: "/download/moved/video.mp4"}}
 	s.runtime.OpenFile = func(string) error { return errors.New("文件不存在") }
 	s.runtime.Run = func(work func() error, done func(error)) { done(work()) }
-	test := ui.NewTester(func(c *ui.Context) {
-		style.UseTheme(c)
-		s.Form(c, "/douyin/history", func(string) {}, func() {})
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
+		s.Form("/douyin/history", func(string) {}, func() {})
 	}, 1200, 720)
 	test.Frame()
 	if err := test.Click("本地打开"); err != nil {

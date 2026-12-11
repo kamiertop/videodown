@@ -6,6 +6,7 @@ import (
 	biliapi "github.com/kamiertop/videodown/bilibili/api"
 	bilidownload "github.com/kamiertop/videodown/bilibili/download"
 	"github.com/kamiertop/videodown/internal/gui/guiruntime"
+	"github.com/kamiertop/videodown/internal/gui/navigation"
 )
 
 type resource[T any] struct {
@@ -36,11 +37,13 @@ func loadWith[T any](s *State, r *resource[T], schedule func(work func() error, 
 	seq, epoch := r.seq, s.epoch
 	r.Loading = true
 	r.Error = ""
+	s.refreshResources()
 	var data T
 	schedule(func() error { var err error; data, err = work(); return err }, func(err error) {
 		if s.stopped || s.epoch != epoch || r.seq != seq {
 			return
 		}
+		defer s.refreshResources()
 		r.Loading = false
 		if err != nil {
 			r.Error = err.Error()
@@ -56,9 +59,11 @@ func loadWith[T any](s *State, r *resource[T], schedule func(work func() error, 
 
 func (s *State) Configure(api *biliapi.BiliBili, runtime guiruntime.Runtime) {
 	s.api = api
-	s.runtime = runtime
+	s.runtime = runtime.OnComplete(func() { s.refreshResources(); s.refreshDownloads() })
 }
+
 func (s *State) ConfigureDownloads(backend *bilidownload.Service) { s.downloadBackend = backend }
+
 func (s *State) Start() {
 	if s.api == nil || s.started {
 		return
@@ -68,6 +73,7 @@ func (s *State) Start() {
 	s.stopped = false
 	s.checkAccount()
 }
+
 func (s *State) Stop() {
 	if s.cancel != nil {
 		s.cancel()
@@ -103,6 +109,10 @@ func (s *State) enter(section string) {
 	case "download":
 		s.ensureQueueResolves()
 	case "up":
+		if mid, detail := navigation.BilibiliAuthorID(s.activePath); detail {
+			s.ensureAuthor(mid)
+			return
+		}
 		if !s.follows.list.Loaded && !s.follows.list.Loading && s.follows.list.Error == "" {
 			s.loadFollows(false)
 		}
@@ -121,3 +131,7 @@ func (s *State) enter(section string) {
 
 // Leave stops account polling when another platform or settings becomes active.
 func (s *State) Leave() { s.routeSeq++; s.activePath = ""; s.enter("") }
+
+func (s *State) refreshResources() {
+	s.resourceRevision.Update(func(v uint64) uint64 { return v + 1 })
+}

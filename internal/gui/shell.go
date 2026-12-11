@@ -1,5 +1,4 @@
-// Package gui is videodown's native UI: a MyGo window drawn with Onevra
-// components for the Go-native application.
+// Package gui implements VideoDown's native MyGo interface.
 package gui
 
 import (
@@ -7,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	biliapi "github.com/kamiertop/videodown/bilibili/api"
@@ -17,7 +17,7 @@ import (
 	"github.com/kamiertop/videodown/internal/gui/closing"
 	"github.com/kamiertop/videodown/internal/gui/pages"
 	"github.com/kamiertop/videodown/internal/gui/preferences"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 	"github.com/kamiertop/videodown/internal/updater"
 	"github.com/kamiertop/videodown/youtube"
 )
@@ -27,44 +27,44 @@ const appName = assets.AppName
 
 // windowRadius is the frame's corner radius in DIPs, as GNOME's own
 // windows; the frame squares off when the window maximizes.
-const windowRadius = style.RadiusWindow
+const windowRadius = tokens.RadiusWindow
 
 // Shell is the state the window shows.
 type Shell struct {
-	jobs                      backgroundJobs
-	router                    *ui.Router
-	win                       *mygo.Window
-	scrolls                   map[string]*ui.ScrollState
-	tray                      *mygo.Tray
-	trayError                 string
-	quitting                  bool
-	pages                     *pages.State
-	closing                   *closing.Controller
-	activeDownloads           func() int
-	runJob                    func(func() error, func(error))
-	settingsStore             preferences.Store
-	pendingSettings           preferences.Changes
-	savedSettings             preferences.Data
-	settingsBusy              bool
-	pendingToasts             []pendingToast
-	browsingSettings          bool
-	pendingBrowse             *bool
-	ffmpegChecking            bool
-	ffmpegChecked             bool
-	ffmpegPath                string
-	ffmpegVersion             string
-	ffmpegError               string
-	updateChecker             *updater.Updater
-	updateStarted, updateOpen bool
-	updateResult              updater.Result
-	updateNotes               ui.ScrollState
-	runUpdateJob              func(func() error, func(error))
-	updateInstalling          bool
-	updateDownloaded          bool
-	updateDone, updateTotal   int64
-	updateProgressAt          time.Time
-	updateError               string
-	cancelUpdate              context.CancelFunc
+	updateRevision          *ui.Signal[uint64]
+	jobs                    backgroundJobs
+	router                  *ui.Router
+	win                     *mygo.Window
+	scrolls                 map[string]*ui.ScrollState
+	tray                    *mygo.Tray
+	trayError               string
+	quitting                bool
+	pages                   *pages.State
+	closing                 *closing.Controller
+	activeDownloads         func() int
+	runJob                  func(func() error, func(error))
+	settingsStore           preferences.Store
+	pendingSettings         preferences.Changes
+	savedSettings           preferences.Data
+	settingsRevision        *ui.Signal[uint64]
+	settingsBusy            bool
+	toastRevision           *ui.Signal[uint64]
+	pendingToasts           []pendingToast
+	browsingSettings        bool
+	pendingBrowse           *bool
+	updateChecker           *updater.Updater
+	updateStarted           bool
+	updateOpen              *ui.Signal[bool]
+	closeOpen               *ui.Signal[bool]
+	updateResult            updater.Result
+	updateNotes             *ui.ScrollState
+	runUpdateJob            func(func() error, func(error))
+	updateInstalling        bool
+	updateDownloaded        bool
+	updateDone, updateTotal int64
+	updateProgressAt        time.Time
+	updateError             string
+	cancelUpdate            context.CancelFunc
 }
 
 // Options supplies shared persistent preferences and the download queue probe.
@@ -86,12 +86,14 @@ func NewShell() *Shell {
 }
 
 func NewShellWithOptions(opts Options) *Shell {
+	ctx, cancel := context.WithCancel(context.Background())
 	s := &Shell{
 		router:          ui.NewRouter("/"),
 		scrolls:         make(map[string]*ui.ScrollState),
 		pages:           pages.NewState(),
 		closing:         closing.New(opts.Preferences),
 		activeDownloads: opts.ActiveDownloads,
+		jobs:            backgroundJobs{ctx: ctx, cancel: cancel, images: make(chan struct{}, 20)},
 	}
 	data := preferences.Load(opts.Settings)
 	s.pages.Settings.Config = data
@@ -109,8 +111,6 @@ func NewShellWithOptions(opts Options) *Shell {
 			})
 		}()
 	}
-	s.jobs.ctx, s.jobs.cancel = context.WithCancel(context.Background())
-	s.jobs.images = make(chan struct{}, 4)
 	s.pages.YouTube.Configure(opts.YouTube, s.pageRuntime())
 	s.updateChecker = opts.UpdateChecker
 	if opts.UpdateChecker != nil {
@@ -126,7 +126,7 @@ func NewShellWithOptions(opts Options) *Shell {
 				return
 			}
 			s.updateProgressAt = now
-			win.Update(func() { s.updateDone, s.updateTotal = done, total })
+			win.Update(func() { s.updateDone, s.updateTotal = done, total; s.refreshUpdate() })
 		}
 		// The updater helper has taken over; leave without the closing prompts.
 		opts.UpdateChecker.Quit = func() { mygo.App.Quit() }
@@ -194,41 +194,43 @@ func (s *Shell) OpenWindow() {
 
 // view builds the interface from the state, on the main thread, whenever the
 // window needs a frame.
-func (s *Shell) view(c *ui.Context) {
-	s.pushToasts(c)
-	s.applyTheme(c)
-	style.Apply(c)
-	registerShortcut(c)
+func (s *Shell) view() {
+	c := ui.Current()
+	ui.Watch(s.toastSignal().Get, func(_, _ uint64) {
+		s.pushToasts()
+	})
+	s.applyTheme()
+	tokens.Apply()
+	s.registerShortcut()
 	// The transparent window shows the desktop around the rounded frame,
 	// which squares off when the window maximizes.
 	radius := windowRadius
 	if s.win != nil && s.win.IsMaximized() {
 		radius = 0
 	}
-	k := c.Theme()
-	c.Root().Background(k.Background).Radius(radius).Clip().Border(style.BorderWidth, k.Border.Alpha(0.5))
-	ui.Column(c).
-		Fill().
+
+	c.Root().Style(mygostyle.Background(mygostyle.Palette.Background), mygostyle.Radius(radius), mygostyle.Overflow(mygostyle.Clip), mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(mygostyle.Palette.Border.Alpha(0.5)))
+	ui.Column().
+		Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill)).
 		Children(func() {
-			s.titleBar(c)
-			s.content(c)
+			s.titleBar()
+			s.content()
 		})
-	s.updateDialog(c)
-	s.closeDialogs(c)
+	s.updateDialog()
+	s.closeDialogs()
 	// The engine draws the window's toasts itself, above everything else.
 }
 
 // scroll returns the content scroll state of one page, keeping its offset.
 func (s *Shell) scroll(id string) *ui.ScrollState {
 	if _, ok := s.scrolls[id]; !ok {
-		s.scrolls[id] = &ui.ScrollState{}
+		s.scrolls[id] = ui.NewScrollState()
 	}
+
 	return s.scrolls[id]
 }
 
 // registerShortcut registers global keyboard shortcuts for the window.
-func registerShortcut(c *ui.Context) {
-	c.OnShortcut(ui.Cmd, ui.KeyP, func() {
-		c.Router().Push("/settings")
-	})
+func (s *Shell) registerShortcut() {
+	ui.Shortcut(ui.Cmd, ui.KeyP, func() { s.router.Push("/settings") })
 }

@@ -20,6 +20,7 @@ func New() *Logger {
 	if IsProdMode() {
 		zerolog.SetGlobalLevel(zerolog.InfoLevel)
 	}
+
 	return &Logger{
 		zerolog.New(logWriter()).With().Timestamp().CallerWithSkipFrameCount(3).Logger(),
 	}
@@ -41,6 +42,7 @@ func logWriter() io.Writer {
 		if err != nil {
 			return os.Stderr
 		}
+
 		return &lumberjack.Logger{
 			Filename:   logPath,
 			MaxSize:    10, // MB

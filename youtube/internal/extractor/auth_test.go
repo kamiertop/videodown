@@ -17,6 +17,7 @@ import (
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 func TestSIDAuthorizationAndClientHeaders(t *testing.T) {
 	now := time.Unix(123, 0)
 	hash := sha1.Sum([]byte("123 fixture https://www.youtube.com"))
@@ -54,7 +55,8 @@ func TestSIDAuthorizationAndClientHeaders(t *testing.T) {
 		} else if r.Header.Get("Authorization") != "" {
 			t.Error("authorization leaked outside API")
 		}
-		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(data)), Request: r}, nil
+
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(data)), Request: r}, nil
 	}))}
 	if _, err := c.GetVideoContext(context.Background(), "KWGhxyu5osA"); err != nil {
 		t.Fatal(err)

@@ -135,6 +135,7 @@ func (c *Client) videoFromID(ctx context.Context, id string) (*Video, error) {
 			v.Title = id
 		}
 	}
+
 	return &v, nil
 }
 
@@ -229,6 +230,7 @@ func (c *Client) videoDataByInnertube(ctx context.Context, id string) ([]byte, e
 		data.Context.Client.OSName = "visionOS"
 		data.Context.Client.OSVersion = "26.5.23O471"
 	}
+
 	return c.httpPostBodyBytes(ctx, "https://www.youtube.com/youtubei/v1/player?key="+c.client.Key, data)
 }
 
@@ -238,6 +240,7 @@ func randString(alphabet string, sz int) string {
 	for range sz {
 		buf.WriteByte(alphabet[rand.Intn(len(alphabet))])
 	}
+
 	return buf.String()
 }
 
@@ -337,9 +340,9 @@ func (c *Client) httpDo(ctx context.Context, method, rawURL string, headers http
 				if index == "" {
 					index = "0"
 				}
-				headers.Set("X-Goog-AuthUser", index)
+				headers.Set("X-Goog-Authuser", index)
 				if c.delegatedSessionID != "" {
-					headers.Set("X-Goog-PageId", c.delegatedSessionID)
+					headers.Set("X-Goog-Pageid", c.delegatedSessionID)
 				}
 				headers.Set("X-Youtube-Bootstrap-Logged-In", "true")
 			}
@@ -357,7 +360,10 @@ func (c *Client) httpDo(ctx context.Context, method, rawURL string, headers http
 	if body != nil {
 		request.SetBody(body)
 	}
-	request.SetCookies(&http.Cookie{Name: "CONSENT", Value: "YES+cb.20210328-17-p0.en+FX+" + c.consentID})
+	request.SetCookies(&http.Cookie{
+		Name: "CONSENT", Value: "YES+cb.20210328-17-p0.en+FX+" + c.consentID,
+		Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
+	})
 
 	response, err := request.Send(method, rawURL)
 	var res *http.Response
@@ -368,7 +374,7 @@ func (c *Client) httpDo(ctx context.Context, method, rawURL string, headers http
 	log := slog.With("method", method, "url", target)
 
 	if err == nil && res.StatusCode != http.StatusOK {
-		err = ErrUnexpectedStatusCode(res.StatusCode)
+		err = UnexpectedStatusCodeError(res.StatusCode)
 		_ = res.Body.Close()
 		res = nil
 	}
@@ -391,7 +397,7 @@ func (c *Client) httpGet(ctx context.Context, url string) (*http.Response, error
 
 	if resp.StatusCode != http.StatusOK {
 		_ = resp.Body.Close()
-		return nil, ErrUnexpectedStatusCode(resp.StatusCode)
+		return nil, UnexpectedStatusCodeError(resp.StatusCode)
 	}
 
 	return resp, nil
@@ -431,7 +437,7 @@ func (c *Client) httpPost(ctx context.Context, url string, body any) (*http.Resp
 	if xgoogvisitorid, vidErr := c.getVisitorId(ctx); vidErr != nil {
 		return nil, vidErr
 	} else {
-		headers.Set("x-goog-visitor-id", xgoogvisitorid)
+		headers.Set("X-Goog-Visitor-Id", xgoogvisitorid)
 	}
 
 	resp, err := c.httpDo(ctx, http.MethodPost, url, headers, data)
@@ -441,7 +447,7 @@ func (c *Client) httpPost(ctx context.Context, url string, body any) (*http.Resp
 
 	if resp.StatusCode != http.StatusOK {
 		_ = resp.Body.Close()
-		return nil, ErrUnexpectedStatusCode(resp.StatusCode)
+		return nil, UnexpectedStatusCodeError(resp.StatusCode)
 	}
 
 	return resp, nil
@@ -473,6 +479,7 @@ func (c *Client) refreshVisitorId(ctx context.Context) error {
 		c.visitorId.value = randomVisitorData("US")
 	}
 	c.visitorId.updated = time.Now()
+
 	return nil
 }
 
@@ -493,7 +500,7 @@ func (c *Client) parseSessionConfig(page string) {
 			Context   struct {
 				Client struct {
 					VisitorData string `json:"visitorData"`
-				}
+				} `json:"client"`
 			} `json:"INNERTUBE_CONTEXT"`
 		}
 		if json.NewDecoder(strings.NewReader(rest)).Decode(&cfg) != nil {
@@ -544,6 +551,7 @@ func (c *Client) AccountState() (bool, bool) {
 	if c.loggedIn == nil {
 		return false, false
 	}
+
 	return *c.loggedIn, true
 }
 

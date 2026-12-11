@@ -3,7 +3,7 @@ package bilibili
 import (
 	"github.com/egoist/mygo/ui"
 
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 // feed[T] 是带“加载更多”的板块（关注动态、播放历史）共有的翻页状态：
@@ -31,10 +31,11 @@ func (f *feed[T]) reset() {
 
 // ready 判断是否贴近列表底部；空列表只自动补有限页，防止无限轮询。
 func (f *feed[T]) ready(scroll *ui.ScrollState) bool {
-	if scroll.MaxY <= 0 {
-		return f.autoFill < style.DynamicAutoFillLimit
+	if scroll.MaxY() <= 0 {
+		return f.autoFill < tokens.DynamicAutoFillLimit
 	}
-	return scroll.Y > f.autoAtY+1 && scroll.Y+style.DynamicAutoLoadThreshold >= scroll.MaxY
+
+	return scroll.Y() > f.autoAtY+1 && scroll.Y()+tokens.DynamicAutoLoadThreshold >= scroll.MaxY()
 }
 
 // maybeAutoLoadFeed 滚动接近底部时补一页：canLoad 是板块特有的一致性
@@ -45,26 +46,32 @@ func maybeAutoLoadFeed[T any](s *State, f *feed[T], scrollKey, section string, c
 		canLoad = func() bool { return true }
 	}
 	scroll := s.scroll(scrollKey)
-	if s.runtime.After == nil || f.autoPending || f.more.Loading || f.more.Error != "" || !f.hasMore || !canLoad() || !f.ready(scroll) {
+	if s.runtime.After == nil {
 		return
 	}
-	f.autoPending = true
-	epoch, generation := s.epoch, f.generation
-	s.runtime.After(0, func() {
-		if s.stopped || s.epoch != epoch || f.generation != generation {
+	ui.Effect(func() {
+		nearEnd := f.ready(scroll)
+		if !nearEnd || f.autoPending || f.more.Loading || f.more.Error != "" || !f.hasMore || !canLoad() {
 			return
 		}
-		f.autoPending = false
-		state := s.scroll(scrollKey)
-		if s.section != section || !unchanged() || f.more.Error != "" || !canLoad() || !f.ready(state) {
-			return
-		}
-		if state.MaxY <= 0 {
-			f.autoFill++
-		} else {
-			f.autoFill = 0
-		}
-		loadMore()
+		f.autoPending = true
+		epoch, generation := s.epoch, f.generation
+		s.runtime.After(0, func() {
+			if s.stopped || s.epoch != epoch || f.generation != generation {
+				return
+			}
+			f.autoPending = false
+			state := s.scroll(scrollKey)
+			if s.section != section || !unchanged() || f.more.Error != "" || !canLoad() || !f.ready(state) {
+				return
+			}
+			if state.MaxY() <= 0 {
+				f.autoFill++
+			} else {
+				f.autoFill = 0
+			}
+			loadMore()
+		})
 	})
 }
 
@@ -84,6 +91,7 @@ func (s *State) autoPage(key string) *autoPageState {
 	if s.autoPages[key] == nil {
 		s.autoPages[key] = new(autoPageState)
 	}
+
 	return s.autoPages[key]
 }
 
@@ -94,17 +102,17 @@ func (s *State) resetAutoPage(key, scrollKey string) {
 	page.atY = 0
 	page.fillPages = 0
 	scroll := s.scroll(scrollKey)
-	scroll.Y = 0
-	scroll.MaxY = 0
+	scroll.ScrollTo(0, 0)
 }
 
 const autoPagePreloadDistance float32 = 600
 
 func (p *autoPageState) nearEnd(scroll *ui.ScrollState) bool {
-	if scroll.MaxY <= 0 {
-		return p.fillPages < style.DynamicAutoFillLimit
+	if scroll.MaxY() <= 0 {
+		return p.fillPages < tokens.DynamicAutoFillLimit
 	}
-	return scroll.Y > p.atY+1 && scroll.Y+autoPagePreloadDistance >= scroll.MaxY
+
+	return scroll.Y() > p.atY+1 && scroll.Y()+autoPagePreloadDistance >= scroll.MaxY()
 }
 
 // ready is evaluated again when the timer fires, after the new layout has
@@ -112,31 +120,37 @@ func (p *autoPageState) nearEnd(scroll *ui.ScrollState) bool {
 func (s *State) maybeAutoPage(key, scrollKey string, ready func() bool, loadNext func()) {
 	page := s.autoPage(key)
 	scroll := s.scroll(scrollKey)
-	if s.runtime.After == nil || page.pending || !ready() || !page.nearEnd(scroll) {
+	if s.runtime.After == nil {
 		return
 	}
-	page.pending = true
-	epoch, version := s.epoch, page.version
-	s.runtime.After(0, func() {
-		if s.stopped || s.epoch != epoch || page.version != version {
+	ui.Effect(func() {
+		nearEnd := page.nearEnd(scroll)
+		if !nearEnd || page.pending || !ready() {
 			return
 		}
-		page.pending = false
-		if !ready() || !page.nearEnd(scroll) {
-			return
-		}
-		if scroll.MaxY <= 0 {
-			page.fillPages++
-		} else {
-			page.fillPages = 0
-		}
-		page.atY = scroll.Y
-		loadNext()
+		page.pending = true
+		epoch, version := s.epoch, page.version
+		s.runtime.After(0, func() {
+			if s.stopped || s.epoch != epoch || page.version != version {
+				return
+			}
+			page.pending = false
+			if !ready() || !page.nearEnd(scroll) {
+				return
+			}
+			if scroll.MaxY() <= 0 {
+				page.fillPages++
+			} else {
+				page.fillPages = 0
+			}
+			page.atY = scroll.Y()
+			loadNext()
+		})
 	})
 }
 
 func (s *State) autoPageFallback(key, scrollKey string) bool {
-	return s.runtime.After == nil || s.scroll(scrollKey).MaxY <= 0 && s.autoPage(key).fillPages >= style.DynamicAutoFillLimit
+	return s.runtime.After == nil || s.autoPage(key).fillPages >= tokens.DynamicAutoFillLimit && ui.Untrack(s.scroll(scrollKey).MaxY) <= 0
 }
 
 func (s *State) continueAutoPage(key string, loadNext func()) {

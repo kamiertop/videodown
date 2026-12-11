@@ -11,6 +11,7 @@ import (
 func (b *BiliBili) FollowList(pn, ps int) (model.FollowData, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.FollowData `json:"data"`
 	}
 

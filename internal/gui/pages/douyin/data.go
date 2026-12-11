@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/ui"
+
 	dyapi "github.com/kamiertop/videodown/douyin/api"
 	"github.com/kamiertop/videodown/douyin/model"
 )
@@ -32,7 +34,7 @@ func (s *State) resetList(ls *listSection, src source) {
 	ls.autoPending = false
 	ls.autoAt, ls.autoFill = 0, 0
 	s.selected = map[string]bool{}
-	s.scroll(ls.scrollKey).Y = 0
+	s.scroll(ls.scrollKey).ScrollTo(0, 0)
 	s.loadList(ls, false)
 }
 
@@ -76,7 +78,7 @@ func (s *State) clearLists() {
 		ls.more = resource[videoPage]{}
 		ls.autoPending = false
 		ls.autoAt, ls.autoFill = 0, 0
-		s.scroll(ls.scrollKey).Y = 0
+		s.scroll(ls.scrollKey).ScrollTo(0, 0)
 	}
 	s.selected = map[string]bool{}
 }
@@ -96,21 +98,26 @@ func (s *State) activeList(path string) *listSection {
 		if s.libraryTab != "favorite" {
 			return &s.folderFeed
 		}
+
 		return &s.favoriteFeed
 	case "user":
 		if len(strings.Split(strings.Trim(path, "/"), "/")) > 2 {
 			if s.authorTab == "series" {
 				return &s.folderFeed
 			}
+
 			return &s.authorFeed
 		}
 	}
+
 	return nil
 }
 
 func (s *State) baseSource(kind string) source {
 	api := s.api
-	return source{Key: kind,
+
+	return source{
+		Key:   kind,
 		Title: map[string]string{"favorite": "收藏视频", "dynamic": "关注动态", "play-history": "播放历史"}[kind],
 		Load: func(cursor int) (videoPage, error) {
 			out := videoPage{}
@@ -121,6 +128,7 @@ func (s *State) baseSource(kind string) source {
 				if err == nil {
 					err = status(d.StatusCode)
 				}
+
 				return out, err
 			case "dynamic":
 				d, err := api.Dynamic(cursor)
@@ -131,6 +139,7 @@ func (s *State) baseSource(kind string) source {
 					out.Items = append(out.Items, v.Aweme)
 				}
 				out.Next, out.More = int(d.Cursor), d.HasMore != 0
+
 				return out, err
 			case "play-history":
 				d, err := api.History(cursor, 0, 0, 0)
@@ -141,39 +150,49 @@ func (s *State) baseSource(kind string) source {
 					out.Items = append(out.Items, model.AwemeItem{AwemeId: v.AwemeId, Desc: v.Desc, Caption: v.Caption, ItemTitle: v.ItemTitle, CreateTime: v.CreateTime, Author: v.Author, Images: v.Images, Video: v.Video, Music: v.Music, Statistics: v.Statistics, MediaType: v.MediaType, IsLivePhoto: v.IsLivePhoto, IsSliedes: v.IsSliedes, AwemeType: v.AwemeType, Duration: int(v.Video.Duration)})
 				}
 				out.Next, out.More = int(d.MaxCursor), d.HasMore != 0
+
 				return out, err
 			}
+
 			return out, errors.New("未知视频来源")
-		}}
+		},
+	}
 }
+
 func (s *State) authorSource(uid, name string) source {
 	api := s.api
+
 	return source{Key: "user:" + uid, Title: name + " · 全部作品", Load: func(cursor int) (videoPage, error) {
 		d, err := api.UserVideoList(uid, pageSize, cursor)
 		if err == nil {
 			err = status(d.StatusCode)
 		}
+
 		return videoPage{d.AwemeList, int(d.MaxCursor), d.HasMore != 0}, err
 	}}
 }
 
 func (s *State) folderSource(kind string, f folder) source {
 	api := s.api
+
 	return source{Key: kind + ":" + f.Key, Title: f.Title, Load: func(cursor int) (videoPage, error) {
 		if kind == "folder" {
 			d, err := api.FavoritesVideoList(f.Key, cursor, pageSize)
 			if err == nil {
 				err = status(d.StatusCode)
 			}
+
 			return videoPage{d.AwemeList, int(d.Cursor), d.HasMore != 0}, err
 		}
 		d, err := api.CollectionList(f.Author, f.Key, cursor, pageSize)
 		if err == nil {
 			err = status(d.StatusCode)
 		}
+
 		return videoPage{d.AwemeList, d.MaxCursor, d.HasMore != 0}, err
 	}}
 }
+
 func (s *State) loadFollows(more bool) {
 	if s.api == nil || s.follows.Loading {
 		return
@@ -182,9 +201,9 @@ func (s *State) loadFollows(more bool) {
 	if !more {
 		s.followGeneration++
 		s.followAutoPending = false
-		s.scroll("authors").Y = 0
+		s.scroll("authors").ScrollTo(0, 0)
 	}
-	if more && (!s.follows.Data.HasMore || strings.TrimSpace(s.followSearchInput) != "") {
+	if more && (!s.follows.Data.HasMore || strings.TrimSpace(s.followSearchInput.Peek()) != "") {
 		return
 	}
 	if more {
@@ -212,23 +231,26 @@ func (s *State) loadFollows(more bool) {
 			d.Followings = items
 			d.HasMore = d.HasMore && d.Offset != offset && len(items) > len(old.Followings)
 		}
+
 		return d, err
 	}, nil)
 }
+
 func (s *State) findAuthor(navigate func(string)) {
-	raw := strings.TrimSpace(s.authorInput)
+	raw := strings.TrimSpace(s.authorInput.Get())
 	if raw == "" || s.api == nil || s.runtime.Run == nil {
 		return
 	}
 	api, epoch, origin := s.api, s.epoch, s.activePath
 	s.authorSeq++
 	seq := s.authorSeq
-	s.actionError = ""
+	s.actionError.Set("")
 	var uid string
 	s.runtime.Run(func() (err error) {
 		s.apiMu.Lock()
 		defer s.apiMu.Unlock()
 		uid, err = api.ParseSecUserID(raw)
+
 		return err
 	}, func(err error) {
 		if s.stopped || s.epoch != epoch || s.authorSeq != seq || s.activePath != origin {
@@ -241,6 +263,7 @@ func (s *State) findAuthor(navigate func(string)) {
 		navigate("/douyin/user/" + url.PathEscape(uid))
 	})
 }
+
 func (s *State) loadAuthor(uid string) {
 	s.author.Data = model.User{}
 	s.authorTab = "posts"
@@ -250,6 +273,7 @@ func (s *State) loadAuthor(uid string) {
 		if err == nil {
 			err = status(d.StatusCode)
 		}
+
 		return d.User, err
 	}, func(user model.User) {
 		if user.SecUid == "" {
@@ -266,6 +290,7 @@ func folderCatalogKey(kind, uid string) string {
 	if kind == "series" {
 		return "series:" + uid
 	}
+
 	return kind
 }
 
@@ -280,6 +305,7 @@ func (s *State) catalog(kind, uid string) *folderCatalog {
 	}
 	c := &folderCatalog{kind: kind, uid: uid, scrollKey: "folders/" + key}
 	s.folderCatalogs[key] = c
+
 	return c
 }
 
@@ -295,21 +321,23 @@ func (s *State) currentFolderCatalog(path string) *folderCatalog {
 			return s.catalog(s.libraryTab, "")
 		}
 	}
+
 	return nil
 }
 
-// ensureFolders 目录未加载（且未在加载）时才请求一次。
-func (s *State) ensureFolders(kind, uid string) *folderCatalog {
-	cat := s.catalog(kind, uid)
-	if cat.folders.Loaded || cat.folders.Loading {
-		return cat
+// ensureAuthorSeries loads an author's catalog if it is not already available.
+func (s *State) ensureAuthorSeries(uid string) {
+	cat := s.catalog("series", uid)
+	if !cat.folders.Loaded && !cat.folders.Loading {
+		s.reloadFolders(cat)
 	}
-	s.reloadFolders(cat)
-	return cat
 }
 
 // reloadFolders 重置目录并请求第一页（刷新、首次进入、深层链接兜底）。
 func (s *State) reloadFolders(cat *folderCatalog) {
+	if s.api == nil || cat.folders.Loading || s.runtime.Run == nil || s.stopped {
+		return
+	}
 	cat.version++
 	cat.autoPending = false
 	api := s.api
@@ -318,6 +346,7 @@ func (s *State) reloadFolders(cat *folderCatalog) {
 	cat.cursor, cat.more = 0, false
 	cat.next = folderLoader(api, cat.kind, cat.uid)
 	s.loadFolders(cat, false)
+	s.refreshResources()
 }
 
 // folderLoader builds one catalog kind's page loader.
@@ -325,11 +354,11 @@ func folderLoader(api *dyapi.Douyin, kind, uid string) func(int) ([]folder, int,
 	switch kind {
 	case "folder":
 		return func(cursor int) ([]folder, int, bool, error) {
-			var items []folder
 			d, err := api.CollectList(cursor)
 			if err == nil {
 				err = status(d.StatusCode)
 			}
+			items := make([]folder, 0, len(d.CollectsList))
 			for _, v := range d.CollectsList {
 				id := v.CollectsIDStr
 				if id == "" {
@@ -337,30 +366,33 @@ func folderLoader(api *dyapi.Douyin, kind, uid string) func(int) ([]folder, int,
 				}
 				items = append(items, folder{Key: id, Title: v.CollectsName, Count: v.TotalNumber})
 			}
+
 			return items, d.Cursor, d.HasMore, err
 		}
 	case "series":
 		return func(cursor int) ([]folder, int, bool, error) {
-			var items []folder
 			d, err := api.UserSeries(uid, cursor, pageSize)
 			if err == nil {
 				err = status(d.StatusCode)
 			}
+			items := make([]folder, 0, len(d.SeriesInfos))
 			for _, v := range d.SeriesInfos {
 				items = append(items, folder{Key: v.SeriesID, Title: v.SeriesName, Author: uid, Count: max(v.Stats.TotalEpisode, v.Stats.UpdatedToEpisode)})
 			}
+
 			return items, d.Cursor, d.HasMore != 0, err
 		}
 	default:
 		return func(cursor int) ([]folder, int, bool, error) {
-			var items []folder
 			d, err := api.Collection(pageSize, cursor)
 			if err == nil {
 				err = status(d.StatusCode)
 			}
+			items := make([]folder, 0, len(d.MixInfos))
 			for _, v := range d.MixInfos {
 				items = append(items, folder{Key: v.MixId, Title: v.MixName, Author: v.Author.SecUid, Count: v.Statis.UpdatedToEpisode})
 			}
+
 			return items, d.Cursor, d.HasMore != 0, err
 		}
 	}
@@ -374,7 +406,7 @@ func (s *State) loadFolders(cat *folderCatalog, more bool) {
 	if !more {
 		cat.version++
 		cat.autoPending = false
-		s.scroll(cat.scrollKey).Y = 0
+		s.scroll(cat.scrollKey).ScrollTo(0, 0)
 	}
 	if more && !cat.more {
 		return
@@ -409,13 +441,14 @@ func (s *State) loadFolders(cat *folderCatalog, more bool) {
 			}
 			items = old
 		}
+
 		return items, err
 	}, func(items []folder) {
 		if version != cat.version {
 			return
 		}
 		cat.cursor, cat.more = next, hasMore && next != cursor
-		if s.pendingFolder != "" {
+		if s.pendingFolder != "" && section(s.activePath) == "favorite" && s.currentFolderCatalog(s.activePath) == cat {
 			for _, f := range items {
 				if f.Key == s.pendingFolder {
 					s.pendingFolder = ""
@@ -434,39 +467,43 @@ func (s *State) loadFolders(cat *folderCatalog, more bool) {
 const videoPreloadDistance float32 = 600
 
 func (s *State) maybeMoreList(ls *listSection) {
+	if s.runtime.After == nil {
+		return
+	}
 	scroll := s.scroll(ls.scrollKey)
 	ready := func() bool {
+		y, end := scroll.Y(), scroll.MaxY()
 		if !ls.videos.Loaded || !ls.videos.Data.More || ls.videos.Loading || ls.more.Loading || ls.videos.Error != "" || ls.more.Error != "" {
 			return false
 		}
-		if scroll.MaxY <= 0 {
+		if end <= 0 {
 			return ls.autoFill < 6
 		}
-		return scroll.Y > ls.autoAt+1 && scroll.Y+videoPreloadDistance >= scroll.MaxY
+
+		return y > ls.autoAt+1 && y+videoPreloadDistance >= end
 	}
-	if s.runtime.After == nil || ls.autoPending || !ready() {
-		return
-	}
-	ls.autoPending = true
-	// 序号捕获列表重置（换来源），路径捕获板块切换，任一发生都不续页。
-	epoch, seq, path := s.epoch, ls.videos.seq, s.activePath
-	s.runtime.After(0, func() {
-		if s.stopped || s.epoch != epoch || ls.videos.seq != seq || s.activePath != path {
+	ui.Effect(func() {
+		if !ready() || ls.autoPending {
 			return
 		}
-		ls.autoPending = false
-		// The build can still see the previous layout's zero scroll range.
-		// Recheck after layout commits before requesting another page.
-		if !ready() {
-			return
-		}
-		if scroll.MaxY <= 0 {
-			ls.autoFill++
-		} else {
-			ls.autoFill = 0
-		}
-		ls.autoAt = scroll.Y
-		s.loadList(ls, true)
+		ls.autoPending = true
+		epoch, seq, path := s.epoch, ls.videos.seq, s.activePath
+		s.runtime.After(0, func() {
+			if s.stopped || s.epoch != epoch || ls.videos.seq != seq {
+				return
+			}
+			ls.autoPending = false
+			if s.activePath != path || !ready() {
+				return
+			}
+			if scroll.MaxY() <= 0 {
+				ls.autoFill++
+			} else {
+				ls.autoFill = 0
+			}
+			ls.autoAt = scroll.Y()
+			s.loadList(ls, true)
+		})
 	})
 }
 
@@ -488,6 +525,7 @@ func (s *State) enter(path string) {
 		if !s.history.Loaded && !s.history.Loading && !s.historyBusy {
 			s.loadHistory(false)
 		}
+
 		return
 	}
 	if !s.loggedIn() {
@@ -526,6 +564,7 @@ func (s *State) enterFavorite(parts []string) {
 		}
 		s.openList(&s.folderFeed, source{})
 		s.reloadFolders(s.catalog(kind, ""))
+
 		return
 	}
 	s.libraryTab = "favorite"
@@ -547,9 +586,11 @@ func (s *State) restoreFolder(kind string) bool {
 		if f.Key == s.pendingFolder {
 			s.pendingFolder = ""
 			s.openList(&s.folderFeed, s.folderSource(cat.sourceKind(), f))
+
 			return true
 		}
 	}
+
 	return false
 }
 

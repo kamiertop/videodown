@@ -6,12 +6,14 @@ type CollectionData struct {
 	List    []CollectionDataList `json:"list"`
 	HasMore bool                 `json:"has_more"`
 }
+
 type CollectionUpper struct {
 	Mid      int    `json:"mid"`
 	Name     string `json:"name"`
 	Face     string `json:"face"`
 	JumpLink string `json:"jump_link"`
 }
+
 type CollectionDataList struct {
 	ID         int             `json:"id"`
 	Fid        int             `json:"fid"`
@@ -50,6 +52,7 @@ type CollectionItemData struct {
 	Info   CollectionItemInfo     `json:"info"`
 	Medias []CollectionItemMedias `json:"medias"`
 }
+
 type CollectionItemInfo struct {
 	ID         int                   `json:"id"`
 	SeasonType int                   `json:"season_type"`
@@ -61,16 +64,19 @@ type CollectionItemInfo struct {
 	Intro      string                `json:"intro"`
 	EnableVt   int                   `json:"enable_vt"`
 }
+
 type CollectionItemUpper struct {
 	Mid  int    `json:"mid"`
 	Name string `json:"name"`
 }
+
 type CollectionItemCntInfo struct {
 	Collect int `json:"collect"`
 	Play    int `json:"play"`
 	Danmaku int `json:"danmaku"`
 	Vt      int `json:"vt"`
 }
+
 type CollectionItemMedias struct {
 	ID         int64                      `json:"id"`
 	Title      string                     `json:"title"`
@@ -89,6 +95,7 @@ type CollectionItemMediaUpper struct {
 	Mid  int    `json:"mid"`
 	Name string `json:"name"`
 }
+
 type CollectionItemMediaCntInfo struct {
 	Collect int `json:"collect"`
 	Play    int `json:"play"`

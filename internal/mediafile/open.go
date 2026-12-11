@@ -53,6 +53,7 @@ func OpenLocalFile(path string) error {
 		if errors.Is(err, os.ErrNotExist) {
 			return errors.New("文件不存在")
 		}
+
 		return err
 	}
 

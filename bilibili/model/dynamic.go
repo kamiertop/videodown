@@ -179,6 +179,7 @@ func (d *DynamicInt) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*d = DynamicInt(value)
+
 	return nil
 }
 
@@ -209,6 +210,7 @@ func (d DynamicData) GetArchiveItems() []DynamicArchiveItem {
 			items = appendArchiveItem(items, item.Orig.Type, item.Orig.Modules)
 		}
 	}
+
 	return items
 }
 
@@ -259,6 +261,7 @@ func archiveItemFromAdditional(modules DynamicModules) (DynamicArchiveItem, bool
 	}
 
 	ugc := additional.UGC
+
 	return DynamicArchiveItem{
 		Bvid:         bvidFromJumpURL(ugc.JumpURL),
 		Title:        ugc.Title,
@@ -284,5 +287,6 @@ func bvidFromJumpURL(jumpURL string) string {
 	if question := strings.IndexByte(bvid, '?'); question >= 0 {
 		bvid = bvid[:question]
 	}
+
 	return bvid
 }

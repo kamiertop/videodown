@@ -5,10 +5,11 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/oneo-me/onevra/source/icons/lucide"
 
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/icons"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 // codeBlockCopiedFor is how long the copy button shows its check.
@@ -23,63 +24,71 @@ type CodeBlockOptions struct {
 	Wrap, Collapsed bool
 }
 
-// codeBlockState holds the user's toggles and the copy confirmation.
-type codeBlockState struct {
-	wrap, collapsed bool
-	copiedAt        time.Time
-}
-
 // CodeBlock shows code with a language label, copy, collapse and wrap toggles.
-func CodeBlock(c *ui.Context, code string, opts CodeBlockOptions) ui.Element {
-	t := c.Theme()
-	root := ui.Column(c).Radius(style.RadiusPanel).Border(style.BorderWidth, t.Border).Background(t.Surface).Clip().MinWidth(0)
-	st := ui.Local(root, "code", func() codeBlockState { return codeBlockState{wrap: opts.Wrap, collapsed: opts.Collapsed} })
+func CodeBlock(code string, opts CodeBlockOptions) ui.Element {
+	c := ui.Current()
+	wrap, collapsed, copied := ui.NewSignal(opts.Wrap), ui.NewSignal(opts.Collapsed), ui.NewSignal(false)
+	var cancelCopy func()
+	ui.OnCleanup(func() {
+		if cancelCopy != nil {
+			cancelCopy()
+		}
+	})
 	lines := strings.Split(strings.TrimSuffix(code, "\n"), "\n")
+	root := ui.Column().Style(tokens.PanelSurface, s.Overflow(s.Clip), s.MinWidth(0))
 	root.Children(func() {
-		ui.Row(c).Padding(0, 8, 0, 12).Gap(8).AlignItems(ui.Center).Background(t.SurfaceHover).Children(func() {
+		buttonOptions := IconButtonOptions{Compact: true}
+		ui.Row().Style(s.Padding(0, 8, 0, 12), s.Gap(8), s.Background(s.Palette.SurfaceHover)).Children(func() {
 			lang := opts.Language
 			if lang == "" {
 				lang = "文本"
 			}
-			ui.Text(c, lang).FontSize(12).TextColor(t.TextMuted).SingleLine().Grow(1)
-			wrapIcon, wrapName := lucide.TextAlignJustify(), "自动换行"
-			if st.wrap {
-				wrapName = "取消自动换行"
-			}
-			if IconButton(c.Key("wrap"), wrapIcon, wrapName, IconButtonOptions{Compact: true}).Clicked() {
-				st.wrap = !st.wrap
-			}
-			icon, name := lucide.Copy(), "复制代码"
-			if left := codeBlockCopiedFor - c.Now().Sub(st.copiedAt); left > 0 {
-				icon, name = lucide.Check(), "已复制"
-				c.After(left)
-			}
-			if IconButton(c.Key("copy"), icon, name, IconButtonOptions{Compact: true}).Clicked() {
-				c.WriteClipboard(code)
-				st.copiedAt = c.Now()
-			}
-			fold, foldName := lucide.ChevronUp(), "折叠"
-			if st.collapsed {
-				fold, foldName = lucide.ChevronDown(), fmt.Sprintf("展开 %d 行", len(lines))
-			}
-			if IconButton(c.Key("fold"), fold, foldName, IconButtonOptions{Compact: true}).Clicked() {
-				st.collapsed = !st.collapsed
-			}
+			ui.Text(lang).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Grow(1))
+			ui.DynamicOn(wrap.Get, func(wrapped bool) {
+				name := "自动换行"
+				if wrapped {
+					name = "取消自动换行"
+				}
+				IconButton(icons.Must("text-align-justify"), name, buttonOptions).OnClick(func() { wrap.Set(!wrapped) })
+			})
+			ui.DynamicOn(copied.Get, func(done bool) {
+				icon, name := "copy", "复制代码"
+				if done {
+					icon, name = "check", "已复制"
+				}
+				IconButton(icons.Must(icon), name, buttonOptions).OnClick(func() {
+					c.WriteClipboard(code)
+					copied.Set(true)
+					if cancelCopy != nil {
+						cancelCopy()
+					}
+					cancelCopy = c.After(codeBlockCopiedFor, func() { copied.Set(false) })
+				})
+			})
+			ui.DynamicOn(collapsed.Get, func(closed bool) {
+				icon, name := "chevron-up", "折叠"
+				if closed {
+					icon, name = "chevron-down", fmt.Sprintf("展开 %d 行", len(lines))
+				}
+				IconButton(icons.Must(icon), name, buttonOptions).OnClick(func() { collapsed.Set(!closed) })
+			})
 		})
-		if st.collapsed {
-			return
-		}
-		var body ui.Element
-		if st.wrap {
-			body = ui.Column(c).Padding(8, 12).MinWidth(0)
-		} else {
-			body = ui.ScrollHorizontal(c).Padding(8, 12).AlignItems(ui.Start)
-		}
-		body.Font(style.MonoFont).FontSize(13).Children(func() {
-			for _, line := range lines {
-				ui.Text(c, line).MinWidth(0)
-			}
+		ui.Show(func() bool { return !collapsed.Get() }, func() {
+			ui.DynamicOn(wrap.Get, func(wrapped bool) {
+				var body ui.Element
+				if wrapped {
+					body = ui.Column().Style(s.MinWidth(0))
+				} else {
+					body = ui.ScrollView().Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Align(s.Start))
+				}
+				body.Style(s.Padding(8, 12), s.Font(tokens.MonoFont), s.FontSize(13)).Children(func() {
+					for _, line := range lines {
+						ui.Text(line).Style(s.MinWidth(0))
+					}
+				})
+			})
 		})
 	})
+
 	return root
 }

@@ -29,7 +29,8 @@ func TestNativeSharedVideoAndProfileLinks(t *testing.T) {
 			case "/loop/":
 				location = "/loop/"
 			}
-			return &http.Response{StatusCode: 302, Header: http.Header{"Location": {location}}, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+
+			return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {location}}, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
 		}
 	})
 	for _, raw := range []string{"12345", "https://www.douyin.com/video/12345", "https://www.douyin.com/share/slides/12345/", "https://www.douyin.com/note/12345/?x=1", "https://www.douyin.com/jingxuan?modal_id=12345", "复制打开抖音 https://v.douyin.com/short/ 查看作品", "https://v.douyin.com/relative/"} {

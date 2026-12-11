@@ -24,6 +24,7 @@ func TestConcurrentSameTitleDownloadsKeepBothFiles(t *testing.T) {
 		c.Download.Grouping = false
 		c.Download.SkipDownloaded = false
 		c.Download.Concurrency = 2
+
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -54,7 +55,8 @@ func TestConcurrentSameTitleDownloadsKeepBothFiles(t *testing.T) {
 			}
 			body = "data"
 		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header), ContentLength: int64(len(body)), Request: r}, nil
+
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header), ContentLength: int64(len(body)), Request: r}, nil
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

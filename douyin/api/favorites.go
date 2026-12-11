@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 
 	"github.com/kamiertop/videodown/douyin/model"
 	"github.com/kamiertop/videodown/douyin/websign"
@@ -24,7 +25,7 @@ func (d *Douyin) CollectList(cursor int) (model.CollectListResponse, error) {
 	}
 	publicHeaders["Uifid"] = queryParams["uifid"].(string)
 
-	queryParams["cursor"] = fmt.Sprint(cursor)
+	queryParams["cursor"] = strconv.Itoa(cursor)
 	queryParams["count"] = "10"
 
 	params := url.Values{}

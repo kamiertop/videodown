@@ -5,84 +5,91 @@ import (
 	"slices"
 	"strings"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	newc "github.com/oneo-me/onevra/source/components"
 
 	"github.com/kamiertop/videodown/bilibili/download"
 	"github.com/kamiertop/videodown/bilibili/model"
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/icons"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
-func (s *State) download(c *ui.Context) {
-	panel(c.Key("input-panel"), "视频下载输入栏", func() {
-		ui.Row(c).FillWidth().Padding(style.SpaceMedium).Gap(style.SpaceSmall).AlignItems(ui.Center).Children(func() {
-			textInput(c.Key("link"), &s.link, "BiliBili视频链接", "输入视频链接，支持 BV 号、AV 号、视频 URL", s.parseDownloadInput, false).Grow(1)
-			parseLabel := "解析"
-			if s.manual.parse.Loading {
-				parseLabel = "解析中"
-			}
-			button(c.Key("parse"), parseLabel, components.ButtonOptions{Variant: components.ButtonPrimary, Disabled: strings.TrimSpace(s.link) == "" || s.manual.parse.Loading || s.api == nil}).OnClick(s.parseDownloadInput)
-			button(c.Key("clear"), "清空", components.ButtonOptions{Variant: components.ButtonOutline, Disabled: strings.TrimSpace(s.link) == ""}).OnClick(func() {
-				s.link = ""
+func (s *State) download() {
+	draft := s.link
+	panel("视频下载输入栏", func() {
+		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+			textInput(draft, "BiliBili视频链接", "输入视频链接，支持 BV 号、AV 号、视频 URL", s.parseDownloadInput, false).Style(mygostyle.Grow(1))
+			button("解析", components.ButtonOptions{Variant: components.ButtonPrimary, LoadingFn: s.linkParsing, Disabled: s.api == nil}).Disabled(func() bool {
+				s.resourceRevision.Get()
+				return strings.TrimSpace(draft.Get()) == "" || s.manual.parse.Loading || s.api == nil
+			}).OnClick(s.parseDownloadInput)
+			button("清空", components.ButtonOptions{Variant: components.ButtonOutline}).Disabled(func() bool { return strings.TrimSpace(draft.Get()) == "" }).OnClick(func() {
+				draft.Set("")
 				s.manual.input = ""
 				s.manual.parse.seq++
 				s.manual.parse.Loading = false
 				s.manual.parse.Loaded = false
 				s.manual.parse.Error = ""
-				s.manual.group = nil
+				s.setParsedGroup(nil)
 			})
 		})
 	})
-	s.errorRow(c, s.manual.parse.Error, nil)
-	if s.stage.notice != "" {
-		ui.Text(c, s.stage.notice).FontSize(style.Font(c, style.FontMeta)).TextColor(c.Theme().TextMuted).MaxLines(1)
-	}
-	rows, ready := s.downloadRows()
-	if len(s.stage.keys) > 0 {
-		panel(c.Key("queue-toolbar"), "下载操作栏", func() {
-			ui.Column(c).FillWidth().Padding(style.SpaceSmall, style.SpaceMedium).Gap(style.SpaceSmall).Children(func() {
-				ui.Row(c).FillWidth().Gap(style.SpaceSmall).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, fmt.Sprintf("待下载 · %d", len(s.stage.keys))).FontWeight(style.WeightSemibold)
-					ui.Text(c, fmt.Sprintf("已就绪 %d · 已排队 %d", ready, len(s.queue.requested))).Grow(1).FontSize(style.Font(c, style.FontMeta)).TextColor(c.Theme().TextMuted)
-					if s.queue.downloading {
-						button(c.Key("stop-queue"), "停止后续任务", components.ButtonOptions{Variant: components.ButtonOutline, Disabled: s.queue.stop}).OnClick(s.stopQueuedDownloads)
-					} else {
-						button(c.Key("download"), "开始下载", components.ButtonOptions{Variant: components.ButtonPrimary, Icon: icons.Must("download"), Disabled: len(s.stage.keys) == 0 || ready != len(s.stage.keys) || s.downloadBackend == nil || s.runtime.Background == nil || len(s.queue.requested) == len(s.stage.keys)}).OnClick(s.startQueuedDownloads)
-					}
-					button(c.Key("clear-queue"), "清空列表", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: len(s.stage.keys) == 0 || s.queue.downloading || len(s.queue.extraBusy) != 0}).OnClick(func() { s.clearStaged() })
-				})
-				if s.queue.total > 0 {
-					caption(c, fmt.Sprintf("已完成 %d/%d · 失败 %d", s.queue.done, s.queue.total, s.queue.failed))
-				}
-				s.errorRow(c, s.queue.error, nil)
-			})
-		})
-	}
-	if group := s.manual.group; group != s.manual.shown {
-		s.manual.shown = group
-		if group != nil {
-			s.downloadList.ScrollTo(0, ui.Start)
+	ui.DynamicOn(func() [2]uint64 {
+		return [2]uint64{s.downloadRevision.Get(), s.resourceRevision.Get()}
+	}, func(_ [2]uint64) {
+		s.errorRow(s.manual.parse.Error, nil)
+		if s.stage.notice != "" {
+			ui.Text(s.stage.notice).Style(tokens.MutedMeta())
 		}
+		_, ready := s.downloadRows()
+		if len(s.stage.keys) > 0 {
+			panel("下载操作栏", func() {
+				ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceSmall, tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+					ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+						ui.Textf("待下载 · %d", len(s.stage.keys)).Style(mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+						ui.Textf("已就绪 %d · 已排队 %d", ready, len(s.queue.requested)).Style(mygostyle.Grow(1), tokens.Metadata())
+						if s.queue.downloading {
+							button("停止后续任务", components.ButtonOptions{Variant: components.ButtonOutline, Disabled: s.queue.stop}).OnClick(s.stopQueuedDownloads)
+						} else {
+							button("开始下载", components.ButtonOptions{Variant: components.ButtonPrimary, Icon: icons.Must("download"), Disabled: len(s.stage.keys) == 0 || ready != len(s.stage.keys) || s.downloadBackend == nil || s.runtime.Background == nil || len(s.queue.requested) == len(s.stage.keys)}).OnClick(s.startQueuedDownloads)
+						}
+						button("清空列表", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: len(s.stage.keys) == 0 || s.queue.downloading || len(s.queue.extraBusy) != 0}).OnClick(func() { s.clearStaged() })
+					})
+					if s.queue.total > 0 {
+						caption(fmt.Sprintf("已完成 %d/%d · 失败 %d", s.queue.done, s.queue.total, s.queue.failed))
+					}
+					s.errorRow(s.queue.error, nil)
+				})
+			})
+		}
+	})
+	rows := func() []downloadRow {
+		s.downloadRevision.Get()
+		rows, _ := s.downloadRows()
+		s.downloadKeys = s.downloadKeys[:0]
+		for _, row := range rows {
+			s.downloadKeys = append(s.downloadKeys, row.key)
+		}
+
+		return rows
 	}
-	s.downloadList.Key = func(i int) any { return rows[i].key }
-	s.downloadList.Label = func(i int) string { return rows[i].title }
-	list := ui.List(c.Key("download-items"), &s.downloadList, len(rows)).
-		Label("下载任务区域").Grow(1).MinWidth(0).MinHeight(0).
-		Gap(style.SpaceMedium).Padding(0, style.ScrollbarGutter, style.SpaceMedium, 0)
-	if len(rows) == 0 {
-		list.Children(func() { empty(c, "下载列表为空", "download") })
-	}
-	list.Rows(func(row ui.ListRow) {
-		item := rows[row.Index]
+	ui.Show(func() bool { return len(rows()) == 0 }, func() { empty("下载列表为空", "download") })
+	list := ui.List(rows, func(item downloadRow) any { return item.key }, func(item downloadRow, _ ui.ListRow) {
 		switch key := item.key.(type) {
 		case *parsedVideoGroup:
-			s.parsedGroupPanel(row.Context, key)
+			s.parsedGroupPanel(key)
 		case uint64:
-			s.batchDownloadCard(row.Context, item.batch)
+			s.batchDownloadCard(item.batch)
 		case string:
-			s.stagedMediaCard(row.Context, key, item.title, item.cover, item.author, item.length)
+			s.stagedMediaCard(key, item.title, item.cover, item.author, item.length)
+		}
+	}).Label("下载任务区域").
+		Style(tokens.FlexFill, mygostyle.Gap(tokens.SpaceMedium), mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0))
+	s.downloadList = list.RowLabel(func(item downloadRow) string { return item.title })
+	ui.Watch(func() *parsedVideoGroup { s.downloadRevision.Get(); return s.manual.group }, func(group, _ *parsedVideoGroup) {
+		if group != nil {
+			s.downloadList.ScrollTo(0, mygostyle.Start)
 		}
 	})
 }
@@ -133,83 +140,77 @@ func (s *State) downloadRows() ([]downloadRow, int) {
 	for _, v := range s.stage.manual {
 		add(v.Key, v.Title, v.Cover, v.Author, duration(v.Duration))
 	}
+
 	return rows, ready
 }
 
-func (s *State) stagedMediaCard(c *ui.Context, bvid, title, cover, author, length string) {
-	k := c.Theme()
-	width, _ := c.Size()
-	wide := width >= style.DownloadCompactBreakpoint
-	panel(c, bvid, func() {
-		row := ui.Row(c).FillWidth().Padding(style.DownloadCardPadding).Gap(style.SpaceMedium).AlignItems(ui.Start)
-		if !wide {
-			row.Column()
-		}
-		row.Children(func() {
-			ui.Column(c.Key("thumbnail")).Width(style.DownloadCoverWidth).Shrink(0).Children(func() {
-				s.imageWithRadius(c, cover, style.DownloadCoverWidth, style.DownloadCoverHeight, false, style.RadiusMedia)
-			})
-			details := ui.Column(c.Key("details")).MinWidth(0).Gap(style.DownloadCardGap)
-			if wide {
-				details.Grow(1)
-			} else {
-				details.FillWidth()
-			}
-			details.Children(func() {
-				progress, downloading := s.progressForKey(bvid)
-				header := ui.Row(c.Key("header")).FillWidth().Gap(style.SpaceMedium).AlignItems(ui.Start)
-				if width < style.DownloadInlineBreakpoint {
-					header.Column()
-				}
-				header.Children(func() {
-					info := ui.Column(c.Key("info")).MinWidth(0).Gap(style.DownloadCardGap)
-					if width >= style.DownloadInlineBreakpoint {
-						info.Grow(1)
-					} else {
-						info.FillWidth()
-					}
-					info.Children(func() {
-						ui.Text(c, title).FillWidth().FontWeight(style.WeightSemibold).MaxLines(2).Tooltip(title)
-						var metadata []string
-						if author != "" {
-							metadata = append(metadata, author)
-						}
-						if length != "" && length != "0:00" {
-							metadata = append(metadata, length)
-						}
-						if len(metadata) > 0 {
-							ui.Text(c, strings.Join(metadata, " · ")).FontSize(style.Font(c, style.FontMeta)).TextColor(k.TextMuted).MaxLines(1)
-						}
-					})
-					// Reserve a compact status area above the actions on wide cards.
-					// Narrow cards put progress on its own line to keep titles readable.
-					if downloading {
-						status := ui.Column(c.Key("progress")).Label("视频下载进度").MinWidth(0)
-						if width >= style.DownloadInlineBreakpoint {
-							status.Width(200).Shrink(0)
-						} else {
-							status.FillWidth()
-						}
-						status.Children(func() { downloadProgress(c, progress) })
-					}
+func (s *State) stagedMediaCard(bvid, title, cover, author, length string) {
+	// Rebuilt as the queue's state changes (resolved streams, requests, removal);
+	// download reports only move the card's progress signal.
+	viewport := ui.Current().Size()
+	compact := ui.NewMemo(func() bool { return viewport.Get().Width < tokens.DownloadCompactBreakpoint })
+	stacked := ui.NewMemo(func() bool { return viewport.Get().Width < tokens.DownloadInlineBreakpoint })
+	ui.DynamicOn(s.downloadRevision.Get, func(_ uint64) {
+		panel(bvid, func() {
+			row := ui.Row().Style(tokens.DownloadCard, mygostyle.When(compact, mygostyle.Direction(mygostyle.Vertical)))
+			row.Children(func() {
+				ui.Column().Key("thumbnail").Style(mygostyle.Width(tokens.DownloadCoverWidth), mygostyle.NoShrink(true)).Children(func() {
+					s.imageWithRadius(cover, tokens.DownloadCoverWidth, tokens.DownloadCoverHeight, false, tokens.RadiusMedia)
 				})
-				task, ready := s.queuedTask(bvid)
-				busy := s.queue.extraBusy[bvid] != ""
-				extrasBusy := busy || s.queue.requested[bvid]
-				ui.Row(c.Key("actions")).Label("视频下载选项").FillWidth().Wrap().Gap(style.SpaceSmall).AlignItems(ui.Center).Padding(4, 0, 0, 0).Children(func() {
-					s.queueStreamControls(c.Key("streams"), bvid)
-					ui.Box(c).Grow(1)
-					actions := ui.Row(c.Key("buttons")).Gap(4).AlignItems(ui.Center)
-					if width < style.DownloadInlineBreakpoint {
-						actions.FillWidth().Justify(ui.End)
-					}
-					actions.Children(func() {
-						if s.downloadBackend != nil {
-							downloadCardButton(c.Key("cover"), "封面", components.ButtonOptions{Label: "保存封面", Variant: components.ButtonGhost, Disabled: !ready || task.Cover == "" || s.queue.downloading || s.batchesRunning() || extrasBusy}).OnClick(func() { s.startQueueExtra(bvid, "cover") })
-							downloadCardButton(c.Key("audio-only"), "音频", components.ButtonOptions{Label: "下载音频", Variant: components.ButtonGhost, Disabled: !ready || task.AudioURL == "" || s.queue.downloading || s.batchesRunning() || extrasBusy}).OnClick(func() { s.startQueueExtra(bvid, "audio") })
-						}
-						downloadCardButton(c.Key("remove"), "移除", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: s.queue.downloading || busy}).OnClick(func() { s.removeStaged(bvid) })
-						downloadCardButton(c.Key("single-download"), downloadRequestLabel(s.queue.requested[bvid]), components.ButtonOptions{Label: "下载视频", Variant: components.ButtonPrimary, Icon: icons.Must("download"), Disabled: !ready || s.queue.requested[bvid] || s.runtime.Background == nil || s.downloadBackend == nil}).OnClick(func() { s.startSingleQueuedDownload(bvid) })
+				details := ui.Column().Key("details").Style(mygostyle.MinWidth(0), mygostyle.Gap(tokens.DownloadCardGap))
+				details.Style(
+					mygostyle.Grow(1),
+					mygostyle.When(compact, mygostyle.Grow(0), mygostyle.Width(mygostyle.Fill)),
+				)
+				details.Children(func() {
+					progress := s.progressForKey(bvid)
+					header := ui.Row().Key("header").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceMedium), mygostyle.Align(mygostyle.Start))
+					header.Style(mygostyle.When(stacked, mygostyle.Direction(mygostyle.Vertical)))
+					header.Children(func() {
+						info := ui.Column().Key("info").Style(mygostyle.MinWidth(0), mygostyle.Gap(tokens.DownloadCardGap))
+						info.Style(mygostyle.Grow(1),
+							mygostyle.When(stacked, mygostyle.Grow(0), mygostyle.Width(mygostyle.Fill)))
+						info.Children(func() {
+							ui.Text(title).Style(tokens.MediaTitle).Tooltip(title)
+							var metadata []string
+							if author != "" {
+								metadata = append(metadata, author)
+							}
+							if length != "" && length != "0:00" {
+								metadata = append(metadata, length)
+							}
+							if len(metadata) > 0 {
+								ui.Text(strings.Join(metadata, " · ")).Style(tokens.MutedMeta())
+							}
+						})
+						// Reserve a compact status area above the actions on wide cards.
+						// Narrow cards put progress on its own line to keep titles readable.
+						// The area appears with the first report and follows the rest.
+						ui.Show(func() bool { return progress.Get().Active }, func() {
+							status := ui.Column().Key("progress").Label("视频下载进度").Style(mygostyle.MinWidth(0))
+							status.Style(mygostyle.Width(200), mygostyle.NoShrink(true),
+								mygostyle.When(stacked, mygostyle.Width(mygostyle.Fill), mygostyle.NoShrink(false)))
+							status.Children(func() {
+								progressView(func() download.Progress { return progress.Get().Progress })
+							})
+						})
+					})
+					task, ready := s.queuedTask(bvid)
+					busy := s.queue.extraBusy[bvid] != ""
+					extrasBusy := busy || s.queue.requested[bvid]
+					ui.Row().Key("actions").Label("视频下载选项").Style(tokens.DownloadActions).Children(func() {
+						s.queueStreamControls(bvid)
+						ui.Spacer()
+						actions := ui.Row().Key("buttons").Style(mygostyle.Gap(4))
+						actions.Style(mygostyle.When(stacked, mygostyle.Width(mygostyle.Fill), mygostyle.Justify(mygostyle.End)))
+						actions.Children(func() {
+							if s.downloadBackend != nil {
+								components.CompactDownloadButton("封面", components.ButtonOptions{Label: "保存封面", Variant: components.ButtonGhost, Disabled: !ready || task.Cover == "" || s.queue.downloading || s.batchesRunning() || extrasBusy}).OnClick(func() { s.startQueueExtra(bvid, "cover") })
+								components.CompactDownloadButton("音频", components.ButtonOptions{Label: "下载音频", Variant: components.ButtonGhost, Disabled: !ready || task.AudioURL == "" || s.queue.downloading || s.batchesRunning() || extrasBusy}).OnClick(func() { s.startQueueExtra(bvid, "audio") })
+							}
+							components.CompactDownloadButton("移除", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: s.queue.downloading || busy}).OnClick(func() { s.removeStaged(bvid) })
+							components.CompactDownloadButton(downloadRequestLabel(s.queue.requested[bvid]), components.ButtonOptions{Label: "下载视频", Variant: components.ButtonPrimary, Icon: icons.Must("download"), Disabled: !ready || s.queue.requested[bvid] || s.runtime.Background == nil || s.downloadBackend == nil}).OnClick(func() { s.startSingleQueuedDownload(bvid) })
+						})
 					})
 				})
 			})
@@ -217,102 +218,119 @@ func (s *State) stagedMediaCard(c *ui.Context, bvid, title, cover, author, lengt
 	})
 }
 
-// Keep download card controls compact while retaining the shared button style.
-func downloadCardButton(c *ui.Context, label string, opts components.ButtonOptions) ui.Element {
-	return button(c, label, opts).MinHeight(style.DownloadControlHeight).Height(style.DownloadControlHeight).Padding(0, style.SpaceSmall)
-}
-
-func (s *State) parsedGroupPanel(c *ui.Context, group *parsedVideoGroup) {
-	count := 0
-	for _, item := range group.Items {
-		if group.Selected[item.Key] {
-			count++
+// parsedGroupPanel lists a parsed multi-part video. Each part's picked state
+// and the group's disclosure are signals, so the rows, the header count and
+// the add button follow a click without rebuilding the panel.
+func (s *State) parsedGroupPanel(group *parsedVideoGroup) {
+	count := func() int {
+		n := 0
+		for _, item := range group.Items {
+			if group.selected(item.Key).Get() {
+				n++
+			}
 		}
+
+		return n
 	}
-	title := fmt.Sprintf("%s · %s · %d 个视频 · 已选 %d", group.Kind, group.Title, len(group.Items), count)
-	newc.Accordion(c, func(g *newc.AccordionGroup) {
-		g.Item(title, &group.Open, func() {
-			ui.Column(c.Key("items")).FillWidth().Gap(4).Children(func() {
-				for _, item := range group.Items {
-					selected := group.Selected[item.Key]
-					k := c.Theme()
-					row := ui.ButtonBase(c.Key(item.Key)).Label("选择待添加："+item.Title).FillWidth().MinWidth(0).
-						MinHeight(style.InputHeight).Padding(6, style.SpaceSmall).Gap(style.SpaceSmall).Radius(style.RadiusControl).FocusRing(true)
-					if selected {
-						row.Background(k.Selection).TextColor(k.Accent)
-					} else {
-						row.TextColor(k.Text)
-					}
-					if row.Hovered() {
-						row.Background(k.SurfaceHover)
-					}
-					row.Children(func() {
-						icon := "plus"
-						if selected {
-							icon = "check"
+	title := func() string {
+		return fmt.Sprintf("%s · %s · %d 个视频 · 已选 %d", group.Kind, group.Title, len(group.Items), count())
+	}
+	components.Disclosure(title, group.Open, func() {
+		ui.Column().Key("items").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(4)).Children(func() {
+			for _, item := range group.Items {
+				picked := group.selected(item.Key)
+				row := ui.ButtonBase().Key(item.Key).Label("选择待添加："+item.Title).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MinWidth(0), mygostyle.MinHeight(tokens.InputHeight), mygostyle.Padding(6, tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Radius(tokens.RadiusControl),
+					mygostyle.TextColor(mygostyle.Palette.Text),
+					mygostyle.When(picked, mygostyle.Background(mygostyle.Palette.Selection), mygostyle.TextColor(mygostyle.Palette.Accent)),
+					mygostyle.Hover(mygostyle.Background(mygostyle.Palette.SurfaceHover))).FocusRing(true)
+				row.Children(func() {
+					ui.Icon(func() *ui.SVG {
+						if picked.Get() {
+							return icons.Must("check")
 						}
-						ui.Icon(c, icons.Must(icon)).Size(16, 16).Shrink(0)
-						ui.Text(c, item.Title).Grow(1).MinWidth(0).MaxLines(1)
-						if item.Duration > 0 {
-							ui.Text(c, duration(item.Duration)).FontSize(style.Font(c, style.FontMeta)).TextColor(k.TextMuted).Shrink(0)
-						}
-					}).OnClick(func() { group.Selected[item.Key] = !group.Selected[item.Key] })
-				}
+
+						return icons.Must("plus")
+					}).Style(mygostyle.Width(16), mygostyle.Height(16), mygostyle.NoShrink(true))
+					ui.Text(item.Title).Style(tokens.FlexFillX, mygostyle.MaxLines(1))
+					if item.Duration > 0 {
+						ui.Text(duration(item.Duration)).Style(tokens.Metadata(), mygostyle.NoShrink(true))
+					}
+				}).OnClick(func() { picked.Update(func(v bool) bool { return !v }) })
+			}
+		})
+		ui.Row().Key("group-actions").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Wrap(true), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+			button("添加当前视频", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() {
+				s.stageManual(group.Current)
+				s.setParsedGroup(nil)
 			})
-			ui.Row(c.Key("group-actions")).FillWidth().Wrap().Gap(style.SpaceSmall).Children(func() {
-				button(c.Key("add-current"), "添加当前视频", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() {
-					s.stageManual(group.Current)
-					s.manual.group = nil
-				})
-				button(c.Key("add-selected"), fmt.Sprintf("添加已选 (%d)", count), components.ButtonOptions{Variant: components.ButtonPrimary, Disabled: count == 0}).OnClick(func() {
+			// The add button follows the parts' signals.
+			ui.Dynamic(func() {
+				n := count()
+				button(fmt.Sprintf("添加已选 (%d)", n), components.ButtonOptions{Variant: components.ButtonPrimary, Disabled: n == 0}).OnClick(func() {
 					for _, item := range group.Items {
-						if group.Selected[item.Key] {
+						if group.selected(item.Key).Get() {
 							s.stageManual(item)
 						}
 					}
-					s.manual.group = nil
+					s.setParsedGroup(nil)
 				})
-				button(c.Key("cancel-group"), "取消", components.ButtonOptions{Variant: components.ButtonGhost}).OnClick(func() { s.manual.group = nil })
 			})
+			button("取消", components.ButtonOptions{Variant: components.ButtonGhost}).OnClick(func() { s.setParsedGroup(nil) })
 		})
-	}).Label("解析到的" + group.Kind).FillWidth().MinWidth(0).Radius(style.RadiusPanel).Clip()
+	}).Label("解析到的"+group.Kind).Style(tokens.FullWidth, mygostyle.Radius(tokens.RadiusPanel), mygostyle.Overflow(mygostyle.Clip))
 }
 
-func (s *State) queueStreamControls(c *ui.Context, bvid string) {
+func (s *State) queueStreamControls(bvid string) {
 	entry := s.queue.resolves[bvid]
 	if entry == nil || entry.data.Loading {
-		caption(c, "正在解析画质与音频")
+		caption("正在解析画质与音频")
 		return
 	}
 	if entry.data.Error != "" {
-		s.errorRow(c, entry.data.Error, nil)
-		button(c.Key("retry-resolve"), "重新解析", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() { s.retryQueueItem(bvid) })
+		s.errorRow(entry.data.Error, nil)
+		button("重新解析", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() { s.retryQueueItem(bvid) })
+
 		return
 	}
 	if !entry.data.Loaded || entry.data.Data.PlayURL == nil {
-		caption(c, "等待解析")
+		caption("等待解析")
 		return
 	}
 	play := entry.data.Data.PlayURL
 
-	ui.Row(c.Key("video-field")).Gap(4).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "画质").FontSize(style.Font(c, style.FontMeta)).TextColor(c.Theme().TextMuted).Shrink(0)
-		video, _ := components.Select(c.Key("quality"), &entry.videoID, queueVideoOptions(play), components.SelectOptions{Label: "视频画质", Disabled: s.queue.requested[bvid]})
-		video.Width(style.DownloadStreamWidth).MinWidth(0).MinHeight(style.DownloadControlHeight).Height(style.DownloadControlHeight).Padding(0, style.SpaceSmall).FontSize(style.Font(c, style.FontButton)).Radius(style.RadiusControl)
+	ui.Row().Key("video-field").Style(mygostyle.Gap(4)).Children(func() {
+		ui.Text("画质").Style(tokens.Metadata(), mygostyle.NoShrink(true))
+		choice := ui.NewSignal(entry.videoID)
+		components.Select(choice, queueVideoOptions(play), components.SelectOptions{Label: "视频画质", Disabled: s.queue.requested[bvid]}).
+			Key("quality").Style(
+			mygostyle.Width(tokens.DownloadStreamWidth),
+			mygostyle.MinWidth(0),
+			tokens.CompactDownloadControl,
+			mygostyle.FontSize(tokens.Font(tokens.FontButton)),
+			mygostyle.Radius(tokens.RadiusControl),
+		).OnChange(func() { entry.videoID = choice.Get() })
 	})
 	audioOptions := queueAudioOptions(play)
 	if len(audioOptions) > 0 {
-		ui.Row(c.Key("audio-field")).Gap(4).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "音质").FontSize(style.Font(c, style.FontMeta)).TextColor(c.Theme().TextMuted).Shrink(0)
-			audio, _ := components.Select(c.Key("audio"), &entry.audioID, audioOptions, components.SelectOptions{Label: "音频音质", Disabled: s.queue.requested[bvid]})
-			audio.Width(style.DownloadAudioWidth).MinWidth(0).MinHeight(style.DownloadControlHeight).Height(style.DownloadControlHeight).Padding(0, style.SpaceSmall).FontSize(style.Font(c, style.FontButton)).Radius(style.RadiusControl)
+		ui.Row().Key("audio-field").Style(mygostyle.Gap(4)).Children(func() {
+			ui.Text("音质").Style(tokens.Metadata(), mygostyle.NoShrink(true))
+			choice := ui.NewSignal(entry.audioID)
+			components.Select(choice, audioOptions, components.SelectOptions{Label: "音频音质", Disabled: s.queue.requested[bvid]}).
+				Key("audio").Style(
+				mygostyle.Width(tokens.DownloadAudioWidth),
+				mygostyle.MinWidth(0),
+				tokens.CompactDownloadControl,
+				mygostyle.FontSize(tokens.Font(tokens.FontButton)),
+				mygostyle.Radius(tokens.RadiusControl),
+			).OnChange(func() { entry.audioID = choice.Get() })
 		})
 	} else {
-		caption(c, "无独立音轨")
+		caption("无独立音轨")
 	}
 }
 
 func (s *State) removeStaged(key string) {
+	defer s.refreshDownloads()
 	s.cancelPendingManualKey(key)
 	if task, ok := s.queuedTask(key); ok {
 		delete(s.queue.progress, queueProgressKey(task.Bvid, task.Cid))
@@ -332,7 +350,9 @@ func (s *State) removeStaged(key string) {
 	delete(s.queue.extraBusy, key)
 	s.stage.notice = ""
 }
+
 func (s *State) clearStaged() {
+	defer s.refreshDownloads()
 	s.queue.pending = nil
 	s.queue.requested = make(map[string]bool)
 	s.stage.keys = make(map[string]bool)
@@ -346,14 +366,31 @@ func (s *State) clearStaged() {
 	s.stage.dynamics = nil
 	s.stage.playHistory = nil
 	s.stage.manual = nil
-	s.queue.progress = make(map[string]download.Progress)
+	s.queue.progress = make(map[string]*ui.Signal[stagedProgress])
 	s.queue.extraBusy = make(map[string]string)
 	s.stage.notice = ""
+}
+
+// linkParsing is whether the link in the download toolbar is being parsed, for
+// its button to follow: the toolbar keeps its input and is not rebuilt.
+func (s *State) linkParsing() bool {
+	s.resourceRevision.Get()
+	return s.manual.parse.Loading
 }
 
 func downloadRequestLabel(queued bool) string {
 	if queued {
 		return "已排队"
 	}
+
 	return "下载"
+}
+
+func (s *State) refreshDownloads() {
+	s.downloadRevision.Update(func(v uint64) uint64 { return v + 1 })
+}
+
+func (s *State) setParsedGroup(group *parsedVideoGroup) {
+	s.manual.group = group
+	s.refreshDownloads()
 }

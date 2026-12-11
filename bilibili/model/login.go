@@ -38,6 +38,7 @@ type LogOut struct {
 	Ts     uint64     `json:"ts"` // 时间戳
 	Data   LogOutData `json:"data"`
 }
+
 type LogOutData struct {
 	RedirectUrl string `json:"redirectUrl"` // 退出登录后跳转的URL
 }

@@ -5,101 +5,96 @@ import (
 	"fmt"
 	"strings"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/icons"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 	yt "github.com/kamiertop/videodown/youtube"
 )
 
-func (s *State) Form(c *ui.Context, path string, scroll *ui.ScrollState) {
+func (s *State) Form(path string, scroll *ui.ScrollState) {
 	// An edit's debounce may finish after another task started. Keep that edit
 	// pending and commit it once network work is idle instead of losing it.
 	if s.proxySavePending && !s.proxyBusy && !s.busy && !s.playlistLoading && s.detailsInFlight == 0 && s.readyCount() == 0 && s.PendingDownloadCount() == 0 {
 		s.saveProxy()
 	}
 	if strings.HasSuffix(path, "/playlist") {
-		s.playlistPage(c)
+		s.playlistPage()
 		return
 	}
 	if strings.HasSuffix(path, "/profile") {
-		s.accountPage(c, scroll)
+		s.accountPage(scroll)
 		return
 	}
 	if strings.HasSuffix(path, "/history") {
-		s.historyPage(c, scroll)
+		s.historyPage(scroll)
 		return
 	}
-	ui.Column(c).
+	ui.Column().
 		Label("YouTube 下载页面").
-		Fill().
-		MinWidth(0).
-		MinHeight(0).
-		Padding(style.PagePadding).
-		Gap(style.SpaceMedium).
+		Style(tokens.FillPane, tokens.PageContent).
 		Children(func() {
-			k := c.Theme()
-			ui.Row(c).Label("YouTube 视频输入栏").FillWidth().MinWidth(0).Padding(style.SpaceSmall).
-				Gap(style.SpaceSmall).AlignItems(ui.Center).
-				Radius(style.RadiusPanel).
-				Border(style.BorderWidth, k.Border).
-				Background(k.Surface).
+			ui.Row().Label("YouTube 视频输入栏").Style(tokens.Toolbar, mygostyle.MinWidth(0), tokens.PanelSurface).
 				Children(func() {
-					field, editor := roundedInput(c.Key("link"), &s.Link, "YouTube 视频链接", "粘贴 YouTube 视频或 Shorts 链接", s.busy)
-					field.Grow(1).MinWidth(0)
+					field, editor, draft := roundedInput(&s.Link, "YouTube 视频链接", "粘贴 YouTube 视频或 Shorts 链接", s.busy)
+					field.Style(tokens.FlexFillX)
 					editor.OnSubmit(s.resolve)
-					components.Button(c.Key("parse"), "解析视频", components.ButtonOptions{Variant: components.ButtonPrimary, Loading: s.busy, Disabled: s.busy || s.api == nil || strings.TrimSpace(s.Link) == ""}).Tooltip("也可在链接输入框按 Enter 解析").OnClick(s.resolve)
-					clearLinkButton(c.Key("clear"), field, editor, &s.Link, s.busy)
+					components.Button("解析视频", components.ButtonOptions{Variant: components.ButtonPrimary, LoadingFn: s.resolvingLink, Disabled: s.api == nil}).Key("parse").Disabled(func() bool {
+						s.queueRevision.Get()
+						return s.busy || s.api == nil || strings.TrimSpace(draft.Get()) == ""
+					}).Tooltip("也可在链接输入框按 Enter 解析").OnClick(s.resolve)
+					clearLinkButton(editor, draft, func() bool { s.queueRevision.Get(); return s.busy })
 				})
-			if s.message != "" {
-				components.Muted(c, s.message)
-			}
-			s.downloadResults(c.Key("results"))
+			ui.DynamicOn(s.queueRevision.Get, func(_ uint64) {
+				if s.message != "" {
+					components.Muted(s.message)
+				}
+			})
+			s.downloadResults()
 		})
 }
 
-func (s *State) downloadCard(c *ui.Context) {
-	k := c.Theme()
-	ui.Row(c).Label("YouTube 下载视频卡片").FillWidth().MinWidth(0).Padding(style.SpaceMedium).Gap(style.SpaceMedium).AlignItems(ui.Center).Radius(style.RadiusPanel).Border(style.BorderWidth, k.Border).Background(k.Surface).Children(func() {
-		ui.Box(c).Label("YouTube 视频封面").Size(144, 81).Shrink(0).Clip().Radius(style.RadiusMedia).Background(k.Background).Center().Children(func() {
+func (s *State) downloadCard() {
+	ui.Row().Label("YouTube 下载视频卡片").Style(tokens.FullWidth, mygostyle.Padding(tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceMedium), mygostyle.Align(mygostyle.Center), tokens.PanelSurface).Children(func() {
+		ui.Box().Label("YouTube 视频封面").Style(mygostyle.Width(144), mygostyle.Height(81), tokens.ImageFrame, mygostyle.Radius(tokens.RadiusMedia)).Children(func() {
 			if s.cover != nil {
-				ui.Image(c, s.cover).Fill().Fit(ui.Cover)
+				components.CoverImage(s.cover)
 			} else {
 				if s.coverLoading {
-					components.Spinner(c, components.SpinnerOptions{Size: 18, Label: "正在加载封面"})
+					components.Spinner(components.SpinnerOptions{Size: 18, Label: "正在加载封面"})
 				} else if s.coverError != "" {
-					components.Button(c, "重试封面", components.ButtonOptions{Variant: components.ButtonGhost, Icon: icons.Must("refresh-cw")}).Tooltip(s.coverError).OnClick(s.loadCover)
+					components.Button("重试封面", components.ButtonOptions{Variant: components.ButtonGhost, Icon: icons.Must("refresh-cw")}).Tooltip(s.coverError).OnClick(s.loadCover)
 				} else {
-					ui.Icon(c, icons.Must("image")).Size(24, 24).TextColor(k.TextMuted)
+					components.ThumbnailPlaceholder(icons.Must("image"))
 				}
 			}
 		})
-		ui.Column(c).Grow(1).MinWidth(0).MinHeight(81).Gap(4).Children(func() {
-			ui.Column(c).Grow(1).FillWidth().MinWidth(0).MinHeight(0).Gap(4).Children(func() {
-				ui.Text(c, s.video.Title).FillWidth().MaxLines(1).FontWeight(style.WeightSemibold).Tooltip(s.video.Title)
-				ui.Text(c, fmt.Sprintf("%s · %s", s.video.Author, s.video.Duration.Round(1e9))).FillWidth().MaxLines(1).FontSize(style.Font(c, style.FontMeta)).TextColor(k.TextMuted)
+		ui.Column().Style(tokens.FlexFillX, mygostyle.MinHeight(81), mygostyle.Gap(4)).Children(func() {
+			ui.Column().Style(tokens.FlexFill, mygostyle.Width(mygostyle.Fill), mygostyle.Gap(4)).Children(func() {
+				ui.Text(s.video.Title).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxLines(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold))).Tooltip(s.video.Title)
+				ui.Textf("%s · %s", s.video.Author, s.video.Duration.Round(1e9)).Style(mygostyle.Width(mygostyle.Fill), tokens.MutedMeta())
 			})
-			ui.Row(c.Key("actions")).
-				FillWidth().
-				MinWidth(0).
-				Shrink(0).
-				Wrap().
-				Gap(style.SpaceSmall).
-				AlignItems(ui.Center).
+			ui.Row().Key("actions").
+				Style(tokens.FullWidth, mygostyle.NoShrink(true), mygostyle.Wrap(true), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Align(mygostyle.Center)).
 				Children(func() {
-					s.qualitySelect(c)
-					ui.Box(c).Grow(1)
-					controls := ui.Row(c.Key("buttons")).Shrink(0).Gap(style.SpaceSmall).AlignItems(ui.Center)
+					s.qualitySelect()
+					ui.Spacer()
+					controls := ui.Row().Key("buttons").Style(mygostyle.NoShrink(true), mygostyle.Gap(tokens.SpaceSmall))
 					controls.Children(func() {
-						compactTaskButton(components.Button(c.Key("cover"), "封面", components.ButtonOptions{Label: "保存封面", Variant: components.ButtonGhost, Loading: s.coverSaving, Disabled: s.api == nil || s.runtime.Background == nil || s.coverSaving || s.video.Cover == ""}).OnClick(s.savePreviewCover))
-						audio := components.Button(c.Key("audio-only"), "音频", components.ButtonOptions{Variant: components.ButtonGhost, Label: "解析卡片音频模式", Disabled: s.busy || len(s.video.AudioFormats) == 0}).Tooltip("仅下载音频，再次点击恢复视频").OnClick(func() { s.audioOnly = !s.audioOnly; s.selectDefaultFormat() })
+						compactTaskButton(components.Button("封面", components.ButtonOptions{Label: "保存封面", Variant: components.ButtonGhost, Loading: s.coverSaving, Disabled: s.api == nil || s.runtime.Background == nil || s.coverSaving || s.video.Cover == ""}).Key("cover").OnClick(s.savePreviewCover))
+						audio := components.Button("音频", components.ButtonOptions{Variant: components.ButtonGhost, Label: "解析卡片音频模式", Disabled: s.busy || len(s.video.AudioFormats) == 0}).Key("audio-only").Tooltip("仅下载音频，再次点击恢复视频").OnClick(func() {
+							s.audioOnly = !s.audioOnly
+							s.selectDefaultFormat()
+							s.refreshQueue() // the card is rebuilt from the queue revision
+						})
 						compactTaskButton(audio)
 						if s.audioOnly {
-							audio.Background(k.Selection).TextColor(k.Accent)
+							audio.Style(mygostyle.Background(mygostyle.Palette.Selection), mygostyle.TextColor(mygostyle.Palette.Accent))
 						}
-						compactTaskButton(components.Button(c.Key("remove"), "移除", components.ButtonOptions{Variant: components.ButtonGhost}).OnClick(s.removePreview))
-						compactTaskButton(components.Button(c.Key("download"), "下载", components.ButtonOptions{Variant: components.ButtonPrimary, Icon: icons.Must("download"), Disabled: s.busy || s.proxyBusy || s.api == nil || s.runtime.Background == nil || len(s.formats()) == 0}).OnClick(s.downloadPreview))
+						compactTaskButton(components.Button("移除", components.ButtonOptions{Variant: components.ButtonGhost}).Key("remove").OnClick(s.removePreview))
+						compactTaskButton(components.Button("下载", components.ButtonOptions{Variant: components.ButtonPrimary, Icon: icons.Must("download"), Disabled: s.busy || s.proxyBusy || s.api == nil || s.runtime.Background == nil || len(s.formats()) == 0}).Key("download").OnClick(s.downloadPreview))
 					})
 				})
 		})

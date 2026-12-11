@@ -70,6 +70,7 @@ func (c *Client) unThrottle(ctx context.Context, videoID string, urlString strin
 	}
 
 	uri.RawQuery = query.Encode()
+
 	return uri.String(), nil
 }
 
@@ -145,6 +146,7 @@ func evalJavascript(jsFunction, arg string) (string, error) { //nolint:unused //
 	if err != nil {
 		return "", err
 	}
+
 	return result.String(), nil
 }
 
@@ -288,5 +290,6 @@ func (config playerConfig) parseDecipherOps() (operations []DecipherOperation, e
 			ops = append(ops, newSpliceFunc(arg))
 		}
 	}
+
 	return ops, nil
 }

@@ -76,7 +76,7 @@ func TestRouterHistory(t *testing.T) {
 func TestHomeLayout(t *testing.T) {
 	for _, size := range [][2]int{{1200, 880}, {760, 600}} {
 		s := NewShell()
-		test := ui.NewTester(s.view, size[0], size[1])
+		test := ui.NewTester(s.view, float32(size[0]), float32(size[1]))
 		test.Frame()
 		content, ok := test.Find("平台入口")
 		if !ok {

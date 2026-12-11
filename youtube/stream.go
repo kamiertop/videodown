@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -60,7 +61,7 @@ func (s *Service) downloadStream(
 		defer func() {
 			err = errors.Join(err, resp.Body.Close())
 		}()
-		if resp.StatusCode != 200 {
+		if resp.StatusCode != http.StatusOK {
 			return fmt.Errorf("视频下载失败：HTTP %d", resp.StatusCode)
 		}
 		var done int64
@@ -123,6 +124,7 @@ func downloadRanges(parent context.Context, client *req.Client, base *url.URL, u
 					}
 					mu.Unlock()
 					cancel()
+
 					return
 				}
 			}
@@ -138,6 +140,7 @@ func downloadRanges(parent context.Context, client *req.Client, base *url.URL, u
 	if done != total {
 		return io.ErrUnexpectedEOF
 	}
+
 	return nil
 }
 
@@ -166,7 +169,7 @@ func downloadRange(ctx context.Context, client *req.Client, base *url.URL, userA
 			last = err
 			continue
 		}
-		if resp.StatusCode != 200 && resp.StatusCode != 206 {
+		if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
 			_ = resp.Body.Close()
 			last = fmt.Errorf("视频下载失败：HTTP %d", resp.StatusCode)
 			if resp.StatusCode < 500 {
@@ -203,6 +206,7 @@ func downloadRange(ctx context.Context, client *req.Client, base *url.URL, userA
 
 type progressWriter struct {
 	io.Writer
+
 	onWrite func(int)
 }
 
@@ -211,5 +215,6 @@ func (w *progressWriter) Write(p []byte) (int, error) {
 	if n > 0 {
 		w.onWrite(n)
 	}
+
 	return n, err
 }

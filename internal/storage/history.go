@@ -50,7 +50,8 @@ func (s *Store) QueryHistory(platform string, offset, limit int, keyword string)
 		}
 	}()
 	const filter = ` FROM download_history WHERE platform=? AND (?='' OR instr(lower(title),?)>0 OR instr(lower(author),?)>0 OR instr(lower(bvid),?)>0)`
-	args := []any{platform, keyword, keyword, keyword, keyword}
+	args := make([]any, 0, 7)
+	args = append(args, platform, keyword, keyword, keyword, keyword)
 	var total int
 	if err = tx.Get(&total, "SELECT count(*)"+filter, args...); err != nil {
 		return nil, 0, err

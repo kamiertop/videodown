@@ -21,6 +21,7 @@ func newTestService(t *testing.T) *Service {
 		t.Fatalf("open memory store: %v", err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
+
 	return New(logger.New(), store, func() (map[string]string, error) { return nil, nil })
 }
 
@@ -83,6 +84,15 @@ func TestDownloadHistoryPage(t *testing.T) {
 	}
 	if page1.Items[0].AwemeID != "id4" {
 		t.Fatalf("page1 first = %s, want newest id4", page1.Items[0].AwemeID)
+	}
+	page1.Items[0].Title = "修改调用方的副本"
+	page1.Items = append(page1.Items, HistoryItem{AwemeID: "caller-only"})
+	cached, err := s.DownloadHistoryPage(0, 3, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cached.Items[0].Title != "猫咪视频" || cached.Items[2].AwemeID != "id2" {
+		t.Fatalf("caller modified cached history: %+v", cached.Items)
 	}
 
 	page3, err := s.DownloadHistoryPage(4, 2, "")

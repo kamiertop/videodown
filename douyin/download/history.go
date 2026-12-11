@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,6 +40,7 @@ func (d *Service) DeleteDownloadHistory(awemeID string) error {
 		return err
 	}
 	d.invalidateHistory()
+
 	return nil
 }
 
@@ -48,6 +50,7 @@ func (d *Service) ClearDownloadHistory() error {
 		return err
 	}
 	d.invalidateHistory()
+
 	return nil
 }
 
@@ -98,9 +101,10 @@ func (d *Service) DownloadHistoryPage(offset int, limit int, keyword string) (Hi
 	page := HistoryPage{Items: []HistoryItem{}, Total: len(filtered)}
 	if offset < len(filtered) {
 		end := min(offset+limit, len(filtered))
-		page.Items = filtered[offset:end]
+		page.Items = slices.Clone(filtered[offset:end])
 		page.HasMore = end < len(filtered)
 	}
+
 	return page, nil
 }
 
@@ -110,18 +114,25 @@ func (d *Service) historySnapshot() ([]HistoryItem, error) {
 	if d.historyValid {
 		items := d.historyItems
 		d.historyMu.RUnlock()
+
 		return items, nil
 	}
 	d.historyMu.RUnlock()
 
+	// Serialize rebuilding with invalidation so a concurrent write cannot
+	// invalidate the cache between the scan and publication of its results.
+	d.historyMu.Lock()
+	defer d.historyMu.Unlock()
+	if d.historyValid {
+		return d.historyItems, nil
+	}
 	items, err := d.scanDownloadHistory()
 	if err != nil {
 		return nil, err
 	}
 
-	d.historyMu.Lock()
 	d.historyItems, d.historyValid = items, true
-	d.historyMu.Unlock()
+
 	return items, nil
 }
 
@@ -145,6 +156,7 @@ func (d *Service) scanDownloadHistory() ([]HistoryItem, error) {
 			items = append(items, history)
 		}
 	}
+
 	return items, nil
 }
 
@@ -169,6 +181,7 @@ func (d *Service) downloadedPath(awemeID string) (string, error) {
 	if !exists {
 		return "", err
 	}
+
 	return history.Path, nil
 }
 
@@ -194,6 +207,7 @@ func (d *Service) DownloadedAwemeIDs(awemeIDs []string) ([]string, error) {
 			downloaded = append(downloaded, id)
 		}
 	}
+
 	return downloaded, nil
 }
 

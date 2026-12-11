@@ -25,6 +25,7 @@ func ClampPercent(percent float64) float64 {
 	if percent > 100 {
 		return 100
 	}
+
 	return percent
 }
 

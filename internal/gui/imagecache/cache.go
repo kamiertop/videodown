@@ -19,11 +19,14 @@ import (
 var imageClient = netclient.New("", 12*time.Second, nil)
 
 // Cache is owned by the UI thread. Workers only return decoded bitmaps.
-type Cache map[string]*Entry
-type Entry struct {
-	Bitmap *ui.Bitmap
-	used   uint64
-}
+type (
+	Cache map[string]*Entry
+	Entry struct {
+		Bitmap  *ui.Signal[*ui.Bitmap]
+		Loading bool
+		used    uint64
+	}
+)
 
 const Capacity = 256
 
@@ -36,8 +39,10 @@ func (c Cache) Get(url string) *Entry {
 		}
 		entry.used = newest + 1
 	}
+
 	return entry
 }
+
 func (c Cache) Add(url string) *Entry {
 	var (
 		newest    uint64
@@ -53,8 +58,9 @@ func (c Cache) Add(url string) *Entry {
 	if len(c) >= Capacity {
 		delete(c, oldest)
 	}
-	entry := &Entry{used: newest + 1}
+	entry := &Entry{Bitmap: ui.NewSignal[*ui.Bitmap](nil), used: newest + 1}
 	c[url] = entry
+
 	return entry
 }
 
@@ -70,6 +76,7 @@ func LoadThumbnail(ctx context.Context, url, referer string) (*ui.Bitmap, error)
 	return load(ctx, imageClient, url, referer, true)
 }
 
+//nolint:contextcheck // A nil context is supported for callers without an app context.
 func load(ctx context.Context, client *req.Client, url, referer string, thumbnail bool) (_ *ui.Bitmap, err error) {
 	if ctx == nil {
 		ctx = context.Background()

@@ -7,6 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	yt "github.com/kamiertop/videodown/youtube"
 )
 
@@ -18,11 +20,13 @@ type queueItem struct {
 	AudioOnly           bool
 	Status, Error, Path string
 	Progress            yt.Progress
-	Attempt             uint64
-	DetailsLoading      bool
-	DetailsError        string
-	DetailsAttempt      uint64
-	DetailsCancel       context.CancelFunc
+	// progress is what the row's status binds to; Progress is the same report for logic.
+	progress       *ui.Signal[yt.Progress]
+	Attempt        uint64
+	DetailsLoading bool
+	DetailsError   string
+	DetailsAttempt uint64
+	DetailsCancel  context.CancelFunc
 }
 
 func (s *State) matchingQueueItem(videoID string, format int, audio bool) *queueItem {
@@ -37,6 +41,7 @@ func (s *State) matchingQueueItem(videoID string, format int, audio bool) *queue
 }
 
 func (s *State) enqueueGrouped(video yt.Video, format int, audio bool, groupKey, title string, expanded bool) *queueItem {
+	defer s.refreshQueue()
 	if s.stopped || s.api == nil || s.runtime.Background == nil || s.dispatch == nil || video.ID == "" {
 		return nil
 	}
@@ -62,7 +67,7 @@ func (s *State) enqueueGrouped(video yt.Video, format int, audio bool, groupKey,
 	}
 	s.playlistTasks[video.ID] = item
 	if video.ID == s.video.ID && s.cover != nil {
-		s.thumbnailEntry(video).Bitmap = s.cover
+		s.thumbnailEntry(video).status.Set(thumbnailStatus{bitmap: s.cover})
 	}
 
 	return item
@@ -75,7 +80,7 @@ func (s *State) pumpQueue() {
 		return
 	}
 	limit := max(1, min(10, s.api.DownloadConcurrency()))
-	for i := 0; i < len(s.queue); i++ {
+	for i := range len(s.queue) {
 		item := s.queue[i]
 		if len(s.active) >= limit {
 			return
@@ -84,7 +89,7 @@ func (s *State) pumpQueue() {
 			continue
 		}
 		item.Status, item.Error = "active", ""
-		item.Progress = yt.Progress{Phase: "正在解析"}
+		item.setProgress(yt.Progress{Phase: "正在解析"})
 		item.Attempt++
 		attempt := item.Attempt
 		ctx, cancel := context.WithCancel(s.ctx)
@@ -124,10 +129,11 @@ func (s *State) pumpQueue() {
 					if s.stopped || item.Attempt != attempt || item.Status != "active" {
 						return
 					}
-					item.Progress = p
+					item.setProgress(p)
 				})
 			})
 			history, _ = api.History()
+
 			return err
 		}, func(err error) {
 			if item.Attempt != attempt {
@@ -179,6 +185,7 @@ func (s *State) retryItem(item *queueItem) { //nolint:unused // TODO：接入重
 }
 
 func (s *State) removeItem(item *queueItem) {
+	defer s.refreshQueue()
 	s.cancelItem(item)
 	s.cancelDetails(item)
 	if item.Status == "active" {
@@ -188,19 +195,23 @@ func (s *State) removeItem(item *queueItem) {
 	s.pruneQueueGroups()
 }
 
-func queueStatus(item *queueItem) string {
+// queueStatus names an item's state. progress gives its download report:
+// pass liveProgress where the text is followed, so reports move it, and
+// plainProgress for a status read once.
+func queueStatus(item *queueItem, progress func(*queueItem) yt.Progress) string {
 	switch item.Status {
 	case "ready":
 		return "待下载"
 	case "queued":
 		return "等待下载"
 	case "active":
-		return transferStatus(item.Progress)
+		return transferStatus(progress(item))
 	case "canceled":
 		return "已取消"
 	case "error":
 		return "下载失败：" + item.Error
 	}
+
 	return item.Status
 }
 
@@ -211,6 +222,7 @@ func queueFormat(item *queueItem) string { //nolint:unused // TODO：接入格�
 				return "仅音频 · " + f.Summary
 			}
 		}
+
 		return "仅音频 · 最佳音质"
 	}
 	for _, f := range item.Video.Formats {
@@ -218,6 +230,7 @@ func queueFormat(item *queueItem) string { //nolint:unused // TODO：接入格�
 			if f.Summary != "" {
 				return f.Summary
 			}
+
 			return f.Label
 		}
 	}

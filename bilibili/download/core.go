@@ -126,7 +126,7 @@ func (s *Service) downloadToFile(rawURL, targetPath, bvid, title string, cid int
 			R().
 			DisableAutoReadResponse().
 			SetHeader(constant.UserAgent, util.UserAgent()).
-			SetHeader(constant.Referer, fmt.Sprintf("https://www.bilibili.com/video/%s", strings.TrimSpace(bvid))).
+			SetHeader(constant.Referer, "https://www.bilibili.com/video/"+strings.TrimSpace(bvid)).
 			SetHeader(constant.Origin, util.BiliBiliURL).
 			SetHeader(constant.Cookie, cookies)
 		if downloaded > 0 {
@@ -220,11 +220,12 @@ func (s *Service) downloadToFile(rawURL, targetPath, bvid, title string, cid int
 		Total:      total,
 		Percent:    start + weight,
 	})
+
 	return nil
 }
 
 // buildDownloadFileName 按设置中的命名模板生成不含扩展名的下载文件名；模板结果为空时回退到清理后的标题。
-func (s *Service) buildDownloadFileName(task Task) (string, error) {
+func (s *Service) buildDownloadFileName(task Task) string {
 	template := s.store.Config().Download.FilenameTemplate
 	now := time.Now()
 	values := map[string]string{
@@ -239,19 +240,13 @@ func (s *Service) buildDownloadFileName(task Task) (string, error) {
 	if fileName == "" {
 		fileName = sanitizeFilename(task.Title)
 	}
-	return fileName, nil
+
+	return fileName
 }
 
-func (s *Service) videoTargetPath(task Task) (string, error) {
-	dir, err := s.resolveTargetDir(s.store.DownloadDirectory(), task)
-	if err != nil {
-		return "", err
-	}
-	name, err := s.buildDownloadFileName(task)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, name+".mp4"), nil
+func (s *Service) videoTargetPath(task Task) string {
+	dir := s.resolveTargetDir(s.store.DownloadDirectory(), task)
+	return filepath.Join(dir, s.buildDownloadFileName(task)+".mp4")
 }
 
 // HasLocalVideo checks the current save path before resolving playback streams.
@@ -267,8 +262,8 @@ func (s *Service) HasLocalVideo(task Task) bool {
 	if task.Pubtime <= 0 && strings.Contains(cfg.FilenameTemplate, "{publish_date}") {
 		return false
 	}
-	path, err := s.videoTargetPath(task)
-	return err == nil && mediafile.ExistingVideoFile(path)
+
+	return mediafile.ExistingVideoFile(s.videoTargetPath(task))
 }
 
 // downloadDashTask 下载一个 DASH 任务，供单个下载和批量下载复用；
@@ -289,10 +284,7 @@ func (s *Service) downloadDashTask(task Task) (string, bool, error) {
 		}
 	}
 
-	targetPath, err := s.videoTargetPath(task)
-	if err != nil {
-		return "", false, err
-	}
+	targetPath := s.videoTargetPath(task)
 	targetDir := filepath.Dir(targetPath)
 	if skipDownloaded && strings.TrimSpace(task.Title) != "" && mediafile.ExistingVideoFile(targetPath) {
 		s.emitProgress(Progress{Bvid: task.Bvid, Cid: task.Cid, Title: task.Title, Phase: "done", Percent: 100})
@@ -357,6 +349,7 @@ func (s *Service) downloadDashTask(task Task) (string, bool, error) {
 
 	s.markDownloaded(task, outPath, kindVideo)
 	s.emitProgress(p.withPhase("done").withPercent(100))
+
 	return outPath, false, nil
 }
 
@@ -398,6 +391,7 @@ func dashDownloadDedupKey(task Task) string {
 	if task.Cid > 0 {
 		return bv + ":" + strconv.FormatInt(task.Cid, 10)
 	}
+
 	return bv
 }
 
@@ -429,6 +423,7 @@ func (s *Service) DownloadVideoByDash(task Task) (string, bool, error) {
 	if err == nil && !skipped {
 		s.sleepAfterTask(task)
 	}
+
 	return path, skipped, err
 }
 
@@ -492,11 +487,8 @@ func (s *Service) DownloadCover(cover string, task Task) (string, error) {
 	}
 
 	storagePath := s.store.DownloadDirectory()
-	targetDir, err := s.resolveTargetDir(storagePath, task)
-	if err != nil {
-		return "", err
-	}
-	if err = os.MkdirAll(targetDir, 0o755); err != nil {
+	targetDir := s.resolveTargetDir(storagePath, task)
+	if err := os.MkdirAll(targetDir, 0o755); err != nil {
 		return "", fmt.Errorf("创建下载目录失败: %w", err)
 	}
 
@@ -545,19 +537,13 @@ func (s *Service) DownloadAudio(task Task) (string, error) {
 
 	storagePath := s.store.DownloadDirectory()
 
-	targetDir, err := s.resolveTargetDir(storagePath, task)
-	if err != nil {
-		return "", err
-	}
+	targetDir := s.resolveTargetDir(storagePath, task)
 
 	if err = os.MkdirAll(targetDir, 0o755); err != nil {
 		return "", fmt.Errorf("创建下载目录失败: %w", err)
 	}
 
-	fileName, err := s.buildDownloadFileName(task)
-	if err != nil {
-		return "", err
-	}
+	fileName := s.buildDownloadFileName(task)
 	if strings.TrimSpace(task.Bvid) == "" {
 		task.Bvid = "BV_UNKNOWN"
 	}

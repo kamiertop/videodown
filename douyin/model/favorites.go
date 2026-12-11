@@ -90,6 +90,7 @@ type BitRateItem struct {
 	QualityType int      `json:"quality_type"`
 	VideoExtra  string   `json:"video_extra"`
 }
+
 type BitRateAudioItem struct {
 	AudioExtra   string    `json:"audio_extra"` // 需要json unmarshal
 	AudioMeta    AudioMeta `json:"audio_meta"`

@@ -16,9 +16,11 @@ import (
 type testTransport func(*http.Request) (*http.Response, error)
 
 func (f testTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 func response(r *http.Request, body string) *http.Response {
-	return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}
+	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}
 }
+
 func testAPI(t *testing.T) (*BiliBili, *storage.Store) {
 	t.Helper()
 	store, err := storage.OpenMemory()
@@ -26,8 +28,10 @@ func testAPI(t *testing.T) (*BiliBili, *storage.Store) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
+
 	return New(logger.New(), store), store
 }
+
 func TestNativeQRLoginPersistsAndLogoutClearsSharedStore(t *testing.T) {
 	b, store := testAPI(t)
 	b.client.GetClient().Transport = testTransport(func(r *http.Request) (*http.Response, error) {
@@ -35,6 +39,7 @@ func TestNativeQRLoginPersistsAndLogoutClearsSharedStore(t *testing.T) {
 			resp := response(r, `{"code":0,"data":{"code":0,"refresh_token":"test-refresh"}}`)
 			resp.Header.Add("Set-Cookie", "SESSDATA=test-session; Path=/")
 			resp.Header.Add("Set-Cookie", "bili_jct=test-csrf; Path=/")
+
 			return resp, nil
 		}
 		if strings.Contains(r.URL.Path, "myinfo") {
@@ -43,6 +48,7 @@ func TestNativeQRLoginPersistsAndLogoutClearsSharedStore(t *testing.T) {
 		if strings.Contains(r.URL.Path, "exit") {
 			return response(r, `{"code":2202}`), nil
 		}
+
 		return nil, fmt.Errorf("unexpected request: %s", r.URL.Path)
 	})
 	if _, err := b.PollQRCode("test-key"); err != nil {
@@ -70,6 +76,7 @@ func TestNativeQRLoginPersistsAndLogoutClearsSharedStore(t *testing.T) {
 		t.Fatal("auth survived logout")
 	}
 }
+
 func TestFollowErrorIsNotAnEmptySuccessfulPage(t *testing.T) {
 	b, store := testAPI(t)
 	store.UpdateConfig(func(c *storage.Config) error { c.Bilibili.Auth.Cookie = "SESSDATA=test"; return nil })
@@ -81,6 +88,7 @@ func TestFollowErrorIsNotAnEmptySuccessfulPage(t *testing.T) {
 		t.Fatal("nonzero response code must fail")
 	}
 }
+
 func TestPlayHistoryUsesCursorAndReportsAPIErrors(t *testing.T) {
 	b, store := testAPI(t)
 	if err := store.UpdateConfig(func(c *storage.Config) error { c.Bilibili.Auth.Cookie = "SESSDATA=test"; return nil }); err != nil {
@@ -90,6 +98,7 @@ func TestPlayHistoryUsesCursorAndReportsAPIErrors(t *testing.T) {
 		if r.URL.Query().Get("cursor") != "42" || r.URL.Query().Get("view_at") != "100" {
 			t.Fatalf("wrong history cursor: %s", r.URL.RawQuery)
 		}
+
 		return response(r, `{"code":0,"data":{"cursor":{"max":21,"view_at":90},"list":[{"title":"历史视频","history":{"bvid":"BVhistory"}}]}}`), nil
 	})
 	page, err := b.PlayHistory(42, 100)
@@ -103,6 +112,7 @@ func TestPlayHistoryUsesCursorAndReportsAPIErrors(t *testing.T) {
 		t.Fatal("nonzero history response code must be shown as an error")
 	}
 }
+
 func TestConcurrentWBISigningUsesOneKeyFetch(t *testing.T) {
 	b, store := testAPI(t)
 	if err := store.UpdateConfig(func(c *storage.Config) error { c.Bilibili.Auth.Cookie = "SESSDATA=test"; return nil }); err != nil {

@@ -49,5 +49,6 @@ func (d *Douyin) getWebId() (string, error) {
 	d.webId.value = resp.WebId
 	d.webId.lastUpdated = time.Now()
 	d.logger.Infof("request web_id api success: %s", resp.WebId)
+
 	return resp.WebId, nil
 }

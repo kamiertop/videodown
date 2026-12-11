@@ -17,7 +17,6 @@ func (s *Shell) settingsServices() settings.Services {
 		SaveClosePreference: func(value bool) { s.saveClosePreference(value, nil) },
 		SettingsAvailable:   s.settingsStore != nil, SettingsBusy: s.settingsBusy, BrowsingSettings: s.browsingSettings,
 		SaveSetting: s.saveSettings, BrowseDirectory: s.browseDirectory, BrowseFFmpeg: s.browseFFmpeg, CheckFFmpeg: s.checkFFmpeg,
-		FFmpegChecking: s.ffmpegChecking, FFmpegChecked: s.ffmpegChecked, FFmpegPath: s.ffmpegPath, FFmpegVersion: s.ffmpegVersion, FFmpegError: s.ffmpegError,
 	}
 }
 
@@ -32,11 +31,12 @@ func (s *Shell) saveSettings(values preferences.Changes) {
 	}
 	values = (preferences.Changes{}).Merge(values)
 	before := s.savedSettings
-	s.settingsBusy = true
+	s.setSettingsBusy(true)
 	s.runSaveJob(func() error { return preferences.Save(s.settingsStore, values) }, func(err error) {
-		s.settingsBusy = false
+		s.setSettingsBusy(false)
 		if err != nil {
 			_ = s.pages.Settings.Config.Apply(values.Restore(before, s.pendingSettings))
+			s.pages.Settings.SyncFFmpegPath()
 			s.pages.Settings.ApplyTheme()
 			s.notify("保存失败："+err.Error(), true)
 		} else {
@@ -46,6 +46,7 @@ func (s *Shell) saveSettings(values preferences.Changes) {
 		s.flushPendingSettings()
 	})
 }
+
 func (s *Shell) browseDirectory() { s.browseSetting(true) }
 
 func (s *Shell) browseFFmpeg() { s.browseSetting(false) }
@@ -58,7 +59,7 @@ func (s *Shell) browseSetting(directory bool) {
 		s.pendingBrowse = &directory
 		return
 	}
-	s.settingsBusy = true
+	s.setSettingsBusy(true)
 	s.browsingSettings = true
 	win := s.win
 	title := "选择下载目录"
@@ -69,7 +70,7 @@ func (s *Shell) browseSetting(directory bool) {
 		title = "选择 FFmpeg 可执行文件"
 		changes = func(value string) preferences.Changes { return preferences.Changes{FFmpeg: new(value)} }
 	}
-	var chosen, path, version string
+	var chosen string
 	s.runJob(func() error {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: win, Title: title, Directory: directory, CreateDirectories: directory})
 		if err != nil || len(paths) == 0 {
@@ -77,14 +78,15 @@ func (s *Shell) browseSetting(directory bool) {
 		}
 		chosen = paths[0]
 		if !directory {
-			path, version, err = ffmpeg.Check(chosen)
-			if err != nil {
+			// Refuse to save a path that does not run; the status card shows why.
+			if _, _, err = ffmpeg.Check(chosen); err != nil {
 				return err
 			}
 		}
+
 		return preferences.Save(s.settingsStore, changes(chosen))
 	}, func(err error) {
-		s.settingsBusy = false
+		s.setSettingsBusy(false)
 		s.browsingSettings = false
 		defer s.flushPendingSettings()
 		if err != nil {
@@ -97,28 +99,15 @@ func (s *Shell) browseSetting(directory bool) {
 		values := changes(chosen)
 		_ = s.pages.Settings.Config.Apply(values)
 		_ = s.savedSettings.Apply(values)
+		s.pages.Settings.SyncFFmpegPath()
 		s.notify("保存成功", false)
-		if !directory {
-			s.ffmpegPath, s.ffmpegVersion, s.ffmpegError, s.ffmpegChecked = path, version, "", true
-		}
 	})
 }
-func (s *Shell) checkFFmpeg() {
-	if s.ffmpegChecking || s.win == nil {
-		return
-	}
-	s.ffmpegChecking = true
-	custom := s.pages.Settings.Config.FFmpeg
-	var path, version string
-	s.runJob(func() error { var err error; path, version, err = ffmpeg.Check(custom); return err }, func(err error) {
-		s.ffmpegChecking = false
-		s.ffmpegChecked = true
-		s.ffmpegPath, s.ffmpegVersion = path, version
-		s.ffmpegError = ""
-		if err != nil {
-			s.ffmpegError = err.Error()
-		}
-	})
+
+// checkFFmpeg is the settings' probe; the status card runs it off the main thread.
+func (s *Shell) checkFFmpeg(custom string) (settings.FFmpegStatus, error) {
+	path, version, err := ffmpeg.Check(custom)
+	return settings.FFmpegStatus{Path: path, Version: version}, err
 }
 
 // pendingToast is a notification waiting for the next frame, which shows it.
@@ -133,6 +122,15 @@ func (s *Shell) notify(message string, failed bool) {
 		return
 	}
 	s.pendingToasts = append(s.pendingToasts, pendingToast{message: message, failed: failed})
+	s.toastSignal().Update(func(n uint64) uint64 { return n + 1 })
+}
+
+func (s *Shell) toastSignal() *ui.Signal[uint64] {
+	if s.toastRevision == nil {
+		s.toastRevision = ui.NewSignal(uint64(0))
+	}
+
+	return s.toastRevision
 }
 
 // Toast lifetimes: adjust here; the expiry test derives its timing from
@@ -144,7 +142,8 @@ const (
 
 // pushToasts queues notifications raised outside the frame; the window's
 // engine draws its toasts itself, above every layer of the view.
-func (s *Shell) pushToasts(c *ui.Context) {
+func (s *Shell) pushToasts() {
+	c := ui.Current()
 	for _, m := range s.pendingToasts {
 		toast := ui.Toast{Title: m.message}
 		if m.failed {
@@ -164,6 +163,7 @@ func (s *Shell) flushPendingSettings() {
 		pending := s.pendingSettings
 		s.pendingSettings = preferences.Changes{}
 		s.saveSettings(pending)
+
 		return
 	}
 	if s.pendingBrowse != nil {
@@ -171,4 +171,17 @@ func (s *Shell) flushPendingSettings() {
 		s.pendingBrowse = nil
 		s.browseSetting(directory)
 	}
+}
+
+func (s *Shell) settingsSignal() *ui.Signal[uint64] {
+	if s.settingsRevision == nil {
+		s.settingsRevision = ui.NewSignal(uint64(0))
+	}
+
+	return s.settingsRevision
+}
+
+func (s *Shell) setSettingsBusy(value bool) {
+	s.settingsBusy = value
+	s.settingsSignal().Update(func(v uint64) uint64 { return v + 1 })
 }

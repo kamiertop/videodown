@@ -126,22 +126,23 @@ type Format struct {
 		DisplayName    string `json:"displayName"`
 		ID             string `json:"id"`
 		AudioIsDefault bool   `json:"audioIsDefault"`
-	}
+	} `json:"audioTrack"`
 }
 
 func (f *Format) LanguageDisplayName() string {
 	if f.AudioTrack == nil {
 		return ""
 	}
+
 	return f.AudioTrack.DisplayName
 }
 
 type Thumbnails []Thumbnail
 
 type Thumbnail struct {
-	URL    string
-	Width  uint
-	Height uint
+	URL    string `json:"url"`
+	Width  uint   `json:"width"`
+	Height uint   `json:"height"`
 }
 
 type CaptionTrack struct {

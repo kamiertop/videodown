@@ -1,41 +1,54 @@
 package home
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/internal/gui/assets"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
+
+// routeItem is one platform entry on the home page.
+type routeItem struct {
+	id, label, path string
+}
+
+// routes is the static list of platform entries, keyed by id in ui.For.
+var routes = []routeItem{
+	{id: "bilibili", label: "进入BiliBili", path: "/bilibili/profile"},
+	{id: "douyin", label: "进入抖音", path: "/douyin/profile"},
+	{id: "youtube", label: "进入YouTube", path: "/youtube/download"},
+}
 
 // Render  shows centered platform links, no copy
 // or cards. Buttons keep the icon-only entries accessible to the keyboard.
-func Render(c *ui.Context, navigate func(string)) {
-	width, _ := c.Size()
-	size := float32(256)
-	// Keep the platform links within small windows.
-	if available := max(float32(32), (width-2*24-6*32-32)/3); available < size {
-		size = available
+func Render(navigate func(string)) {
+	viewport := ui.Current().Size()
+	size := func() s.Length {
+		width := viewport.Get().Width
+		return s.Px(min(256, max(32, (width-2*24-6*32-32)/3)))
 	}
-	ui.Column(c.Key("home")).
+
+	ui.Column().Key("home").
 		Label("平台入口").
-		Fill().
-		Center().
+		Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).
 		Children(func() {
-			ui.Row(c).Gap(24).AlignItems(ui.Center).Children(func() {
-				for _, item := range []struct{ id, label, path string }{
-					{"bilibili", "进入BiliBili", "/bilibili/profile"},
-					{"douyin", "进入抖音", "/douyin/profile"},
-					{"youtube", "进入YouTube", "/youtube/download"},
-				} {
-					ui.ButtonBase(c.Key(item.id)).
-						Label(item.label).
-						Padding(24, 32).
-						Radius(style.RadiusPanel).
-						Children(func() {
-							ui.Image(c, assets.Platform(item.id)).Size(size, size)
-						}).
-						OnClick(func() { navigate(item.path) })
-				}
-			})
+			ui.Row().
+				Style(s.Gap(24)).
+				Children(func() {
+					ui.For[routeItem](routes,
+						func(item routeItem) string { return item.id },
+						func(item routeItem) {
+							ui.ButtonBase().
+								Key(item.id).
+								Label(item.label).
+								Style(s.Padding(24, 32), s.Radius(tokens.RadiusPanel)).
+								Children(func() {
+									ui.Image(assets.Platform(item.id)).Style(s.Width(size), s.Height(size))
+								}).
+								OnClick(func() { navigate(item.path) })
+						},
+					)
+				})
 		})
 }

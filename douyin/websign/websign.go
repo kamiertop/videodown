@@ -32,7 +32,7 @@ var sdkGlueSource string
 var (
 	uifidPattern = regexp.MustCompile(`^[a-fA-F0-9]{64,1000}$`)
 	compileOnce  sync.Once
-	compileErr   error
+	errCompile   error
 	programs     []*goja.Program
 )
 
@@ -55,13 +55,14 @@ func compilePrograms() error {
 		} {
 			program, err := goja.Compile(source.name, source.code, false)
 			if err != nil {
-				compileErr = fmt.Errorf("compile %s: %w", source.name, err)
+				errCompile = fmt.Errorf("compile %s: %w", source.name, err)
 				return
 			}
 			programs = append(programs, program)
 		}
 	})
-	return compileErr
+
+	return errCompile
 }
 
 // Sign generates x-secsdk-web-signature using Douyin's embedded JavaScript VM.
@@ -75,8 +76,8 @@ func Sign(targetURL, uifid string) (Response, error) {
 	if err != nil || parsed.Scheme != "https" || (parsed.Hostname() != "douyin.com" && !strings.HasSuffix(parsed.Hostname(), ".douyin.com")) {
 		return result, errors.New("target URL must be an HTTPS URL under douyin.com")
 	}
-	if compileErr := compilePrograms(); compileErr != nil {
-		return result, compileErr
+	if errCompile := compilePrograms(); errCompile != nil {
+		return result, errCompile
 	}
 
 	vm := goja.New()
@@ -122,6 +123,7 @@ func Sign(targetURL, uifid string) (Response, error) {
 	if result.URL == "" || result.Headers["x-secsdk-web-signature"] == "" {
 		return result, errors.New("secsdk policy did not sign this URL")
 	}
+
 	return result, nil
 }
 
@@ -135,8 +137,8 @@ func XSecSdkWebSignature(targetURL, uifid string) (string, error) {
 	if err != nil || parsed.Scheme != "https" || (parsed.Hostname() != "douyin.com" && !strings.HasSuffix(parsed.Hostname(), ".douyin.com")) {
 		return result.URL, errors.New("target URL must be an HTTPS URL under douyin.com")
 	}
-	if compileErr := compilePrograms(); compileErr != nil {
-		return result.URL, compileErr
+	if errCompile := compilePrograms(); errCompile != nil {
+		return result.URL, errCompile
 	}
 
 	vm := goja.New()

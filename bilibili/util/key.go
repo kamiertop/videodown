@@ -23,5 +23,6 @@ func AudioDownloadCacheKey(cid int64) string {
 	if cid == 0 {
 		return ""
 	}
+
 	return CachePrefix + "audio:" + strconv.FormatInt(cid, 10)
 }

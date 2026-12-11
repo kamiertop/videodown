@@ -45,6 +45,7 @@ func PlaylistID(input string) (string, error) {
 	if !playlistIDPattern.MatchString(id) {
 		return "", errors.New("链接中没有有效的播放列表 ID")
 	}
+
 	return id, nil
 }
 
@@ -58,9 +59,10 @@ func (c *Client) GetPlaylistPage(ctx context.Context, input, continuation string
 	web := &Client{Cookie: c.Cookie, HTTPClient: c.HTTPClient, client: &ClientInfo{Name: "WEB", Version: "2.20261029.00.00", UserAgent: VisionOSClient.UserAgent}}
 	page, err := web.httpGetBodyBytes(ctx, "https://www.youtube.com/playlist?list="+url.QueryEscape(id)+"&hl=en")
 	if err != nil {
-		if errors.Is(err, ErrUnexpectedStatusCode(http.StatusUnauthorized)) {
+		if errors.Is(err, UnexpectedStatusCodeError(http.StatusUnauthorized)) {
 			return PlaylistPage{}, fmt.Errorf("%w：%w", ErrLoginRequired, err)
 		}
+
 		return PlaylistPage{}, err
 	}
 	web.parseSessionConfig(string(page))
@@ -116,6 +118,7 @@ func (c *Client) GetPlaylistPage(ctx context.Context, input, continuation string
 	if next.Continuation != "" && next.Continuation == continuation {
 		return PlaylistPage{}, errors.New("播放列表分页未前进，请重试")
 	}
+
 	return next, nil
 }
 
@@ -131,6 +134,7 @@ func rendererText(v any) string {
 		t, _ := r["text"].(string)
 		text.WriteString(t)
 	}
+
 	return text.String()
 }
 
@@ -172,6 +176,7 @@ func parsePlaylistPage(root map[string]any) (PlaylistPage, error) {
 					strings.Contains(reason, "sign in") || strings.Contains(reason, "log in")) {
 				return result, fmt.Errorf("%w：%s", ErrLoginRequired, message)
 			}
+
 			return result, fmt.Errorf("播放列表不可用：%s", message)
 		}
 	}
@@ -237,6 +242,7 @@ func parsePlaylistPage(root map[string]any) (PlaylistPage, error) {
 	if result.Continuation == "" {
 		result.Continuation = playlistContinuation(root["contents"])
 	}
+
 	return result, nil
 }
 
@@ -251,6 +257,7 @@ func playlistContinuation(node any) string {
 			token = playlistContinuation(m["innertubeCommand"])
 		}
 	})
+
 	return token
 }
 
@@ -259,6 +266,7 @@ func playlistPath(node any, keys ...string) any {
 		m, _ := node.(map[string]any)
 		node = m[key]
 	}
+
 	return node
 }
 
@@ -295,5 +303,6 @@ func playlistLockup(v map[string]any) (PlaylistEntry, bool) {
 		}
 		entry.Duration = time.Duration(seconds) * time.Second
 	})
+
 	return entry, true
 }

@@ -30,6 +30,7 @@ func TestDownloadDashTaskRespectsIncrementalSwitch(t *testing.T) {
 		c.Download.Directory = localDir
 		c.Download.Grouping = false
 		c.Download.FilenameTemplate = "{id}"
+
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -80,8 +81,10 @@ func TestDownloadToFilePreservesReadError(t *testing.T) {
 	s := newTestService(t)
 	s.client.GetTransport().WrapRoundTripFunc(func(http.RoundTripper) req.HttpRoundTripFunc {
 		return func(r *http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: 200, Status: "200 OK", Header: make(http.Header), Request: r, ContentLength: 1024,
-				Body: io.NopCloser(io.MultiReader(strings.NewReader("incomplete"), failedDownloadReader{}))}, nil
+			return &http.Response{
+				StatusCode: http.StatusOK, Status: "200 OK", Header: make(http.Header), Request: r, ContentLength: 1024,
+				Body: io.NopCloser(io.MultiReader(strings.NewReader("incomplete"), failedDownloadReader{})),
+			}, nil
 		}
 	})
 	err := s.downloadToFile("https://example.com/video", filepath.Join(t.TempDir(), "video.tmp"), "BV1xx411c7mD", "测试视频", 42, "video", "", 0, 100)

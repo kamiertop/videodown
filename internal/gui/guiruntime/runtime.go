@@ -17,3 +17,29 @@ type Runtime struct {
 	// as an error, which stays until the user closes it.
 	Notify func(message string, failed bool)
 }
+
+// OnComplete publishes state after a job or dispatch changes the caller's model.
+// Timers and images publish only where their callbacks change observed data.
+func (r Runtime) OnComplete(publish func()) Runtime {
+	wrap := func(run func(func() error, func(error))) func(func() error, func(error)) {
+		if run == nil {
+			return nil
+		}
+
+		return func(work func() error, done func(error)) {
+			run(work, func(err error) {
+				defer publish()
+				if done != nil {
+					done(err)
+				}
+			})
+		}
+	}
+	r.Run = wrap(r.Run)
+	r.Background = wrap(r.Background)
+	if dispatch := r.Dispatch; dispatch != nil {
+		r.Dispatch = func(fn func()) { dispatch(func() { defer publish(); fn() }) }
+	}
+
+	return r
+}

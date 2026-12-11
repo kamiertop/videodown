@@ -70,6 +70,7 @@ func bestDouyinCoverURL(covers []model.Cover) string {
 			if !strings.HasPrefix(rawURL, "http://") && !strings.HasPrefix(rawURL, "https://") {
 				continue
 			}
+
 			return rawURL
 		}
 	}

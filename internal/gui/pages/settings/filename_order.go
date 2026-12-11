@@ -5,10 +5,11 @@ import (
 	"slices"
 	"strings"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/internal/gui/components"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 // Occurrences keep repeated fields independently draggable in edited templates.
@@ -17,76 +18,71 @@ type filenamePart struct {
 	Occurrence int
 }
 
-type filenameOrderState struct {
-	container ui.Handle
-	items     map[filenamePart]*ui.Handle
-}
-
 func filenameParts(template string) []filenamePart {
 	counts := map[string]int{}
-	var parts []filenamePart
-	for _, token := range filenameTokens.FindAllString(template, -1) {
+	fields := filenameTokens.FindAllString(template, -1)
+	parts := make([]filenamePart, 0, len(fields))
+	for _, token := range fields {
 		parts = append(parts, filenamePart{Token: token, Occurrence: counts[token]})
 		counts[token]++
 	}
+
 	return parts
 }
 
-func (s *State) filenameOrder(c *ui.Context, disabled bool) {
-	k := c.Theme()
-	parts := filenameParts(s.Config.Filename)
-	region := ui.Column(c.Key("order")).Label("文件名字段排序区").FillWidth().MinHeight(52).
-		Padding(8).Border(style.BorderWidth, k.Border).Radius(style.RadiusMenu).Disabled(disabled)
-	state := ui.Local(region, "handles", func() filenameOrderState { return filenameOrderState{items: make(map[filenamePart]*ui.Handle)} })
-	region.Bind(&state.container)
+func (s *State) filenameOrder(template *ui.Signal[string], disabled bool) {
+	items := make(map[filenamePart]ui.Element)
+	region := ui.Column().Key("order").Label("文件名字段排序区").Style(
+		mygostyle.Width(mygostyle.Fill), mygostyle.MinHeight(52), mygostyle.Padding(8),
+		mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(mygostyle.Palette.Border),
+		mygostyle.Radius(tokens.RadiusMenu)).Disabled(disabled)
 	region.Children(func() {
-		ui.Row(c.Key("fields")).Wrap().FillWidth().MinHeight(style.InputHeight).Gap(8).Children(func() {
-			for _, part := range parts {
-				// Position-only motion avoids keeping removed button paint callbacks
-				// alive beyond their build pass, as an exit transition would do.
-				ui.Column(c.Key(part)).Transition(ui.ElementTransition{Position: true, Duration: style.Motion(c, style.StateDuration)}).Children(func() {
-					handle := state.items[part]
-					if handle == nil {
-						handle = &ui.Handle{}
-						state.items[part] = handle
-					}
-					chip := components.Button(c, part.Token, components.ButtonOptions{Variant: components.ButtonSecondary, Disabled: disabled}).
-						Label("排序字段 " + part.Token).Radius(style.RadiusMenu).Cursor(ui.CursorGrab).Bind(handle).Drag(part)
-					if chip.Dragging() {
-						chip.Cursor(ui.CursorGrabbing)
-					}
-				})
-			}
+		ui.Row().Key("fields").Style(mygostyle.Wrap(true), mygostyle.Width(mygostyle.Fill),
+			mygostyle.MinHeight(tokens.InputHeight), mygostyle.Gap(8)).Children(func() {
+			ui.For(func() []filenamePart { return filenameParts(template.Get()) }, func(part filenamePart) filenamePart {
+				return part
+			}, func(part filenamePart) {
+				chip := components.Button(part.Token, components.ButtonOptions{Variant: components.ButtonSecondary, Disabled: disabled}).
+					Label("排序字段 "+part.Token).Style(
+					mygostyle.Radius(tokens.RadiusMenu), mygostyle.Cursor(mygostyle.CursorGrab),
+					mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(mygostyle.Palette.Border),
+				).
+					Drag(part)
+				items[part] = chip
+				ui.OnCleanup(func() { delete(items, part) })
+			})
 		})
 	})
-	// Bind the entire region, including gaps and trailing whitespace, as a target.
-	source, dropped := ui.Drop[filenamePart](region)
-	_, over := ui.DragOver[filenamePart](region)
-	if disabled || (!over && !dropped) {
+	if disabled {
 		return
 	}
-	root := state.container.Bounds(c)
-	bounds := make([]ui.Rect, 0, len(parts))
-	for _, part := range parts {
-		bounds = append(bounds, state.items[part].Bounds(c))
+	bounds := func() []ui.Rect {
+		parts := filenameParts(template.Get())
+		result := make([]ui.Rect, 0, len(parts))
+		for _, part := range parts {
+			result = append(result, items[part].Bounds())
+		}
+
+		return result
 	}
-	x, y, _ := region.PointerPosition()
-	insertion, marker := filenameInsertion(ui.Point{X: root.X + x, Y: root.Y + y}, bounds)
-	if over {
-		// Capture only geometry and colors; drawing never reads frame elements.
-		marker.X -= root.X
-		marker.Y -= root.Y
-		region.DrawOver(func(p *ui.Painter, r ui.Rect) {
-			line := marker
-			line.X += r.X
-			line.Y += r.Y
-			p.Fill(line, k.Accent, 1)
-		})
-	}
-	if dropped {
+	var marker ui.Rect
+	region.OnDragMove(func(_ filenamePart, at ui.Point) {
+		_, marker = filenameInsertion(at, bounds())
+		region.Repaint()
+	}).OnDragOver(func(_ filenamePart, over bool) {
+		if !over {
+			marker = ui.Rect{}
+			region.Repaint()
+		}
+	}).OnDrop(func(source filenamePart, at ui.Point) {
+		insertion, _ := filenameInsertion(at, bounds())
 		s.moveFilenamePart(source, insertion)
-		c.Invalidate()
-	}
+		template.Set(s.Config.Filename)
+	}).DrawOver(func(p *ui.Painter, _ ui.Rect) {
+		if marker.H > 0 {
+			p.Fill(marker, mygostyle.Palette.Accent, 1)
+		}
+	})
 }
 
 // filenameInsertion finds the nearest before/after slot in a wrapping row.
@@ -110,6 +106,7 @@ func filenameInsertion(pointer ui.Point, bounds []ui.Rect) (int, ui.Rect) {
 			}
 		}
 	}
+
 	return index, marker
 }
 
@@ -128,9 +125,9 @@ func (s *State) moveFilenamePart(source filenamePart, insertion int) {
 	}
 	parts = slices.Delete(parts, from, from+1)
 	parts = slices.Insert(parts, insertion, source)
-	tokens := make([]string, len(parts))
+	t := make([]string, len(parts))
 	for i, part := range parts {
-		tokens[i] = part.Token
+		t[i] = part.Token
 	}
-	s.Config.Filename = strings.Join(tokens, s.separator)
+	s.Config.Filename = strings.Join(t, s.separator)
 }

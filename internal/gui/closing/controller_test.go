@@ -13,13 +13,16 @@ type memoryPreferences struct {
 func (p *memoryPreferences) CloseToTray() (bool, bool, error) {
 	return p.enabled, p.configured, p.readErr
 }
+
 func (p *memoryPreferences) SetCloseToTray(value bool) error {
 	if p.writeErr != nil {
 		return p.writeErr
 	}
 	p.enabled, p.configured = value, true
+
 	return nil
 }
+
 func TestCloseDecisions(t *testing.T) {
 	for _, tc := range []struct {
 		name                      string
@@ -27,9 +30,12 @@ func TestCloseDecisions(t *testing.T) {
 		active                    int
 		want                      Action
 	}{
-		{"first close", false, true, true, 0, Choose}, {"first close with tasks", false, true, true, 2, Choose},
-		{"hide", true, true, true, 2, Hide}, {"exit", true, false, true, 0, Exit},
-		{"active tasks", true, false, true, 2, ConfirmTasks}, {"no tray", true, true, false, 0, Exit},
+		{"first close", false, true, true, 0, Choose},
+		{"first close with tasks", false, true, true, 2, Choose},
+		{"hide", true, true, true, 2, Hide},
+		{"exit", true, false, true, 0, Exit},
+		{"active tasks", true, false, true, 2, ConfirmTasks},
+		{"no tray", true, true, false, 0, Exit},
 		{"no tray with tasks", true, true, false, 2, ConfirmTasks},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -40,6 +46,7 @@ func TestCloseDecisions(t *testing.T) {
 		})
 	}
 }
+
 func TestQuitAndPreferenceFailure(t *testing.T) {
 	repo := &memoryPreferences{enabled: true, configured: true}
 	c := New(repo)

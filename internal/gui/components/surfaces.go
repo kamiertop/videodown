@@ -2,32 +2,39 @@
 package components
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	newc "github.com/oneo-me/onevra/source/components"
 
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
-func Muted(c *ui.Context, text string) {
-	ui.Text(c, text).
-		FillWidth().
-		FontSize(style.Body(c)).
-		LineHeight(style.LineHeight).
-		TextColor(c.Theme().TextMuted)
+func Muted(text string) {
+	ui.Text(text).
+		Style(s.Width(s.Fill), s.FontSize(tokens.Body()), s.LineHeight(tokens.LineHeight), s.TextColor(s.Palette.
+			TextMuted))
 }
 
 // PathInput shows a path the user can select and copy but not edit, next to
-// a browse button. Onevra's read-only TextBox shows no caret and takes the
-// app's control radius.
-func PathInput(c *ui.Context, key string, value *string, label, placeholder string) ui.Element {
-	frame := ui.Row(c.Key(key)).FillWidth().MinWidth(0)
+// a browse button.
+func PathInput(key string, value *ui.Signal[string], label, placeholder string) ui.Element {
+	frame := ui.Row().Key(key).Style(tokens.FullWidth)
 	frame.Children(func() {
-		newc.TextBox(c, value, newc.TextBoxOptions{ReadOnly: true}).
+		ui.TextInput(value).
+			Placeholder(placeholder).ReadOnly(true).
 			Label(label).
-			Placeholder(placeholder).
-			FillWidth().
-			MinWidth(0).
-			Radius(style.RadiusControl)
+			Style(tokens.FullWidth, s.Radius(tokens.RadiusControl))
 	})
+
 	return frame
+}
+
+// CoverImage fills its frame while preserving the source aspect ratio.
+func CoverImage[V ui.ImageValue](source V) {
+	ui.Image(source).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+}
+
+// PlatformRailHeading labels the navigation above its buttons.
+func PlatformRailHeading(label string) {
+	ui.Text(label).Style(s.Width(s.Fill), s.TextAlign(s.Center),
+		s.FontSize(tokens.Font(tokens.FontCompact)), s.TextColor(s.Palette.TextMuted))
 }

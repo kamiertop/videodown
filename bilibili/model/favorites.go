@@ -34,6 +34,7 @@ type FavoriteInfoUpper struct {
 	VipType   int    `json:"vip_type"`
 	VipStatue int    `json:"vip_statue"`
 }
+
 type FavoriteInfoCntInfo struct {
 	Collect int `json:"collect"`  // 收藏数
 	Play    int `json:"play"`     // 播放数
@@ -79,6 +80,7 @@ type FavoriteMediaCntInfo struct {
 	Reply      int    `json:"reply"`
 	ViewText1  string `json:"view_text_1"` // 播放数文本, 比如：12.3万
 }
+
 type FavoriteMediaUgc struct {
 	FirstCid int `json:"first_cid"`
 }

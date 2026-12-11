@@ -14,6 +14,7 @@ const dynamicFeedURL = "https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/a
 func (b *BiliBili) dynamic(offset string) (model.DynamicData, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.DynamicData `json:"data"`
 	}
 

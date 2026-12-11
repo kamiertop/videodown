@@ -18,6 +18,7 @@ func newTestService(t *testing.T) *Service {
 		t.Fatalf("open memory store: %v", err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
+
 	return New(logger.New(), store, func() (string, error) { return "", nil })
 }
 

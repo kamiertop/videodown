@@ -1,15 +1,13 @@
-// Package style 集中管理原生界面的字号、字重、圆角、间距和布局尺寸。
+// Package tokens 集中管理原生界面的设计令牌：字号、字重、圆角、间距和布局尺寸。
 // 几何尺寸使用 DIP（设备无关像素），由界面框架处理屏幕缩放；
 // 字号是辅助功能文字缩放前的基准值，使用时应通过 Font 或 Body 获取。
 // 宽高比、透明度、行高倍数和数量上限没有 DIP 单位。
-// 颜色由当前 Onevra 主题提供，不在此处固定。
-package style
+// 颜色由当前 应用主题提供，不在此处固定。
+package tokens
 
 import (
-	"time"
-
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	newctheme "github.com/oneo-me/onevra/source/theme"
 )
 
 const (
@@ -48,9 +46,6 @@ const (
 
 	SerifFont = "Georgia, Songti SC, SimSun, Noto Serif CJK SC, serif" // 标题栏应用名的衬线字体。
 	MonoFont  = "monospace"                                            // 代码块等宽字体。
-
-	// StateDuration 是控件状态过渡动画的时长；系统请求减少动效时由 Motion 归零。
-	StateDuration = 120 * time.Millisecond
 
 	// 圆角：常规控件保持矩形轮廓，仅轻微圆角
 
@@ -156,34 +151,36 @@ const (
 	MediaOverlayPaddingY      float32 = 4        // 封面底部信息层的上下内边距。
 )
 
-// Font 将基准字号转换为遵循系统辅助功能文字缩放的实际字号。
-func Font(c *ui.Context, size float32) float32 {
-	if s := c.Preferences().TextScale; s > 0 {
-		return size * s
+// Font 返回随系统文字缩放变化的字号绑定。
+func Font(size float32) func() float32 {
+	c := ui.Current()
+
+	return func() float32 {
+		return scaledFont(size, c.Preferences().TextScale)
 	}
+}
+
+func scaledFont(size, scale float32) float32 {
+	if scale > 0 {
+		return size * scale
+	}
+
 	return size
 }
 
-// Motion 返回 d，或零当系统请求减少动效时。
-func Motion(c *ui.Context, d time.Duration) time.Duration {
-	if c.Preferences().ReduceMotion {
-		return 0
-	}
-	return d
+// ConfigureTheme 设置应用主题的原生控件字号和滚动条宽度。
+func ConfigureTheme(theme *ui.Theme, textScale float32) {
+	theme.FontSize = scaledFont(FontBody, textScale)
+	theme.ScrollbarWidth = ScrollbarWidth
 }
 
-// UseTheme 安装 Onevra 浅色主题，供测试和离屏渲染使用。
-func UseTheme(c *ui.Context) { c.SetTheme(newctheme.LightPalette()) }
+// UseTheme 安装应用浅色主题，供测试和离屏渲染使用。
+func UseTheme() { ui.Current().SetTheme(LightPalette()) }
 
-// Body 返回应用默认正文字号，已经应用系统文字缩放。
-func Body(c *ui.Context) float32 { return Font(c, FontBody) }
+// Body 返回应用默认正文字号绑定。
+func Body() func() float32 { return Font(FontBody) }
 
-// Apply 在主题安装后调用，为原生控件设置默认字号、滚动条宽度和行高。
-// 先复制主题再修改，避免直接修改共用主题对象。
-func Apply(c *ui.Context) {
-	theme := *c.Theme()
-	theme.FontSize = Body(c)
-	theme.ScrollbarWidth = ScrollbarWidth
-	c.SetTheme(&theme)
-	c.Root().FontSize(theme.FontSize).FontWeight(WeightNormal).LineHeight(LineHeight)
+// Apply 为窗口根元素设置应用排版。
+func Apply() {
+	ui.Current().Root().Style(s.FontSize(Body()), s.FontWeight(s.Weight(WeightNormal)), s.LineHeight(LineHeight))
 }

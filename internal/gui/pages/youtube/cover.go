@@ -3,7 +3,6 @@ package youtube
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -18,10 +17,15 @@ func (s *State) loadCover() {
 		return
 	}
 	entry := s.thumbnailEntry(s.video)
-	if entry.Bitmap == nil && !entry.Loading {
+	state := entry.status.Peek()
+	if state.bitmap == nil && !state.loading {
 		s.requestThumbnail(s.video, entry)
+		state = entry.status.Peek()
 	}
-	s.cover, s.coverLoading, s.coverError = entry.Bitmap, entry.Loading, entry.Error
+	s.cover, s.coverLoading, s.coverError = state.bitmap, state.loading, ""
+	if state.failed {
+		s.coverError = thumbnailError
+	}
 }
 
 func (s *State) savePreviewCover() {
@@ -29,7 +33,7 @@ func (s *State) savePreviewCover() {
 		return
 	}
 	s.coverSaving = true
-	s.actionError = ""
+	s.actionError.Set("")
 	api, video := s.api, s.video
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	var path string
@@ -41,6 +45,7 @@ func (s *State) savePreviewCover() {
 		if err == nil {
 			history, _ = api.History()
 		}
+
 		return err
 	}, func(err error) {
 		s.coverSaving = false
@@ -55,7 +60,7 @@ func (s *State) savePreviewCover() {
 			s.mergeHistory(history)
 		}
 		if s.runtime.Notify != nil {
-			s.runtime.Notify(fmt.Sprintf("封面已保存：%s", path), false)
+			s.runtime.Notify("封面已保存："+path, false)
 		}
 	})
 }
@@ -66,7 +71,7 @@ func (s *State) finishCover(generation uint64, bitmap *ui.Bitmap, err error) {
 	}
 	s.coverLoading = false
 	if err != nil {
-		s.coverError = "封面加载失败，点击重试"
+		s.coverError = thumbnailError
 		return
 	}
 	s.cover = bitmap
@@ -97,7 +102,7 @@ func loadCoverWith(parent context.Context, urls []string, load func(context.Cont
 			results <- result{bitmap, err}
 		}()
 	}
-	var last = errors.New("没有封面地址")
+	last := errors.New("没有封面地址")
 	for range count {
 		select {
 		case result := <-results:
@@ -109,6 +114,7 @@ func loadCoverWith(parent context.Context, urls []string, load func(context.Cont
 			return nil, ctx.Err()
 		}
 	}
+
 	return nil, last
 }
 

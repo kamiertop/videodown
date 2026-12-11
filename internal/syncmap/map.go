@@ -16,6 +16,7 @@ func (m *Map[K, V]) Load(key K) (V, bool) {
 		var zero V
 		return zero, false
 	}
+
 	return *entry.(*V), true
 }
 

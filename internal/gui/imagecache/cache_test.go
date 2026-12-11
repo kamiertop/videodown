@@ -1,19 +1,19 @@
 package imagecache
 
 import (
-	"fmt"
 	"image"
+	"strconv"
 	"testing"
 )
 
 func TestCacheEvictsOldestAndKeepsLoadingNewImages(t *testing.T) {
 	cache := Cache{}
 	for i := range Capacity {
-		cache.Add(fmt.Sprint(i))
+		cache.Add(strconv.Itoa(i))
 	}
 	kept := cache.Get("0")
 	for i := Capacity; i < Capacity*2; i++ {
-		key := fmt.Sprint(i)
+		key := strconv.Itoa(i)
 		entry := cache.Add(key)
 		if cache.Get(key) != entry || len(cache) != Capacity {
 			t.Fatal("new image rejected at capacity")

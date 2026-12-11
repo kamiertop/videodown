@@ -47,6 +47,7 @@ func (s *Service) Playlist(ctx context.Context, input, continuation string) (Pla
 		if requiresAccount(err) {
 			return Playlist{}, s.parseError(err)
 		}
+
 		return Playlist{}, err
 	}
 	if useAccount && page.Continuation != "" {

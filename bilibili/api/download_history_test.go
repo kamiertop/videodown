@@ -13,7 +13,7 @@ import (
 func TestDownloadHistorySQLitePagingSearchAndDeletion(t *testing.T) {
 	b, store := testAPI(t)
 	file := filepath.Join(t.TempDir(), "saved.mp4")
-	if err := os.WriteFile(file, []byte("saved file"), 0600); err != nil {
+	if err := os.WriteFile(file, []byte("saved file"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	save := func(item model.DownloadHistoryItem) {

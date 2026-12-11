@@ -2,72 +2,62 @@ package bilibili
 
 import (
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/kamiertop/videodown/internal/gui/icons"
+	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/imagecache"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
-func (s *State) image(c *ui.Context, url string, width, height float32, avatar bool) {
-	radius := style.RadiusMedia
+func (s *State) image(url string, width, height float32, avatar bool) {
+	radius := tokens.RadiusMedia
 	if avatar {
 		radius = width / 2
 	}
-	s.imageWithRadius(c, url, width, height, avatar, radius)
+	s.imageWithRadius(url, width, height, avatar, radius)
 }
 
-func (s *State) imageWithRadius(c *ui.Context, url string, width, height float32, avatar bool, radius float32) {
+func (s *State) imageWithRadius(url string, width, height float32, avatar bool, radius float32) {
 	if strings.HasPrefix(url, "//") {
 		url = "https:" + url
 	}
-	frame := ui.Box(c).Shrink(0).Clip().Radius(radius).Background(c.Theme().Background).Center()
-	if width == 0 {
-		frame.FillWidth().AspectRatio(style.MediaAspectRatio)
-	} else {
-		frame.Size(width, height)
+	imageEntry := ui.NewSignal(s.images.Get(url))
+	bitmapValue := func() *ui.Bitmap {
+		if entry := imageEntry.Get(); entry != nil {
+			return entry.Bitmap.Get()
+		}
+
+		return nil
 	}
-	// Preload nearby rows so scrolling does not have to wait for each cover.
-	bounds := frame.Bounds()
-	windowWidth, windowHeight := c.Size()
-	visible := imagecache.NearViewport(bounds, windowWidth, windowHeight)
-	if bounds.W == 0 || bounds.H == 0 {
-		c.After(time.Millisecond)
-	}
-	var entry *imagecache.Entry
-	if visible {
-		entry = s.images.Get(url)
-	}
-	if entry == nil && visible && url != "" && s.runtime.Image != nil && !s.stopped {
-		entry = s.images.Add(url)
+	components.Thumbnail(components.ThumbnailOptions{
+		Width: width, Height: height, AspectRatio: tokens.MediaAspectRatio, Radius: radius, Avatar: avatar,
+	}, bitmapValue, func() {
+		if url == "" || s.runtime.Image == nil || s.stopped {
+			return
+		}
+		entry := s.images.Get(url)
+		if entry == nil {
+			entry = s.images.Add(url)
+		}
+		imageEntry.Set(entry)
+		if entry.Loading || entry.Bitmap.Peek() != nil {
+			return
+		}
+		entry.Loading = true
 		ctx := s.ctx
-		target := entry
 		epoch := s.epoch
 		var bitmap *ui.Bitmap
 		s.runtime.Image(func() error {
 			var err error
 			bitmap, err = imagecache.LoadThumbnail(ctx, url, "https://www.bilibili.com/")
+
 			return err
 		}, func(err error) {
-			if s.stopped || epoch != s.epoch {
-				return
-			}
-			if err == nil {
-				target.Bitmap = bitmap
+			entry.Loading = false
+			if !s.stopped && epoch == s.epoch && err == nil {
+				entry.Bitmap.Set(bitmap)
 			}
 		})
-	}
-	frame.Children(func() {
-		if entry != nil && entry.Bitmap != nil {
-			ui.Image(c, entry.Bitmap).Fill().Fit(ui.Cover)
-		} else {
-			name := "image"
-			if avatar {
-				name = "user"
-			}
-			ui.Icon(c, icons.Must(name)).Size(24, 24).TextColor(c.Theme().TextMuted)
-		}
 	})
 }

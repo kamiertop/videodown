@@ -6,45 +6,28 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/internal/gui/components"
-	"github.com/kamiertop/videodown/internal/gui/style"
 )
 
 // Use the same six-unit control radius as the other native platform pages.
-func roundedInput(c *ui.Context, value *string, label, placeholder string, disabled bool) (ui.Element, ui.Element) {
-	k := c.Theme()
-	frame := ui.Row(c).
-		MinWidth(0).
-		MinHeight(style.InputHeight).
-		Padding(0, 12).
-		Radius(style.RadiusControl).
-		Border(style.BorderWidth, k.Border).
-		Background(k.Surface).
-		Disabled(disabled)
-	var editor ui.Element
-	frame.Children(func() {
-		editor = components.TextInputEditor(c.Key("editor"), frame, value, disabled, ui.TextInputBase).
-			Label(label).
-			Placeholder(placeholder).
-			Grow(1).
-			MinWidth(0).
-			FocusRing(false)
+func roundedInput(value *string, label, placeholder string, disabled bool) (ui.Element, *ui.TextInputElement, *ui.Signal[string]) {
+	draft := ui.NewSignal(*value)
+	frame, editor := components.RoundedInput(draft, label, placeholder, false)
+	ui.Watch(draft.Get, func(next, _ string) { *value = next })
+	frame.Disabled(disabled).OnClick(func() {
+		if !disabled {
+			editor.Focus()
+		}
 	})
-	if editor.Focused() {
-		frame.Border(style.BorderWidth, k.Focus)
-	}
-	if !disabled && frame.Clicked() {
-		editor.Focus()
-	}
-	return frame, editor
+
+	return frame, editor, draft
 }
 
 // The clear button sits beside the parse action and returns focus to the editor.
-func clearLinkButton(c *ui.Context, field, editor ui.Element, value *string, disabled bool) {
-	focus := ui.Local(field, "editor-focus", func() ui.Handle { return ui.Handle{} })
-	editor.Bind(focus)
-	components.Button(c, "清空", components.ButtonOptions{Variant: components.ButtonOutline, Disabled: disabled || strings.TrimSpace(*value) == ""}).
+func clearLinkButton(editor *ui.TextInputElement, draft *ui.Signal[string], disabled func() bool) {
+	components.Button("清空", components.ButtonOptions{Variant: components.ButtonOutline}).
+		Disabled(func() bool { return disabled() || strings.TrimSpace(draft.Get()) == "" }).
 		OnClick(func() {
-			*value = ""
-			focus.Focus(c)
+			draft.Set("")
+			editor.Focus()
 		})
 }

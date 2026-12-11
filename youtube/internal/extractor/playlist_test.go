@@ -39,7 +39,8 @@ func TestPlaylistPaginationKeepsOrderAndSkipsUnavailable(t *testing.T) {
 				body = `{"responseContext":{}}`
 			}
 		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header), Request: r}, nil
+
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header), Request: r}, nil
 	}))}
 	input := "https://www.youtube.com/playlist?list=PLfixture123456"
 	page, err := client.GetPlaylistPage(context.Background(), input, "")

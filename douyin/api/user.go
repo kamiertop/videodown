@@ -24,7 +24,7 @@ func (d *Douyin) User(secUserId string) (model.UserResponse, error) {
 		d.logger.Errorf("request user info public headers error: %v", err)
 		return resp, fmt.Errorf("获取公共请求头失败: %w", err)
 	}
-	publicHeaders[Referer] = fmt.Sprintf("https://www.douyin.com/user/%s", secUserId)
+	publicHeaders[Referer] = "https://www.douyin.com/user/" + secUserId
 
 	values := url.Values{}
 	for key, value := range queryParams {
@@ -176,11 +176,13 @@ func (d *Douyin) ParseSecUserID(text string) (string, error) {
 				return false
 			}
 		}
+
 		return true
 	}
 	if valid(text) {
 		return text, nil
 	}
+
 	return d.resolveShare(text, func(u *url.URL) string {
 		if id := u.Query().Get("sec_uid"); valid(id) {
 			return id
@@ -191,6 +193,7 @@ func (d *Douyin) ParseSecUserID(text string) (string, error) {
 				return parts[i+1]
 			}
 		}
+
 		return ""
 	})
 }

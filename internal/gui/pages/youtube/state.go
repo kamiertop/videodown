@@ -15,42 +15,49 @@ import (
 )
 
 type State struct {
-	proxy                   string
-	proxyEnabled            bool
-	proxyMessage            string
-	proxySaveSeq            uint64
-	proxySaveCancel         func()
-	proxySavePending        bool
-	proxyBusy               bool
-	imageClient             *req.Client
-	started                 bool
-	detailsInFlight         int
-	audioOnly               bool
-	queue                   []*queueItem
-	queueGroups             []*queueGroup
-	downloadList            ui.ListState
-	revealPreview           bool
-	playlistTasks           map[string]*queueItem
-	thumbnails              map[string]*thumbnail
-	thumbnailUse            uint64
-	thumbnailLoader         func(context.Context, []string) (*ui.Bitmap, error)
-	nextQueue               uint64
-	active                  map[*queueItem]context.CancelFunc
-	queuePaused             bool
-	parseCancel             context.CancelFunc
-	playlistLink            string
-	playlist                yt.Playlist
-	playlistRows            []*playlistRow
-	playlistList            ui.ListState
-	playlistRemoved         map[string]bool
-	playlistLoading         bool
-	playlistError           string
-	playlistSource          string
-	playlistGeneration      uint64
-	playlistCancel          context.CancelFunc
-	Link, cookie, message   string
-	actionError             string
-	historyBusy             bool
+	accountRevision    *ui.Signal[uint64]
+	proxy              string
+	proxyEnabled       bool
+	proxyMessage       string
+	proxySaveSeq       uint64
+	proxySaveCancel    func()
+	proxySavePending   bool
+	proxyBusy          bool
+	imageClient        *req.Client
+	started            bool
+	detailsInFlight    int
+	audioOnly          bool
+	queue              []*queueItem
+	queueGroups        []*queueGroup
+	downloadRows       []any
+	queueRevision      *ui.Signal[uint64]
+	downloadList       *ui.ListElement[any, any]
+	revealPreview      bool
+	playlistTasks      map[string]*queueItem
+	thumbnails         map[string]*thumbnail
+	thumbnailUse       uint64
+	thumbnailEpoch     *ui.Signal[uint64]
+	thumbnailLoader    func(context.Context, []string) (*ui.Bitmap, error)
+	nextQueue          uint64
+	active             map[*queueItem]context.CancelFunc
+	queuePaused        bool
+	parseCancel        context.CancelFunc
+	playlistLink       string
+	playlist           yt.Playlist
+	playlistRows       []*playlistRow
+	playlistList       *ui.ListElement[*playlistRow, string]
+	playlistRevision   *ui.Signal[uint64]
+	playlistRemoved    map[string]bool
+	playlistLoading    bool
+	playlistError      string
+	playlistSource     string
+	playlistGeneration uint64
+	playlistCancel     context.CancelFunc
+	Link, message      string
+	// cookie is the editor's draft; the API's saved cookie is read back into it.
+	cookie                  *ui.Signal[string]
+	actionError             *ui.Signal[string]
+	historyBusy             *ui.Signal[bool]
 	authMessage             string
 	cookieSaved             bool
 	account                 yt.AccountInfo
@@ -68,7 +75,8 @@ type State struct {
 	video                   yt.Video
 	format                  int
 	history                 []yt.History
-	historySearch           string
+	historyQuery            *ui.Signal[string]
+	historyRevision         *ui.Signal[uint64]
 	cover                   *ui.Bitmap
 	coverSaving             bool
 	api                     *yt.Service
@@ -82,19 +90,31 @@ type State struct {
 	coverLoading            bool
 }
 
-func NewState() *State { return &State{} }
+func NewState() *State {
+	return &State{
+		accountRevision:  ui.NewSignal(uint64(0)),
+		queueRevision:    ui.NewSignal(uint64(0)),
+		playlistRevision: ui.NewSignal(uint64(0)),
+		historyRevision:  ui.NewSignal(uint64(0)),
+		thumbnailEpoch:   ui.NewSignal(uint64(0)),
+		actionError:      ui.NewSignal(""),
+		historyQuery:     ui.NewSignal(""),
+		historyBusy:      ui.NewSignal(false),
+		cookie:           ui.NewSignal(""),
+	}
+}
 
 func (s *State) Configure(api *yt.Service, runtime guiruntime.Runtime) {
 	s.ctx, s.stop = context.WithCancel(context.Background())
 	s.api = api
-	s.runtime = runtime
-	s.dispatch = runtime.Dispatch
+	s.runtime = runtime.OnComplete(s.refreshResults)
+	s.dispatch = s.runtime.Dispatch
 	if api != nil {
 		s.proxy = api.Proxy()
 		s.proxyEnabled = api.ProxyEnabled()
 		s.imageClient = netclient.NewWithProxy(s.proxy, s.proxyEnabled, 12*time.Second, nil)
-		s.cookie = api.Cookie()
-		s.cookieSaved = s.cookie != ""
+		s.cookie.Set(api.Cookie())
+		s.cookieSaved = api.Cookie() != ""
 	}
 }
 
@@ -113,6 +133,7 @@ func (s *State) Start() {
 	// 启动即验证已保存的 Cookie，账号页可直接展示登录账号。
 	s.checkAccount()
 }
+
 func (s *State) PendingDownloadCount() int { return len(s.active) + s.waitingCount() }
 
 func (s *State) waitingCount() int {
@@ -122,6 +143,7 @@ func (s *State) waitingCount() int {
 			count++
 		}
 	}
+
 	return count
 }
 
@@ -149,11 +171,20 @@ func (s *State) Stop() {
 	}
 }
 
+// resolvingLink is whether the link in the download toolbar is being
+// resolved, for its button to follow: the toolbar keeps its input and is not
+// rebuilt.
+func (s *State) resolvingLink() bool {
+	s.queueRevision.Get()
+	return s.busy
+}
+
 func (s *State) resolve() {
 	if s.stopped || s.busy || s.proxyBusy || s.api == nil || s.runtime.Background == nil || strings.TrimSpace(s.Link) == "" {
 		return
 	}
 	s.busy = true
+	defer s.refreshQueue()
 	s.audioOnly = false
 	s.message = ""
 	s.video = yt.Video{}
@@ -184,6 +215,7 @@ func (s *State) resolve() {
 		}
 		s.video = video
 		s.revealPreview = true
+		s.refreshQueue()
 		s.selectDefaultFormat()
 		s.loadCover()
 	})
@@ -195,7 +227,7 @@ func (s *State) saveCookie() {
 	}
 	s.busy = true
 	s.authMessage = ""
-	api, value := s.api, s.cookie
+	api, value := s.api, s.cookie.Get()
 	s.runtime.Background(func() error { return api.SetCookie(value) }, func(err error) {
 		if s.stopped {
 			return
@@ -205,8 +237,8 @@ func (s *State) saveCookie() {
 			s.authMessage = err.Error()
 			return
 		}
-		s.cookie = api.Cookie()
-		s.cookieSaved = s.cookie != ""
+		s.cookie.Set(api.Cookie())
+		s.cookieSaved = api.Cookie() != ""
 		if s.playlistCancel != nil {
 			s.playlistCancel()
 		}
@@ -264,6 +296,7 @@ func (s *State) checkAccount() {
 		defer cancel()
 		var err error
 		account, err = loader(ctx)
+
 		return err
 	}, func(err error) {
 		if s.stopped || generation != s.accountGeneration {
@@ -312,6 +345,7 @@ func (s *State) downloadPreview() {
 }
 
 func (s *State) removePreview() {
+	defer s.refreshQueue()
 	s.video = yt.Video{}
 	s.cover = nil
 	s.coverLoading = false
@@ -325,8 +359,10 @@ func (s *State) formats() []yt.Format {
 	if s.audioOnly {
 		return s.video.AudioFormats
 	}
+
 	return s.video.Formats
 }
+
 func (s *State) selectDefaultFormat() {
 	s.format = 0
 }
@@ -399,10 +435,8 @@ func (s *State) saveProxy() {
 				s.imageClient.GetClient().CloseIdleConnections()
 			}
 			s.imageClient = netclient.NewWithProxy(savedProxy, savedEnabled, 12*time.Second, nil)
-			for _, entry := range s.thumbnails {
-				entry.Generation++
-			}
 			s.thumbnails = nil
+			s.thumbnailEpoch.Update(func(epoch uint64) uint64 { return epoch + 1 })
 			s.cover = nil
 			s.coverGeneration++
 			s.coverLoading = false
@@ -417,4 +451,10 @@ func (s *State) saveProxy() {
 			s.saveProxy()
 		}
 	})
+}
+
+func (s *State) refreshResults() {
+	s.accountRevision.Update(func(v uint64) uint64 { return v + 1 })
+	s.refreshQueue()
+	s.refreshPlaylist()
 }

@@ -19,8 +19,8 @@ type FFmpeg struct {
 // New uses the configured executable, or discovers one when custom is empty.
 func New(custom string) *FFmpeg { return &FFmpeg{path: custom} }
 
-func (f *FFmpeg) ensurePath() error {
-	path, _, err := Check(f.path)
+func (f *FFmpeg) ensurePath(ctx context.Context) error {
+	path, _, err := CheckContext(ctx, f.path)
 	if err == nil {
 		f.path = path
 	}
@@ -33,7 +33,7 @@ func (f *FFmpeg) Merge(videoPath, audioPath, outputPath string) error {
 }
 
 func (f *FFmpeg) MergeContext(ctx context.Context, videoPath, audioPath, outputPath string) error {
-	if err := f.ensurePath(); err != nil {
+	if err := f.ensurePath(ctx); err != nil {
 		return err
 	}
 	if videoPath == "" || audioPath == "" || outputPath == "" {
@@ -59,7 +59,7 @@ func (f *FFmpeg) MergeContext(ctx context.Context, videoPath, audioPath, outputP
 }
 
 func (f *FFmpeg) Remux(inputPath, outputPath string) error {
-	if err := f.ensurePath(); err != nil {
+	if err := f.ensurePath(context.Background()); err != nil {
 		return err
 	}
 	if inputPath == "" || outputPath == "" {
@@ -83,6 +83,11 @@ func (f *FFmpeg) Remux(inputPath, outputPath string) error {
 }
 
 func Check(custom string) (path, version string, err error) {
+	return CheckContext(context.Background(), custom)
+}
+
+// CheckContext verifies the executable, bounded by both the caller and the probe timeout.
+func CheckContext(ctx context.Context, custom string) (path, version string, err error) {
 	name := "ffmpeg"
 	if runtime.GOOS == "windows" {
 		name += ".exe"
@@ -100,13 +105,16 @@ func Check(custom string) (path, version string, err error) {
 		}
 	}
 	for _, candidate := range candidates {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		output, e := exec.CommandContext(ctx, candidate, "-version").CombinedOutput()
+		probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		output, e := exec.CommandContext(probeCtx, candidate, "-version").CombinedOutput()
 		cancel()
+		if ctx.Err() != nil {
+			return "", "", ctx.Err()
+		}
 		if e == nil {
 			return candidate, strings.SplitN(string(output), "\n", 2)[0], nil
 		}
 	}
 
-	return "", "", fmt.Errorf("未检测到可用的 FFmpeg，请安装或手动指定路径")
+	return "", "", errors.New("未检测到可用的 FFmpeg，请安装或手动指定路径")
 }

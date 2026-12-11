@@ -23,6 +23,7 @@ func TestDownloadCoverSavesOriginalAndRecordsHistory(t *testing.T) {
 	if err := store.UpdateConfig(func(c *storage.Config) error {
 		c.Download.Directory = dir
 		c.Download.GroupingRule = "author_source"
+
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -44,6 +45,7 @@ func TestDownloadCoverSavesOriginalAndRecordsHistory(t *testing.T) {
 		if r.URL.Hostname() != "i.ytimg.com" || r.URL.Path != fallbackPath || r.Header.Get("Cookie") != "" {
 			t.Errorf("unexpected cover request %s, cookie present=%t", r.URL, r.Header.Get("Cookie") != "")
 		}
+
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(fixture.Bytes())), Header: make(http.Header), Request: r}, nil
 	})
 	video := Video{ID: id, Title: "测试视频", Author: "测试作者", Cover: "https://example.com/invalid"}

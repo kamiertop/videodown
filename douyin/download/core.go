@@ -77,6 +77,7 @@ func (d *Service) DownloadTask(task Task) (string, bool, error) {
 	if err == nil && !skipped {
 		d.sleepAfterTask(task)
 	}
+
 	return path, skipped, err
 }
 
@@ -121,6 +122,7 @@ func (d *Service) DownloadVideos(tasks []Task) (BatchResult, error) {
 		}
 		result.Results = append(result.Results, item)
 	}
+
 	return result, nil
 }
 
@@ -130,6 +132,7 @@ func (d *Service) Download(videoURL string) error {
 		Title:    "test",
 		VideoURL: videoURL,
 	})
+
 	return err
 }
 
@@ -227,6 +230,7 @@ func (d *Service) downloadURLToFile(rawURL, targetPath string, task Task, phase 
 				}
 				break
 			}
+
 			return readErr
 		}
 	}
@@ -327,6 +331,7 @@ func (d *Service) downloadTask(task Task) (string, bool, error) {
 		}
 		d.emitProgress(p.withPhase("done").withPercent(100))
 		d.markDownloaded(task, dir, true, len(assets), kindAlbum)
+
 		return dir, false, nil
 	}
 
@@ -362,11 +367,13 @@ func (d *Service) downloadTask(task Task) (string, bool, error) {
 func (d *Service) videoFileName(task Task) string {
 	template := d.store.Config().Download.FilenameTemplate
 	now := time.Now()
-	values := map[string]string{"title": task.Title,
-		"id": task.AwemeID, "author": task.AuthorName,
+	values := map[string]string{
+		"title": task.Title,
+		"id":    task.AwemeID, "author": task.AuthorName,
 		"author_id": "", "source": task.SourceName, "folder": "",
 		"collection": task.SourceName, "publish_date": "",
-		"date": now.Format(time.DateOnly), "time": now.Format(time.TimeOnly)}
+		"date": now.Format(time.DateOnly), "time": now.Format(time.TimeOnly),
+	}
 	if task.PublishTime > 0 {
 		values["publish_date"] = time.Unix(int64(task.PublishTime), 0).Format(time.DateOnly)
 	}
@@ -375,6 +382,7 @@ func (d *Service) videoFileName(task Task) string {
 		fileName = "douyin"
 	}
 	fileName = safeFileName(fileName, task.AwemeID)
+
 	return fileName + ".mp4"
 }
 

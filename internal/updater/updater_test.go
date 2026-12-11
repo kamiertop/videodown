@@ -38,7 +38,8 @@ func TestUpdaterCallbacksWorkWithoutDesktopRuntime(t *testing.T) {
 				body = "update archive fixture"
 				contentType = "application/octet-stream"
 			}
-			return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {contentType}}, Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)), Request: r}, nil
+
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {contentType}}, Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)), Request: r}, nil
 		}
 	})
 	var available Result
@@ -83,6 +84,7 @@ func TestCurrentVersionAndReleaseComparison(t *testing.T) {
 		}
 	}
 }
+
 func TestCancelledNativeCheckDoesNotRequest(t *testing.T) {
 	store, err := storage.OpenMemory()
 	if err != nil {

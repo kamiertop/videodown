@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"os"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/mod/semver"
 
 	"github.com/kamiertop/videodown/internal/gui/components"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 	"github.com/kamiertop/videodown/internal/updater"
 )
 
@@ -28,13 +29,14 @@ func (s *Shell) startUpdateCheck() {
 			return
 		}
 		s.updateResult = result
-		s.updateOpen = true
+		s.updateSignal().Set(true)
 	})
 }
 
 // installUpdate downloads the new release, then hands over to the standalone
 // updater, which replaces the binary and relaunches the app once we exit.
 func (s *Shell) installUpdate() {
+	defer s.refreshUpdate()
 	if s.updateChecker == nil || s.updateInstalling || s.updateResult.DownloadURL == "" {
 		return
 	}
@@ -53,9 +55,11 @@ func (s *Shell) installUpdate() {
 	s.runUpdateJob(func() error {
 		var err error
 		path, err = checker.DownloadUpdate(ctx, downloadURL)
+
 		return err
 	}, func(err error) {
-		cancel()
+		defer cancel()
+		defer s.refreshUpdate()
 		s.cancelUpdate = nil
 		if ctx.Err() != nil {
 			// Cancelled or shutting down. A finished download skips its own
@@ -66,6 +70,7 @@ func (s *Shell) installUpdate() {
 		if err != nil {
 			s.updateInstalling = false
 			s.updateError = "下载更新失败：" + err.Error()
+
 			return
 		}
 		s.updateDownloaded = true
@@ -75,6 +80,7 @@ func (s *Shell) installUpdate() {
 			s.updateInstalling = false
 			s.updateDownloaded = false
 			s.updateError = err.Error()
+
 			return
 		}
 	})
@@ -82,6 +88,7 @@ func (s *Shell) installUpdate() {
 
 // stopUpdateDownload cancels a running update download and restores the dialog.
 func (s *Shell) stopUpdateDownload() {
+	defer s.refreshUpdate()
 	if s.cancelUpdate != nil {
 		s.cancelUpdate()
 		s.cancelUpdate = nil
@@ -91,48 +98,67 @@ func (s *Shell) stopUpdateDownload() {
 	s.updateDone, s.updateTotal = 0, 0
 }
 
-func (s *Shell) updateDialog(c *ui.Context) {
-	if s.closing.Open || s.quitting {
-		return
+func (s *Shell) updateSignal() *ui.Signal[bool] {
+	if s.updateOpen == nil {
+		s.updateOpen = ui.NewSignal(false)
+		s.updateRevision = ui.NewSignal(uint64(0))
+		s.updateNotes = ui.NewScrollState()
 	}
-	title := "发现新版本"
-	if !semver.IsValid(s.updateResult.CurrentVersion) {
-		title = "发现正式版本"
-	}
-	components.Dialog(c.Key("app-update"), &s.updateOpen, components.DialogOptions{Title: title, Description: "最新版本：" + s.updateResult.LatestVersion}, func() {
-		ui.Column(c).FillWidth().Gap(style.SpaceMedium).Children(func() {
-			current := s.updateResult.CurrentVersion
-			if current == "" {
-				current = "dev"
-			}
-			components.Muted(c, "当前版本："+current)
-			if s.updateResult.ReleaseNotes != "" {
-				components.ScrollArea(c.Key("release-notes"), &s.updateNotes, components.ScrollAreaOptions{}, func() { ui.Text(c, s.updateResult.ReleaseNotes).FillWidth() }).MaxHeight(180)
-			}
-			if s.updateError != "" {
-				components.Muted(c, s.updateError)
-			}
-			if s.updateInstalling {
-				if s.updateDownloaded {
-					components.Spinner(c.Key("update-installing"), components.SpinnerOptions{Size: 14, Label: "正在安装更新，应用即将重启…", ShowLabel: true})
-					return
-				}
-				if s.updateTotal > 0 {
-					fraction := float64(s.updateDone) / float64(s.updateTotal)
-					components.Progress(c.Key("update-progress"), max(0, min(1, fraction)), components.ProgressOptions{})
-					components.Muted(c, fmt.Sprintf("正在下载更新 %.1f / %.1f MB", mb(s.updateDone), mb(s.updateTotal)))
-				} else {
-					// The server sent no Content-Length; only downloaded bytes are known.
-					components.Muted(c, fmt.Sprintf("正在下载更新 %.1f MB", mb(s.updateDone)))
-				}
-				ui.Row(c).FillWidth().Justify(ui.End).Gap(style.SpaceSmall).Children(func() {
-					components.Button(c, "取消", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(s.stopUpdateDownload)
+
+	return s.updateOpen
+}
+
+func (s *Shell) refreshUpdate() {
+	s.updateSignal()
+	s.updateRevision.Update(func(v uint64) uint64 { return v + 1 })
+}
+
+func (s *Shell) updateDialog() {
+	s.updateSignal()
+	ui.Show(func() bool { return !s.closeSignal().Get() && !s.quitting }, func() {
+		title := "发现新版本"
+		if !semver.IsValid(s.updateResult.CurrentVersion) {
+			title = "发现正式版本"
+		}
+		components.Dialog(s.updateSignal(), components.DialogOptions{Title: title}, func() {
+			ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+				ui.DynamicOn(s.updateRevision.Get, func(_ uint64) {
+					ui.Text("最新版本：" + s.updateResult.LatestVersion).Style(mygostyle.TextColor(mygostyle.Palette.TextMuted))
+					current := s.updateResult.CurrentVersion
+					if current == "" {
+						current = "dev"
+					}
+					components.Muted("当前版本：" + current)
+					if s.updateResult.ReleaseNotes != "" {
+						components.ScrollArea(s.updateNotes, components.ScrollAreaOptions{}, func() { ui.Text(s.updateResult.ReleaseNotes).Style(mygostyle.Width(mygostyle.Fill)) }).Key("release-notes").Style(mygostyle.MaxHeight(180))
+					}
+					if s.updateError != "" {
+						components.Muted(s.updateError)
+					}
+					if s.updateInstalling {
+						if s.updateDownloaded {
+							components.Spinner(components.SpinnerOptions{Size: 14, Label: "正在安装更新，应用即将重启…", ShowLabel: true}).Key("update-installing")
+							return
+						}
+						if s.updateTotal > 0 {
+							fraction := float64(s.updateDone) / float64(s.updateTotal)
+							components.Progress(max(0, min(1, fraction)), components.ProgressOptions{}).Key("update-progress")
+							components.Muted(fmt.Sprintf("正在下载更新 %.1f / %.1f MB", mb(s.updateDone), mb(s.updateTotal)))
+						} else {
+							// The server sent no Content-Length; only downloaded bytes are known.
+							components.Muted(fmt.Sprintf("正在下载更新 %.1f MB", mb(s.updateDone)))
+						}
+						ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Justify(mygostyle.End), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+							components.Button("取消", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(s.stopUpdateDownload)
+						})
+
+						return
+					}
+					ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Justify(mygostyle.End), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+						components.Button("稍后再说", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() { s.updateSignal().Set(false) })
+						components.Button("立即更新", components.ButtonOptions{Variant: components.ButtonPrimary}).OnClick(s.installUpdate)
+					})
 				})
-				return
-			}
-			ui.Row(c).FillWidth().Justify(ui.End).Gap(style.SpaceSmall).Children(func() {
-				components.Button(c, "稍后再说", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() { s.updateOpen = false })
-				components.Button(c, "立即更新", components.ButtonOptions{Variant: components.ButtonPrimary}).OnClick(s.installUpdate)
 			})
 		})
 	})

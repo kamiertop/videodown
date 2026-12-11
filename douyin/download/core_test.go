@@ -33,6 +33,7 @@ func TestDownloadTaskRespectsIncrementalSwitch(t *testing.T) {
 		c.Download.Directory = localDir
 		c.Download.Grouping = false
 		c.Download.FilenameTemplate = "{id}"
+
 		return nil
 	}); err != nil {
 		t.Fatal(err)

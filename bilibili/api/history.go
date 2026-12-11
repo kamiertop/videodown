@@ -42,15 +42,13 @@ func (b *BiliBili) DownloadHistoryPage(offset int, limit int, keyword string) (H
 		}
 		page.Items = append(page.Items, item)
 	}
+
 	return page, nil
 }
 
 // ClearDownloadHistory 清空 B 站下载历史；只清理缓存记录，不删除已经保存到本地的视频文件。
 func (b *BiliBili) ClearDownloadHistory() error {
-	if err := b.store.DeleteHistoryPrefix(util.CachePrefix); err != nil {
-		return err
-	}
-	return nil
+	return b.store.DeleteHistoryPrefix(util.CachePrefix)
 }
 
 // DeleteDownloadHistory 删除单条下载历史；只清理缓存记录，不删除已经保存到本地的视频文件。
@@ -63,16 +61,15 @@ func (b *BiliBili) DeleteDownloadHistory(cid int64, downloadKind string) error {
 	if key == "" {
 		return errors.New("视频CID为空")
 	}
-	if err := b.store.DeleteHistory(key); err != nil {
-		return err
-	}
-	return nil
+
+	return b.store.DeleteHistory(key)
 }
 
 // PlayHistory 返回播放历史记录
 func (b *BiliBili) PlayHistory(cursor int, viewAt int) (model.PlayHistoryData, error) {
 	var resp struct {
 		model.ApiResponse
+
 		Data model.PlayHistoryData `json:"data"`
 	}
 

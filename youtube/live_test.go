@@ -149,6 +149,7 @@ func TestLiveYouTubeResolveURL(t *testing.T) {
 			t.Fatal("cover not decoded")
 		}
 		t.Logf("cover decoded: %s", time.Since(start))
+
 		return
 	}
 	id, idErr := VideoID(input)
@@ -209,7 +210,7 @@ func TestLiveYouTubeResolveURL(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if resp.StatusCode != 200 && resp.StatusCode != 206 {
+			if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
 				resp.Body.Close()
 				t.Fatalf("baseline HTTP %d", resp.StatusCode)
 			}
@@ -226,6 +227,7 @@ func TestLiveYouTubeResolveURL(t *testing.T) {
 			}
 			elapsed = time.Since(start)
 			t.Logf("parallel ranges: %.2f MB/s (%s), sample=%d MB", float64(total)/(1<<20)/elapsed.Seconds(), elapsed, total/(1<<20))
+
 			return
 		}
 		u, err := url.Parse(media)
@@ -245,7 +247,7 @@ func TestLiveYouTubeResolveURL(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer resp.Body.Close()
-		if resp.StatusCode != 200 && resp.StatusCode != 206 {
+		if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
 			t.Fatalf("media HTTP %d", resp.StatusCode)
 		}
 		data, err := io.ReadAll(io.LimitReader(resp.Body, 4096))

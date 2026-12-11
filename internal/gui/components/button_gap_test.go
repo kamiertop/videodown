@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/oneo-me/onevra/source/icons/lucide"
 
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/icons"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 // TestButtonIconLabelGap verifies the icon and the label keep the theme's
@@ -15,19 +15,20 @@ import (
 // A missing gap would shift it by only 8 (half of the icon width).
 func TestButtonIconLabelGap(t *testing.T) {
 	measure := func(withIcon bool) float32 {
-		test := ui.NewTester(func(c *ui.Context) {
-			style.UseTheme(c)
+		test := ui.NewTester(func() {
+			tokens.UseTheme()
 			opts := ButtonOptions{Variant: ButtonOutline}
 			if withIcon {
-				opts.Icon = lucide.Download()
+				opts.Icon = icons.Must("download")
 			}
-			Button(c, "下载视频", opts)
+			Button("下载视频", opts)
 		}, 300, 80)
 		test.Frame()
 		text, ok := test.Find("下载视频")
 		if !ok {
 			t.Fatal("button label not found")
 		}
+
 		return text.X
 	}
 	shift := measure(true) - measure(false)

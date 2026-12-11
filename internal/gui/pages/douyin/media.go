@@ -4,22 +4,22 @@ import (
 	"net/url"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/douyin/model"
 	"github.com/kamiertop/videodown/internal/gui/assets"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
-func (s *State) videoCard(c *ui.Context, v model.AwemeItem, navigate func(string)) {
-	k := c.Theme()
-	card := ui.ButtonBase(c).Label("选择抖音作品：" + title(v)).Column().AlignSelf(ui.Stretch).MinWidth(0).Clip().Radius(style.RadiusMedia).Background(k.Surface).TextColor(k.Text).FocusRing(true)
-	authorHovered := false
+func (s *State) videoCard(v model.AwemeItem, navigate func(string)) {
+	card := ui.ButtonBase().Label("选择抖音作品：" + title(v)).Style(tokens.MediaCard).FocusRing(true)
+
 	card.Children(func() {
-		ui.Box(c).Label("抖音作品封面").FillWidth().AspectRatio(style.DouyinMediaAspectRatio).Shrink(0).Clip().Children(func() {
-			s.imageWithAspect(c, cover(v), 0, 0, false, style.RadiusMedia, style.DouyinMediaAspectRatio)
+		ui.Box().Label("抖音作品封面").Style(mygostyle.Width(mygostyle.Fill), mygostyle.AspectRatio(tokens.DouyinMediaAspectRatio), mygostyle.NoShrink(true), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
+			s.imageWithAspect(cover(v), 0, 0, false, tokens.RadiusMedia, tokens.DouyinMediaAspectRatio)
 			if v.IsTop != 0 {
-				ui.Text(c, "置顶").Absolute().Start(style.SpaceSmall).Top(style.SpaceSmall).Padding(3, 6).Radius(style.RadiusChrome).Background(k.Selection).TextColor(k.Accent).FontSize(style.Font(c, style.FontMeta))
+				ui.Text("置顶").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.InsetStart(tokens.SpaceSmall), mygostyle.Top(tokens.SpaceSmall), mygostyle.Padding(3, 6), mygostyle.Radius(tokens.RadiusChrome), mygostyle.Background(mygostyle.Palette.Selection), mygostyle.TextColor(mygostyle.Palette.Accent), mygostyle.FontSize(tokens.Font(tokens.FontMeta)))
 			}
 			livePhoto := v.IsLivePhoto != 0 || v.IsSliedes
 			for _, image := range v.Images {
@@ -33,44 +33,56 @@ func (s *State) videoCard(c *ui.Context, v model.AwemeItem, navigate func(string
 				if livePhoto {
 					icon, label = assets.DouyinLivePhoto, "动图"
 				}
-				ui.Box(c).Label(label).Absolute().End(style.SpaceSmall).Top(style.SpaceSmall).Size(style.DouyinMediaBadgeSize, style.DouyinMediaBadgeSize).Radius(style.RadiusControl).Background(ui.RGB(0, 0, 0).Alpha(.55)).Border(1, ui.RGB(255, 255, 255).Alpha(.2)).Center().Children(func() {
-					ui.Icon(c, icon).Size(style.DouyinMediaBadgeIconSize, style.DouyinMediaBadgeIconSize).TextColor(ui.RGB(255, 255, 255))
-				})
+				ui.Box().Label(label).
+					Style(mygostyle.Position(mygostyle.Absolute), mygostyle.InsetEnd(tokens.SpaceSmall), mygostyle.Top(tokens.SpaceSmall), mygostyle.Width(tokens.DouyinMediaBadgeSize), mygostyle.Height(tokens.DouyinMediaBadgeSize), mygostyle.Radius(tokens.RadiusControl), mygostyle.Background(mygostyle.RGB(0, 0, 0).Alpha(.55)), mygostyle.BorderWidth(1), mygostyle.BorderColor(mygostyle.RGB(255, 255, 255).Alpha(.2)), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).
+					Children(func() {
+						ui.Icon(icon).Style(mygostyle.Width(tokens.DouyinMediaBadgeIconSize), mygostyle.Height(tokens.DouyinMediaBadgeIconSize), mygostyle.TextColor(mygostyle.RGB(255, 255, 255)))
+					})
 			} else {
-				ui.Text(c, duration(videoDuration(v))).Absolute().End(style.SpaceSmall).Bottom(style.SpaceSmall).FontSize(style.Font(c, style.MediaDurationFontSize)).Padding(style.MediaDurationPaddingY, style.MediaDurationPaddingX).Radius(style.RadiusChrome).Background(ui.RGB(0, 0, 0).Alpha(style.MediaDurationOpacity)).TextColor(ui.RGB(255, 255, 255))
+				ui.Text(duration(videoDuration(v))).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.InsetEnd(tokens.SpaceSmall), mygostyle.Bottom(tokens.SpaceSmall), tokens.MediaDuration())
 			}
 		})
-		ui.Column(c).FillWidth().MinWidth(0).Padding(style.SpaceSmall).Gap(style.DouyinMediaTextGap).Shrink(0).Children(func() {
-			ui.Text(c, title(v)).FillWidth().MinHeight(style.DouyinMediaTitleHeight).Shrink(0).MaxLines(2).FontWeight(style.WeightSemibold).FontSize(style.Font(c, style.FontMeta))
-			ui.Column(c).FillWidth().MinWidth(0).Gap(style.DouyinMediaMetaGap).Children(func() {
-				ui.Row(c).FillWidth().MinWidth(0).Children(func() {
+		ui.Column().Style(tokens.FullWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.DouyinMediaTextGap), mygostyle.NoShrink(true)).Children(func() {
+			ui.Text(title(v)).Style(tokens.MediaTitle, mygostyle.MinHeight(tokens.DouyinMediaTitleHeight), mygostyle.NoShrink(true), mygostyle.FontSize(tokens.Font(tokens.FontMeta)))
+			ui.Column().Style(tokens.FullWidth, mygostyle.Gap(tokens.DouyinMediaMetaGap)).Children(func() {
+				ui.Row().Style(tokens.FullWidth).Children(func() {
 					if v.Author.SecUid != "" && navigate != nil {
-						link := ui.ButtonBase(c.Key("author")).Label("进入抖音作者主页："+v.Author.Nickname).MinWidth(0).MaxWidthPercent(100).Padding(0, 0, style.MediaAuthorUnderlineGap, 0).BorderWidth(0, 0, style.MediaAuthorUnderlineWidth, 0).BorderColor(ui.Transparent).Background(ui.Transparent).TextColor(k.TextMuted).Cursor(ui.CursorPointer)
-						authorHovered = link.Hovered() || link.FocusVisible()
-						if authorHovered {
-							link.TextColor(k.Accent).BorderColor(k.Accent)
-						}
-						link.Children(func() { ui.Text(c, "@"+v.Author.Nickname).SingleLine().FontSize(style.Font(c, style.FontMeta)) }).OnClick(func() { navigate("/douyin/user/" + url.PathEscape(v.Author.SecUid)) })
+						link := ui.ButtonBase().Key("author").Label("进入抖音作者主页：" + v.Author.Nickname).Style(tokens.MediaAuthorLink)
+						link.Style(mygostyle.FocusVisible(mygostyle.TextColor(mygostyle.Palette.Accent)))
+						link.Children(func() {
+							ui.Text("@"+v.Author.Nickname).Style(mygostyle.SingleLine(true), mygostyle.FontSize(tokens.Font(tokens.FontMeta)))
+						}).OnClick(func() { navigate("/douyin/user/" + url.PathEscape(v.Author.SecUid)) })
 					} else {
-						caption(c, v.Author.Nickname)
+						caption(v.Author.Nickname)
 					}
 				})
 				if v.CreateTime > 0 {
-					ui.Text(c, "发布 "+time.Unix(int64(v.CreateTime), 0).Format("2006-01-02")).FontSize(style.Font(c, style.FontMeta)).Shrink(0).SingleLine().TextColor(k.TextMuted)
+					ui.Text("发布 "+time.Unix(int64(v.CreateTime), 0).Format(time.DateOnly)).Style(tokens.Metadata(), mygostyle.NoShrink(true), mygostyle.SingleLine(true))
 				}
 			})
 		})
 	})
-	color := k.Border
-	if s.selected[v.AwemeId] {
-		color = k.Accent
-		card.Background(k.Selection)
-	} else if !authorHovered && (card.Hovered() || card.FocusVisible()) {
-		color = k.Accent
-		card.Background(k.SurfaceHover)
+	selected := func() bool {
+		s.selectionRevision.Get()
+		s.resourceRevision.Get()
+
+		return s.selected[v.AwemeId]
 	}
-	// Paint the outline without insetting the image or shifting layout on selection.
-	card.DrawOver(func(p *ui.Painter, r ui.Rect) { p.Stroke(r, color, style.RadiusMedia, style.BorderEmphasis) }).OnClick(func() { s.selected[v.AwemeId] = !s.selected[v.AwemeId] })
+	card.Style(mygostyle.Hover(mygostyle.Background(mygostyle.Palette.SurfaceHover)),
+		mygostyle.FocusVisible(mygostyle.Background(mygostyle.Palette.SurfaceHover)),
+		mygostyle.When(selected, mygostyle.Background(mygostyle.Palette.Selection)))
+	ui.Watch(selected, func(_, _ bool) { card.Repaint() })
+	// Draw the outline without changing the card's content box.
+	card.DrawOver(func(p *ui.Painter, r ui.Rect) {
+		color := mygostyle.Palette.Border
+		if ui.Untrack(selected) {
+			color = mygostyle.Palette.Accent
+		}
+		p.Border(r, color, tokens.BorderEmphasis, tokens.RadiusMedia)
+	}).OnClick(func() {
+		s.selected[v.AwemeId] = !s.selected[v.AwemeId]
+		s.refreshSelection()
+	})
 }
 
 // Keep portrait cards readable as the available grid width changes.
@@ -78,10 +90,18 @@ func videoColumns(width float32) int {
 	for _, breakpoint := range []struct {
 		width   float32
 		columns int
-	}{{1500, 8}, {1240, 7}, {1040, 6}, {840, 5}, {620, 4}, {420, 3}} {
+	}{
+		{1500, 8},
+		{1240, 7},
+		{1040, 6},
+		{840, 5},
+		{620, 4},
+		{420, 3},
+	} {
 		if width >= breakpoint.width {
 			return breakpoint.columns
 		}
 	}
+
 	return 2
 }

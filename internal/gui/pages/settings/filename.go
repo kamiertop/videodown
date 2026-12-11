@@ -6,17 +6,23 @@ import (
 	"slices"
 	"strings"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/preferences"
-	"github.com/kamiertop/videodown/internal/gui/style"
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 	"github.com/kamiertop/videodown/internal/mediafile"
 )
 
 var filenameTokens = regexp.MustCompile(`\{(?:title|source|author|folder|collection|publish_date|date|time|id|author_id)\}`)
 
-var filenameFields = []struct{ token, label string }{
+type filenameField struct {
+	token string
+	label string
+}
+
+var filenameFields = []filenameField{
 	{"{title}", "视频标题"},
 	{"{author}", "作者名称"},
 	{"{folder}", "收藏夹名称"},
@@ -28,74 +34,120 @@ var filenameFields = []struct{ token, label string }{
 	{"{time}", "下载时间"},
 }
 
-func (s *State) filenameSettings(c *ui.Context, w Services) {
-	settingCard(c, "", "file-text", func() {
-		ui.Text(c, "选择文件名内容").FontWeight(style.WeightSemibold)
-		ui.Grid(c).FillWidth().Columns(2).Gap(8).Children(func() {
-			for _, field := range filenameFields {
-				selected := strings.Contains(s.Config.Filename, field.token)
-				variant := components.ButtonOutline
-				marker := "○ "
-				if selected {
-					variant = components.ButtonSecondary
-					marker = "✓ "
-				}
-				components.Button(c.Key(field.token), marker+field.label+"  "+field.token, components.ButtonOptions{Variant: variant, Disabled: w.SettingsBusy}).
-					Radius(style.RadiusMenu).
-					Label(field.token).
-					MinWidth(0).
-					Clip().
-					Justify(ui.Start).
-					OnClick(func() { s.toggleFilenameField(field.token) })
-			}
-		})
-		ui.Text(c, "当前顺序（拖动调整）").FontWeight(style.WeightSemibold)
-		s.filenameOrder(c, w.SettingsBusy)
-		ui.Text(c, "字段之间的分隔符").FontWeight(style.WeightSemibold)
-		ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
-			for _, item := range []struct{ value, label string }{{" - ", "短横线"}, {"_", "下划线"}, {" ", "空格"}, {" | ", "竖线"}} {
-				variant := components.ButtonOutline
-				if s.separator == item.value {
-					variant = components.ButtonSecondary
-				}
-				components.Button(c.Key(item.label), item.label, components.ButtonOptions{Variant: variant, Disabled: w.SettingsBusy}).Radius(style.RadiusMenu).OnClick(func() {
-					s.separator = item.value
-					s.Config.Filename = strings.Join(filenameTokens.FindAllString(s.Config.Filename, -1), item.value)
-				})
-			}
-		})
-		previewBox(c, "文件名预览", filenamePreview(s.Config.Filename))
-		components.Muted(c, "超长文件名处理：超过 200 字节时自动改用视频 ID 命名；抖音标题尾部的话题标签会先去除。")
-		ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "直接编辑模板").Shrink(0).FontWeight(style.WeightSemibold)
-			field := components.TextInput(c.Key("filename"), &s.Config.Filename, components.TextInputOptions{Label: "文件名模板", Placeholder: "{title}", Disabled: w.SettingsBusy})
-			field.Grow(1).MinWidth(0)
-			field.OnSubmit(func() { s.saveFilename(w) })
-		})
-		ui.Column(c).
-			FillWidth().
-			Padding(16).
-			Gap(16).
-			Radius(style.RadiusPanel).
-			Border(style.BorderWidth, c.Theme().Border).
+type filenameSeparator struct {
+	value, label string
+}
+
+var filenameSeparators = []filenameSeparator{
+	{" - ", "短横线"},
+	{"_", "下划线"},
+	{" ", "空格"},
+	{" | ", "竖线"},
+}
+
+type filenameGroupingRule struct {
+	id, label string
+}
+
+var filenameGroupingRules = []filenameGroupingRule{
+	{"none", "不分组"},
+	{"author", "按作者"},
+	{"author_source", "作者+来源"},
+	{"source", "来源"},
+	{"date", "下载日期"},
+}
+
+var filenameChoices = mygostyle.Of(mygostyle.Width(mygostyle.Fill), mygostyle.Wrap(true), mygostyle.Gap(8))
+
+func (s *State) filenameSettings(w Services) {
+	template := ui.NewSignal(s.Config.Filename)
+	separator := ui.NewSignal(s.separator)
+	grouping := ui.NewSignal(s.Config.Grouping)
+	ruleChoice := ui.NewSignal(s.Config.GroupingRule)
+	settingCard("", "file-text", func() {
+		ui.Text("选择文件名内容").Style(mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+		ui.Box().
+			Style(mygostyle.Width(mygostyle.Fill), mygostyle.Columns(mygostyle.Repeat(2, mygostyle.Fr(1))), mygostyle.Gap(8)).
 			Children(func() {
-				insetToggle(c, "目录分组规则", "选择下载文件的目录组织方式", &s.Config.Grouping, w.SettingsBusy, func() {})
-				ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
-					for _, rule := range []struct{ id, label string }{{"none", "不分组"}, {"author", "按作者"}, {"author_source", "作者+来源"}, {"source", "来源"}, {"date", "下载日期"}} {
+				ui.For(filenameFields,
+					func(field filenameField) string { return field.token },
+					func(field filenameField) {
+						ui.DynamicOn(func() bool { return strings.Contains(template.Get(), field.token) }, func(selected bool) {
+							variant := components.ButtonOutline
+							marker := "○ "
+							if selected {
+								variant = components.ButtonSecondary
+								marker = "✓ "
+							}
+							components.Button(marker+field.label+"  "+field.token, components.ButtonOptions{Variant: variant, Disabled: w.SettingsBusy}).Key(field.token).
+								Style(mygostyle.Radius(tokens.RadiusMenu)).
+								Label(field.token).
+								Style(mygostyle.MinWidth(0), mygostyle.Overflow(mygostyle.Clip), mygostyle.Justify(mygostyle.Start)).
+								OnClick(func() {
+									s.toggleFilenameField(field.token)
+									template.Set(s.Config.Filename)
+								})
+						})
+					},
+				)
+			})
+		ui.Text("当前顺序（拖动调整）").Style(mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+		s.filenameOrder(template, w.SettingsBusy)
+		ui.Text("字段之间的分隔符").Style(mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+		ui.Row().Style(filenameChoices).Children(func() {
+			ui.For(filenameSeparators,
+				func(item filenameSeparator) string { return item.value },
+				func(item filenameSeparator) {
+					ui.DynamicOn(func() bool { return separator.Get() == item.value }, func(selected bool) {
 						variant := components.ButtonOutline
-						if s.Config.GroupingRule == rule.id {
+						if selected {
 							variant = components.ButtonSecondary
 						}
-						components.Button(c.Key(rule.id), rule.label, components.ButtonOptions{Variant: variant, Disabled: !s.Config.Grouping || w.SettingsBusy}).
-							Radius(style.RadiusMenu).
-							OnClick(func() { s.Config.GroupingRule = rule.id })
-					}
+						components.Button(item.label, components.ButtonOptions{Variant: variant, Disabled: w.SettingsBusy}).Key(item.label).Style(mygostyle.Radius(tokens.RadiusMenu)).OnClick(func() {
+							s.separator = item.value
+							s.Config.Filename = strings.Join(filenameTokens.FindAllString(s.Config.Filename, -1), item.value)
+							separator.Set(item.value)
+							template.Set(s.Config.Filename)
+						})
+					})
+				},
+			)
+		})
+		previewBox("文件名预览", func() string { return filenamePreview(template.Get()) })
+		components.Muted("超长文件名处理：超过 200 字节时自动改用视频 ID 命名；抖音标题尾部的话题标签会先去除。")
+		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(12)).Children(func() {
+			ui.Text("直接编辑模板").Style(mygostyle.NoShrink(true), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+			field := components.TextInput(template, components.TextInputOptions{Label: "文件名模板", Placeholder: "{title}", Disabled: w.SettingsBusy})
+			field.Key("filename").Style(tokens.FlexFillX)
+			field.OnChange(func() { s.Config.Filename = template.Get() }).OnSubmit(func() { s.saveFilename(w) })
+		})
+		ui.Column().
+			Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(16), mygostyle.Gap(16), mygostyle.Radius(tokens.RadiusPanel), mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(mygostyle.Palette.
+				Border)).
+			Children(func() {
+				insetToggle("目录分组规则", "选择下载文件的目录组织方式", &s.Config.Grouping, w.SettingsBusy, func() { grouping.Set(s.Config.Grouping) })
+				ui.Row().Style(filenameChoices).Children(func() {
+					ui.For(filenameGroupingRules,
+						func(rule filenameGroupingRule) string { return rule.id },
+						func(rule filenameGroupingRule) {
+							ui.DynamicOn(func() bool { return ruleChoice.Get() == rule.id }, func(selected bool) {
+								variant := components.ButtonOutline
+								if selected {
+									variant = components.ButtonSecondary
+								}
+								components.Button(rule.label, components.ButtonOptions{Variant: variant, Disabled: w.SettingsBusy}).Key(rule.id).
+									Style(mygostyle.Radius(tokens.RadiusMenu)).
+									Disabled(func() bool { return !grouping.Get() || w.SettingsBusy }).OnClick(func() { s.Config.GroupingRule = rule.id; ruleChoice.Set(rule.id) })
+							})
+						},
+					)
 				})
-				previewBox(c, "示例路径", s.groupedPreview())
+				previewBox("示例路径", func() string {
+					return groupedPreview(s.Config.Directory, template.Get(), grouping.Get(), ruleChoice.Get())
+				})
 			})
-		components.Button(c.Key("save-template"), "保存模板", components.ButtonOptions{Loading: w.SettingsBusy}).
-			Radius(style.RadiusMenu).
-			FillWidth().
+		components.Button("保存模板", components.ButtonOptions{Loading: w.SettingsBusy}).Key("save-template").
+			Style(mygostyle.Radius(tokens.RadiusMenu), mygostyle.Width(mygostyle.Fill)).
 			OnClick(func() { s.saveFilename(w) })
 	})
 }
@@ -116,18 +168,21 @@ func (s *State) toggleFilenameField(token string) {
 	s.Config.Filename = strings.Join(parts, s.separator)
 }
 
-func previewBox(c *ui.Context, label, value string) {
-	ui.Column(c).FillWidth().Padding(16).Gap(8).Radius(style.RadiusPanel).Background(c.Theme().Background).Border(style.BorderWidth, c.Theme().Border).Children(func() { components.Muted(c, label); ui.Text(c, value).FillWidth().TextColor(c.Theme().Accent) })
+func previewBox[V ui.StringValue](label string, value V) {
+	ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(16), mygostyle.Gap(8), mygostyle.Radius(tokens.RadiusPanel), mygostyle.Background(mygostyle.Palette.Background), mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(mygostyle.Palette.Border)).Children(func() {
+		components.Muted(label)
+		ui.Text(value).Style(mygostyle.Width(mygostyle.Fill), mygostyle.TextColor(mygostyle.Palette.Accent))
+	})
 }
 
 func filenamePreview(template string) string {
 	return mediafile.ApplyFilenameTemplate(template, map[string]string{"title": "示例视频", "author": "作者", "id": "BV1xx", "folder": "收藏夹", "collection": "合集", "author_id": "123456", "publish_date": "2026-10-09", "date": "2026-10-25", "time": "14-35-22"}) + ".mp4"
 }
 
-func (s *State) groupedPreview() string {
+func groupedPreview(directory, template string, grouping bool, rule string) string {
 	group := ""
-	if s.Config.Grouping {
-		switch s.Config.GroupingRule {
+	if grouping {
+		switch rule {
 		case "author":
 			group = "作者名"
 		case "source":
@@ -139,5 +194,5 @@ func (s *State) groupedPreview() string {
 		}
 	}
 
-	return filepath.Join(s.Config.Directory, group, filenamePreview(s.Config.Filename))
+	return filepath.Join(directory, group, filenamePreview(template))
 }

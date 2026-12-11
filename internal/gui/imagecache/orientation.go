@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"image"
+	"math"
 )
 
 // jpegOrientation reads only the first TIFF IFD, with all offsets bounded by
@@ -30,6 +31,7 @@ func jpegOrientation(data []byte) int {
 		}
 		i += size + 2
 	}
+
 	return 1
 }
 
@@ -50,7 +52,7 @@ func tiffOrientation(data []byte) int {
 		return 1
 	}
 	offset := uint64(order.Uint32(data[4:]))
-	if offset < 8 || offset+2 > uint64(len(data)) {
+	if offset < 8 || offset > math.MaxInt || offset+2 > uint64(len(data)) {
 		return 1
 	}
 	count := int(order.Uint16(data[offset:]))
@@ -66,8 +68,10 @@ func tiffOrientation(data []byte) int {
 		if value >= 1 && value <= 8 {
 			return value
 		}
+
 		return 1
 	}
+
 	return 1
 }
 
@@ -107,5 +111,6 @@ func orientThumbnail(src image.Image, orientation int) image.Image {
 			dst.Set(x, y, src.At(bounds.Min.X+sx, bounds.Min.Y+sy))
 		}
 	}
+
 	return dst
 }

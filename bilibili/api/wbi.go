@@ -3,9 +3,11 @@ package api
 import (
 	"crypto/md5"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -43,6 +45,7 @@ func genMixinKey(imgKey, subKey string) string {
 	if len(result) > 32 {
 		return result[:32]
 	}
+
 	return result
 }
 
@@ -57,7 +60,7 @@ func (b *BiliBili) encWbiParams(params map[string]string) (map[string]string, er
 
 	// 2. 添加 wts（当前秒级时间戳）
 	now := time.Now().Unix()
-	params["wts"] = fmt.Sprintf("%d", now)
+	params["wts"] = strconv.FormatInt(now, 10)
 
 	// 3. 排序 key
 	keys := make([]string, 0, len(params))
@@ -75,6 +78,7 @@ func (b *BiliBili) encWbiParams(params map[string]string) (map[string]string, er
 			if r == '!' || r == '\'' || r == '(' || r == ')' || r == '*' {
 				return -1 // 删除这些字符
 			}
+
 			return r
 		}, v)
 
@@ -131,7 +135,6 @@ func (b *BiliBili) getWbiKeys() (*wbiKeys, error) {
 		SetHeaders(publicHeaders()).
 		Do().
 		Into(&resp)
-
 	if err != nil {
 		return nil, fmt.Errorf("请求nav接口失败: %w", err)
 	}
@@ -145,7 +148,7 @@ func (b *BiliBili) getWbiKeys() (*wbiKeys, error) {
 	subKey := extractKeyFromURL(resp.Data.WbiImg.SubURL)
 
 	if imgKey == "" || subKey == "" {
-		return nil, fmt.Errorf("提取wbi密钥失败")
+		return nil, errors.New("提取wbi密钥失败")
 	}
 	b.wbiKey = &wbiKeys{
 		ImgKey:   imgKey,
@@ -162,18 +165,18 @@ func extractKeyFromURL(imgURL string) string {
 	// 提取: 7cd084941338484aae1ad9425b84077c
 
 	// 找到最后一个 /
-	lastSlash := strings.LastIndex(imgURL, "/")
-	if lastSlash == -1 {
+	_, after, ok := strings.CutLast(imgURL, "/")
+	if !ok {
 		return ""
 	}
 
-	filename := imgURL[lastSlash+1:]
+	filename := after
 
 	// 去掉文件扩展名
-	dotIndex := strings.LastIndex(filename, ".")
-	if dotIndex == -1 {
+	before0, _, ok0 := strings.CutLast(filename, ".")
+	if !ok0 {
 		return filename
 	}
 
-	return filename[:dotIndex]
+	return before0
 }

@@ -20,6 +20,7 @@ func (b *BiliBili) Collection(pn, ps int) (model.CollectionData, error) {
 	}
 	var resp struct {
 		model.ApiResponse
+
 		Data model.CollectionData `json:"data"`
 	}
 
@@ -57,6 +58,7 @@ func (b *BiliBili) CollectionItem(seasonId string, pn, ps int) (model.Collection
 	}
 	var resp struct {
 		model.ApiResponse
+
 		Data model.CollectionItemData `json:"data"`
 	}
 	if err = b.client.

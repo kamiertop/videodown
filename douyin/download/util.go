@@ -33,6 +33,7 @@ func cleanDouyinTitle(title string) string {
 	if strings.TrimSpace(trimmed) == "" {
 		return strings.TrimSpace(title)
 	}
+
 	return trimmed
 }
 
@@ -42,6 +43,7 @@ func safeFileName(name, fallback string) string {
 	if len(name) > mediafile.MaxFileNameBytes {
 		return fallback
 	}
+
 	return name
 }
 
@@ -96,6 +98,7 @@ func douyinAssetExt(asset Asset) string {
 		if asset.Kind == "video" {
 			return ".mp4"
 		}
+
 		return ".jpg"
 	}
 	if !strings.HasPrefix(ext, ".") {
@@ -109,6 +112,7 @@ func douyinAssetExt(asset Asset) string {
 		if asset.Kind == "video" {
 			return ".mp4"
 		}
+
 		return ".jpg"
 	}
 }

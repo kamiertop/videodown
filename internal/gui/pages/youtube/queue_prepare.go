@@ -19,6 +19,7 @@ func (s *State) readyCount() int {
 			count++
 		}
 	}
+
 	return count
 }
 
@@ -28,7 +29,7 @@ func (s *State) startItem(item *queueItem) {
 	}
 	s.cancelDetails(item)
 	item.Status, item.Error = "queued", ""
-	item.Progress = yt.Progress{}
+	item.setProgress(yt.Progress{})
 	s.pumpQueue()
 }
 
@@ -111,6 +112,7 @@ func chooseQueueFormat(video yt.Video, format int, audio bool) (int, error) {
 				return format, nil
 			}
 		}
+
 		return 0, errors.New("所选格式已不可用，请重新选择画质或音质")
 	}
 	if audio || format >= -1 {
@@ -122,5 +124,6 @@ func chooseQueueFormat(video yt.Video, format int, audio bool) (int, error) {
 			return f.ID, nil
 		}
 	}
+
 	return formats[len(formats)-1].ID, nil
 }

@@ -9,6 +9,7 @@ type VideoListData struct {
 	GaiaResType    int            `json:"gaia_res_type"`
 	GaiaData       any            `json:"gaia_data"`
 }
+
 type VideoList struct {
 	Slist []any       `json:"slist"`
 	Tlist any         `json:"tlist"`
@@ -228,8 +229,7 @@ type VideoCardEntry struct {
 		TvVipPayType       int    `json:"tv_vip_pay_type"`
 		TvDueDate          int    `json:"tv_due_date"`
 		AvatarIcon         struct {
-			IconResource struct {
-			} `json:"icon_resource"`
+			IconResource struct{} `json:"icon_resource"`
 		} `json:"avatar_icon"`
 		OttInfo   OttInfo  `json:"ott_info"`
 		SuperVip  SuperVip `json:"super_vip"`
@@ -240,8 +240,7 @@ type VideoCardEntry struct {
 	NameRender     any `json:"name_render"`
 }
 
-type AvatarIcon struct {
-}
+type AvatarIcon struct{}
 
 type SuperVip struct {
 	IsSuperVip bool `json:"is_super_vip"`
@@ -293,8 +292,7 @@ type VideoOfficialVerify struct {
 	Desc string `json:"desc"`
 }
 
-type VideoDetailConcise struct {
-}
+type VideoDetailConcise struct{}
 
 type UserGarb struct {
 	UrlImageAniCut string `json:"url_image_ani_cut"`
