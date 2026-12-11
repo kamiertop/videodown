@@ -148,7 +148,7 @@ func (s *State) refreshPlaylist() {
 }
 
 func (s *State) playlistPage() {
-	ui.Column().Label("YouTube 播放列表页面").Style(tokens.FillPane, tokens.PageContent).Children(func() {
+	ui.Column().Label("YouTube 播放列表页面").Style(tokens.FullFill, tokens.PageContent).Children(func() {
 		panel("YouTube 播放列表输入栏", func() {
 			ui.Row().Style(tokens.Toolbar, mygostyle.MinWidth(0)).Children(func() {
 				field, editor, draft := roundedInput(&s.playlistLink, "YouTube 播放列表链接", "粘贴包含 list= 的 YouTube 播放列表链接", false)
@@ -253,7 +253,7 @@ func (s *State) playlistCard(row *playlistRow) {
 		ui.Column().Style(tokens.FlexFillX, mygostyle.Height(81), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 			ui.Text(row.Video.Title).Style(tokens.MediaTitle).Tooltip(row.Video.Title)
 			ui.Spacer()
-			ui.Textf("%s · %s", row.Video.Author, row.Video.Duration.Round(time.Second)).Style(mygostyle.Width(mygostyle.Fill), tokens.MutedMeta())
+			ui.Textf("%s · %s", row.Video.Author, row.Video.Duration.Round(time.Second)).Style(tokens.FillWidth, tokens.MutedMeta())
 		})
 		ui.Column().Style(mygostyle.NoShrink(true), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Align(mygostyle.End)).Children(func() {
 			if label := s.playlistTaskLabel(row); label != "" {

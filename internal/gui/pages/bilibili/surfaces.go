@@ -41,7 +41,7 @@ func unavailable(label, icon string) { //nolint:unused // 占位用的禁用按�
 // textInput edits a draft the State holds, so the text outlives view rebuilds.
 // Use the native editor in a rounded frame with the app's control radius.
 func textInput(draft *ui.Signal[string], label, placeholder string, submit func(), showClear bool) ui.Element {
-	frame, editor := components.RoundedInput(draft, label, placeholder, showClear, s.Width(s.Fill), s.Gap(6))
+	frame, editor := components.RoundedInput(draft, label, placeholder, showClear, tokens.FillWidth, s.Gap(6))
 	if submit != nil {
 		editor.OnSubmit(submit)
 	}
@@ -50,7 +50,7 @@ func textInput(draft *ui.Signal[string], label, placeholder string, submit func(
 }
 
 func empty(text, icon string) {
-	ui.Column().Key("empty").Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(260), s.Padding(tokens.SpaceXLarge), s.Align(s.Center), s.Justify(s.Center), s.Gap(tokens.SpaceMedium)).Children(func() {
+	ui.Column().Key("empty").Style(tokens.FillWidth, s.Grow(1), s.MinHeight(260), s.Padding(tokens.SpaceXLarge), tokens.Center, s.Gap(tokens.SpaceMedium)).Children(func() {
 		ui.Icon(icons.Must(icon)).Style(s.Width(32), s.Height(32), s.TextColor(s.Palette.TextMuted))
 		ui.Text(text).Style(s.FontSize(tokens.Body()), s.TextColor(s.Palette.TextMuted))
 	})

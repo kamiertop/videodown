@@ -176,7 +176,7 @@ func (s *State) dynamicVideos(navigate func(string)) {
 				return
 			}
 			if s.dynamic.items.Error != "" {
-				ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceLarge)).Children(func() {
+				ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceLarge)).Children(func() {
 					s.errorRow(s.dynamic.items.Error, func() { s.loadDynamics(false) })
 				})
 
@@ -192,11 +192,11 @@ func (s *State) dynamicVideos(navigate func(string)) {
 					empty("暂无关注视频动态", "play")
 				}
 				if s.dynamic.more.Error != "" {
-					ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceMedium)).Children(func() {
+					ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceMedium)).Children(func() {
 						s.errorRow(s.dynamic.more.Error, func() { s.loadDynamics(true) })
 					})
 				} else if s.dynamic.hasMore && (s.runtime.After == nil || s.dynamic.autoFill >= tokens.DynamicAutoFillLimit) {
-					ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Justify(mygostyle.Center), mygostyle.Padding(tokens.SpaceMedium)).Children(func() {
+					ui.Row().Style(tokens.FillWidth, mygostyle.Justify(mygostyle.Center), mygostyle.Padding(tokens.SpaceMedium)).Children(func() {
 						button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).
 							OnClick(func() { s.dynamic.autoFill = 0; s.loadDynamics(true) })
 					})
@@ -204,10 +204,10 @@ func (s *State) dynamicVideos(navigate func(string)) {
 
 				return
 			}
-			ui.Column().Style(mygostyle.Width(mygostyle.Fill), tokens.FlexFillY).Children(func() {
+			ui.Column().Style(tokens.FillWidth, tokens.FlexFillY).Children(func() {
 				s.dynamicColumns()
 				components.ScrollArea(s.scroll("dynamic-videos"), components.ScrollAreaOptions{}, func() {
-					ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, tokens.ScrollbarGutter, 0, 0)).Children(func() {
+					ui.Column().Style(tokens.FillWidth, mygostyle.Padding(0, tokens.ScrollbarGutter, 0, 0)).Children(func() {
 						for _, item := range items {
 							s.dynamicRow(item, navigate)
 						}
@@ -217,7 +217,7 @@ func (s *State) dynamicVideos(navigate func(string)) {
 				shortListFallback := s.dynamic.hasMore && (s.runtime.After == nil ||
 					s.dynamic.autoFill >= tokens.DynamicAutoFillLimit && ui.Untrack(s.scroll("dynamic-videos").MaxY) <= 0)
 				if shortListFallback || s.dynamic.more.Loading || s.dynamic.more.Error != "" {
-					ui.Column().Key("dynamic-more").Label("动态加载状态").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceSmall, tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceSmall), mygostyle.BorderColor(mygostyle.Palette.
+					ui.Column().Key("dynamic-more").Label("动态加载状态").Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall, tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceSmall), mygostyle.BorderColor(mygostyle.Palette.
 						Border), mygostyle.Align(mygostyle.Center), mygostyle.BorderWidth(tokens.BorderWidth, 0, 0, 0)).Children(func() {
 						if s.dynamic.more.Error != "" {
 							s.errorRow(s.dynamic.more.Error, func() { s.loadDynamics(true) })
@@ -242,7 +242,7 @@ func (s *State) dynamicVideos(navigate func(string)) {
 
 func (s *State) dynamicColumns() {
 	ui.Row().Style(
-		mygostyle.Width(mygostyle.Fill),
+		tokens.FillWidth,
 		mygostyle.Height(tokens.DynamicColumnsHeight),
 		mygostyle.Padding(0, tokens.ScrollbarGutter+tokens.SpaceMedium, 0, tokens.SpaceMedium),
 		mygostyle.Gap(tokens.DynamicColumnGap),
@@ -276,7 +276,7 @@ func (s *State) dynamicRow(item model.DynamicArchiveItem, navigate func(string))
 
 			return "选择动态视频：" + title
 		}).
-		Style(mygostyle.Width(mygostyle.Fill),
+		Style(tokens.FillWidth,
 			mygostyle.MinHeight(tokens.DynamicRowHeight),
 			mygostyle.Padding(tokens.SpaceSmall, tokens.SpaceMedium),
 			mygostyle.Gap(tokens.DynamicColumnGap),
@@ -297,7 +297,7 @@ func (s *State) dynamicRow(item model.DynamicArchiveItem, navigate func(string))
 				})
 				ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(4)).Children(func() {
 					ui.Text(title).Style(tokens.MediaTitle)
-					ui.Text(item.Bvid).Style(mygostyle.Width(mygostyle.Fill), mygostyle.SingleLine(true), tokens.Metadata())
+					ui.Text(item.Bvid).Style(tokens.FillWidth, mygostyle.SingleLine(true), tokens.Metadata())
 				})
 			})
 		author := item.AuthorName

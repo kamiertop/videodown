@@ -29,7 +29,7 @@ func (s *State) accountPage(scroll *ui.ScrollState) {
 				editor := ui.Column().Key("login").Style(mygostyle.MinWidth(0))
 				editor.Style(mygostyle.Dynamic(func() mygostyle.Attr {
 					if compact() {
-						return mygostyle.Of(mygostyle.Width(mygostyle.Fill), mygostyle.Shrink(0))
+						return mygostyle.Of(tokens.FillWidth, mygostyle.Shrink(0))
 					}
 
 					return mygostyle.Grow(1)
@@ -68,8 +68,8 @@ func cookieExpiryNotice() {
 	).Children(func() {
 		ui.Icon(icons.Must("info")).Style(mygostyle.Width(20), mygostyle.Height(20), mygostyle.NoShrink(true), mygostyle.TextColor(mygostyle.Palette.Accent))
 		ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(4)).Children(func() {
-			ui.Text("Cookie 可能很快失效").Style(mygostyle.Width(mygostyle.Fill), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)), mygostyle.TextColor(mygostyle.Palette.Accent))
-			ui.Text("YouTube 可能在浏览器继续使用时轮换登录 Cookie。刷新帐号失效时，可能需要重新粘贴最新的 Cookie").Style(mygostyle.Width(mygostyle.Fill))
+			ui.Text("Cookie 可能很快失效").Style(tokens.FillWidth, mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)), mygostyle.TextColor(mygostyle.Palette.Accent))
+			ui.Text("YouTube 可能在浏览器继续使用时轮换登录 Cookie。刷新帐号失效时，可能需要重新粘贴最新的 Cookie").Style(tokens.FillWidth)
 		})
 	})
 }
@@ -87,7 +87,7 @@ func (s *State) cookieEditor() {
 				MinHeight:   230,
 				MaxHeight:   300,
 				Disabled:    s.busy || s.api == nil,
-			}).Key("cookie-input").Style(mygostyle.Width(mygostyle.Fill)).Disabled(func() bool { s.accountRevision.Get(); return s.busy || s.api == nil })
+			}).Key("cookie-input").Style(tokens.FillWidth).Disabled(func() bool { s.accountRevision.Get(); return s.busy || s.api == nil })
 			ui.DynamicOn(s.accountRevision.Get, func(_ uint64) {
 				ui.Row().Style(tokens.FullWidth, mygostyle.Wrap(true), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 					components.Button("保存并验证", components.ButtonOptions{Variant: components.ButtonPrimary, Loading: s.busy, Disabled: s.busy || s.proxyBusy || s.api == nil}).Key("save-cookie").OnClick(s.saveCookie)
@@ -107,8 +107,8 @@ func cookieGuide() {
 	c := ui.Current()
 	panel("Cookie 使用说明", func() {
 		ui.Column().Style(tokens.FullWidth, mygostyle.Padding(tokens.SpaceLarge), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-			ui.Text("普通公开视频和公开播放列表无需 Cookie").Style(mygostyle.Width(mygostyle.Fill), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
-			ui.Text("即使保存了 Cookie，也会优先以访客身份解析。私人播放列表、会员专属或年龄限制内容可能需要登录。").Style(mygostyle.Width(mygostyle.Fill))
+			ui.Text("普通公开视频和公开播放列表无需 Cookie").Style(tokens.FillWidth, mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+			ui.Text("即使保存了 Cookie，也会优先以访客身份解析。私人播放列表、会员专属或年龄限制内容可能需要登录。").Style(tokens.FillWidth)
 			components.Muted("需要登录时，按指南在独立的无痕窗口登录 YouTube，从网络面板复制 YouTube 请求的单行 Cookie 值。关闭无痕窗口后，在这里保存并验证。")
 			components.Button("查看 yt-dlp Cookie 导出指南", components.ButtonOptions{Variant: components.ButtonOutline}).Key("wiki").
 				OnClick(func() { c.OpenURL(cookieWikiURL) })
@@ -126,7 +126,7 @@ func (s *State) accountProxySettings() {
 	}
 	panel("YouTube 代理设置", func() {
 		ui.Column().Style(tokens.FullWidth, mygostyle.Padding(tokens.SpaceLarge), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-			ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+			ui.Row().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 				ui.Text("代理服务器").Style(mygostyle.Grow(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 				enabled := ui.NewSignal(s.proxyEnabled)
 				ui.Watch(s.accountRevision.Get, func(_, _ uint64) { enabled.Set(s.proxyEnabled) })
@@ -134,7 +134,7 @@ func (s *State) accountProxySettings() {
 			})
 			field, editor, draft := roundedInput(&s.proxy, "YouTube 代理服务器", "http://127.0.0.1:7890", false)
 			ui.Watch(s.accountRevision.Get, func(_, _ uint64) { draft.Set(s.proxy) })
-			field.Style(mygostyle.Width(mygostyle.Fill)).Disabled(disabled)
+			field.Style(tokens.FillWidth).Disabled(disabled)
 			editor.OnChange(s.scheduleProxySave)
 			editor.OnSubmit(s.saveProxy)
 			components.Muted("支持 HTTP、HTTPS 和 SOCKS5，修改后自动保存。关闭后仅 YouTube 改为直连。")
@@ -154,13 +154,13 @@ func (s *State) accountStatus() {
 	case s.accountBusy:
 		components.Spinner(components.SpinnerOptions{Size: 14, Label: "正在验证 Cookie", ShowLabel: true})
 	case s.account.LoggedIn:
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceLarge)).Children(func() {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceLarge)).Children(func() {
 			if s.account.Avatar != "" || s.account.Name != "" || s.account.Email != "" {
 				s.accountAvatarView(tokens.ProfileAvatarSize)
 			}
 			ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(4)).Children(func() {
 				if s.account.Name != "" {
-					ui.Text(s.account.Name).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxLines(1), mygostyle.FontSize(tokens.Font(tokens.FontTitle)), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+					ui.Text(s.account.Name).Style(tokens.FillWidth, mygostyle.MaxLines(1), mygostyle.FontSize(tokens.Font(tokens.FontTitle)), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 				}
 				if s.account.Email != "" {
 					components.Muted(s.account.Email)
@@ -169,7 +169,7 @@ func (s *State) accountStatus() {
 			})
 		})
 	case s.accountError != nil:
-		ui.Text("Cookie 验证失败："+s.accountError.Error()).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxLines(3), mygostyle.TextColor(mygostyle.Palette.Danger))
+		ui.Text("Cookie 验证失败："+s.accountError.Error()).Style(tokens.FillWidth, mygostyle.MaxLines(3), mygostyle.TextColor(mygostyle.Palette.Danger))
 		if errors.Is(s.accountError, yt.ErrAccountNetwork) {
 			// 请求未到达 YouTube：与 Cookie 无效无关，引导检查网络出口。
 			// 直连失败有两条出路：开启 TUN（程序直连会透明经过虚拟网卡），

@@ -31,7 +31,7 @@ func Render(navigate func(string)) {
 
 	ui.Column().Key("home").
 		Label("平台入口").
-		Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).
+		Style(tokens.FillWidth, tokens.FillHeight, tokens.Center).
 		Children(func() {
 			ui.Row().
 				Style(s.Gap(24)).

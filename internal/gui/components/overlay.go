@@ -29,7 +29,7 @@ func Dialog(open *ui.Signal[bool], opts DialogOptions, content func()) {
 		ui.Overlay(func() {
 			const inset = 20
 			layer := ui.Column().Modal().Style(s.Position(s.Absolute), s.Left(0), s.Top(0),
-				s.Right(0), s.Bottom(0), s.Align(s.Center), s.Justify(s.Center), s.Padding(inset))
+				s.Right(0), s.Bottom(0), tokens.Center, s.Padding(inset))
 			if !opts.KeepOnEscape {
 				layer.OverlayShortcut(0, ui.KeyEscape, func() { open.Set(false) })
 			}
@@ -51,7 +51,7 @@ func Dialog(open *ui.Signal[bool], opts DialogOptions, content func()) {
 							s.Radius(t.Radius*2), s.Shadow(s.BoxShadow{Y: t.Space(2), Blur: t.Space(6), Color: s.RGBA(0, 0, 0, .12)}))
 					}),
 				).Children(func() {
-					ui.Row().Style(s.Width(s.Fill), s.Gap(tokens.SpaceSmall)).Children(func() {
+					ui.Row().Style(tokens.FillWidth, s.Gap(tokens.SpaceSmall)).Children(func() {
 						ui.Text(opts.Title).Style(tokens.FlexFillX, s.SingleLine(true),
 							s.FontWeight(s.Weight(tokens.WeightSemibold)),
 							s.FontSize(tokens.Font(tokens.FontHeading)))
@@ -60,7 +60,7 @@ func Dialog(open *ui.Signal[bool], opts DialogOptions, content func()) {
 						}
 					})
 					if opts.Description != "" {
-						ui.Text(opts.Description).Style(s.Width(s.Fill), s.TextColor(s.Palette.TextMuted))
+						ui.Text(opts.Description).Style(tokens.FillWidth, s.TextColor(s.Palette.TextMuted))
 					}
 					if content != nil {
 						content()

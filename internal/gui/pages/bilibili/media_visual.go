@@ -31,7 +31,7 @@ func mediaOutline(e ui.Element, color func() mygostyle.Color, radius, width floa
 }
 
 func (s *State) mediaThumbnail(cover, length string, play, danmaku int) {
-	ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.AspectRatio(tokens.MediaAspectRatio), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
+	ui.Box().Style(tokens.FillWidth, mygostyle.AspectRatio(tokens.MediaAspectRatio), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
 		// The image and outer card share a radius, so dark covers cannot leave
 		// square pixels at the upper corners.
 		s.imageWithRadius(cover, 0, 0, false, tokens.RadiusMedia)

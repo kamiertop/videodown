@@ -98,9 +98,9 @@ func (s *State) authorFollowResults(navigate func(string)) {
 	})
 	panel("关注列表", func() {
 		components.ScrollArea(s.scroll(followsScrollKey), components.ScrollAreaOptions{Label: "关注列表区域"}, func() {
-			ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceMedium), mygostyle.Padding(tokens.SpaceSmall, tokens.SpaceMedium, tokens.SpaceMedium)).Children(func() {
+			ui.Column().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium), mygostyle.Padding(tokens.SpaceSmall, tokens.SpaceMedium, tokens.SpaceMedium)).Children(func() {
 				ui.Box().
-					Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(authorColumns(), mygostyle.Fr(1))) }), mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceMedium)).
+					Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(authorColumns(), mygostyle.Fr(1))) }), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).
 					Children(func() {
 						ui.For(func() []model.FollowDataList {
 							s.resourceRevision.Get()
@@ -152,11 +152,11 @@ func authorColumns() int {
 func (s *State) authorDetail(navigate func(string), goBack func()) {
 	profile := s.author.info.Data
 	panel("UP 主信息", func() {
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.AuthorDetailPaddingY, tokens.AuthorDetailPaddingX), mygostyle.Gap(tokens.AuthorDetailGap)).
+		ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.AuthorDetailPaddingY, tokens.AuthorDetailPaddingX), mygostyle.Gap(tokens.AuthorDetailGap)).
 			Children(func() {
 				s.image(profile.Face, tokens.AuthorDetailAvatarSize, tokens.AuthorDetailAvatarSize, true)
 				ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(2)).Children(func() {
-					ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+					ui.Row().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 						ui.Text(profile.Name).Style(mygostyle.FontWeight(mygostyle.Weight(tokens.WeightBold)), mygostyle.MaxLines(1))
 						caption(fmt.Sprintf("Lv.%d", profile.Level))
 						if profile.IsFollowed {
@@ -164,7 +164,7 @@ func (s *State) authorDetail(navigate func(string), goBack func()) {
 						}
 					})
 					if strings.TrimSpace(profile.Sign) != "" {
-						ui.Text(profile.Sign).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxLines(1), mygostyle.TextColor(mygostyle.Palette.TextMuted))
+						ui.Text(profile.Sign).Style(tokens.FillWidth, mygostyle.MaxLines(1), mygostyle.TextColor(mygostyle.Palette.TextMuted))
 					}
 				})
 				button("返回", components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must("chevron-left")}).OnClick(goBack)
@@ -178,7 +178,7 @@ func (s *State) authorDetail(navigate func(string), goBack func()) {
 				if s.author.tab == "lists" {
 					leftPadding = 0
 				}
-				ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, tokens.ScrollbarGutter, 0, leftPadding), mygostyle.Gap(tokens.SpaceMedium)).Children(s.authorVideoContent)
+				ui.Column().Style(tokens.FillWidth, mygostyle.Padding(0, tokens.ScrollbarGutter, 0, leftPadding), mygostyle.Gap(tokens.SpaceMedium)).Children(s.authorVideoContent)
 				s.maybeAutoAuthorVideos(profile.Mid)
 				s.maybeAutoAuthorLists(profile.Mid)
 			})
@@ -200,7 +200,7 @@ func (s *State) authorVideoContent() {
 			return
 		}
 		ui.Box().
-			Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(false), mygostyle.Fr(1))) }), mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceMedium)).
+			Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(false), mygostyle.Fr(1))) }), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).
 			Children(func() {
 				for _, video := range s.author.uploads.Data.List.Vlist {
 					s.mediaCard(video.Bvid, video.Title, video.Pic, video.Author, video.Length, video.Play, video.VideoReview, video.Created)
@@ -256,7 +256,7 @@ func (s *State) authorListsView() {
 			Children(func() {
 				panel("合集与系列", func() {
 					ui.Column().Style(mygostyle.Width(tokens.AuthorListWidth), mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(6)).Children(func() {
-						ui.Row().Style(mygostyle.Width(mygostyle.Fill)).Children(func() {
+						ui.Row().Style(tokens.FillWidth).Children(func() {
 							ui.Text("列表").Style(mygostyle.Grow(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 							button("",
 								components.ButtonOptions{Variant: components.ButtonGhost, Icon: icons.Must("refresh-cw"), Label: "刷新合集与系列"},
@@ -296,7 +296,7 @@ func (s *State) authorListsView() {
 							scrollKey := fmt.Sprintf("author-videos/%d", s.author.info.Data.Mid)
 							if s.autoPageFallback(key, scrollKey) && s.author.lists.Error == "" && !s.author.lists.Loading {
 								button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).
-									Style(mygostyle.Width(mygostyle.Fill)).
+									Style(tokens.FillWidth).
 									OnClick(func() {
 										s.continueAutoPage(key, func() { s.loadAuthorLists(s.author.listPage+1, true) })
 									})
@@ -340,17 +340,17 @@ func authorListItem(name, kind string, count int, selected bool, onClick func())
 			iconName = "list"
 		}
 		ui.Box().
-			Style(mygostyle.Width(tokens.AuthorListIconSize), mygostyle.Height(tokens.AuthorListIconSize), mygostyle.NoShrink(true), mygostyle.Radius(tokens.RadiusControl), mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(border), mygostyle.Background(iconBackground), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).
+			Style(mygostyle.Width(tokens.AuthorListIconSize), mygostyle.Height(tokens.AuthorListIconSize), mygostyle.NoShrink(true), mygostyle.Radius(tokens.RadiusControl), mygostyle.BorderWidth(tokens.BorderWidth), mygostyle.BorderColor(border), mygostyle.Background(iconBackground), tokens.Center).
 			Children(func() {
 				ui.Icon(icons.Must(iconName)).Style(mygostyle.Width(17), mygostyle.Height(17), mygostyle.TextColor(iconColor))
 			})
 
 		ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(1)).Children(func() {
-			title := ui.Text(name).Style(mygostyle.Width(mygostyle.Fill), mygostyle.SingleLine(true), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+			title := ui.Text(name).Style(tokens.FillWidth, mygostyle.SingleLine(true), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 			if selected {
 				title.Style(mygostyle.TextColor(mygostyle.Palette.Accent))
 			}
-			ui.Text(kind).Style(mygostyle.Width(mygostyle.Fill), mygostyle.SingleLine(true), mygostyle.TextColor(mygostyle.Palette.TextMuted))
+			ui.Text(kind).Style(tokens.FillWidth, mygostyle.SingleLine(true), mygostyle.TextColor(mygostyle.Palette.TextMuted))
 		})
 		ui.Row().Style(
 			mygostyle.MinWidth(28),
@@ -368,7 +368,7 @@ func authorListItem(name, kind string, count int, selected bool, onClick func())
 
 func (s *State) authorListsEmpty() {
 	panel("合集与系列空状态", func() {
-		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Grow(1), mygostyle.MinHeight(320), mygostyle.Padding(tokens.SpaceXLarge), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+		ui.Column().Style(tokens.FillWidth, mygostyle.Grow(1), mygostyle.MinHeight(320), mygostyle.Padding(tokens.SpaceXLarge), tokens.Center, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
 			switch {
 			case s.author.lists.Loading:
 				components.Spinner(components.SpinnerOptions{Size: 32})
@@ -500,7 +500,7 @@ func (s *State) authorContentControls(navigate func(string)) {
 					ui.Show(func() bool { return !compact() }, downloadControls)
 				})
 				ui.Show(compact, func() {
-					ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+					ui.Row().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 						ui.Spacer()
 						downloadControls()
 					})
@@ -511,7 +511,7 @@ func (s *State) authorContentControls(navigate func(string)) {
 }
 
 func (s *State) authorSeason() {
-	ui.Box().Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(true), mygostyle.Fr(1))) }), mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+	ui.Box().Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(true), mygostyle.Fr(1))) }), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
 		for _, video := range s.author.seasonVideos.Data.Archives {
 			s.mediaCard(video.Bvid, video.Title, video.Pic, s.author.info.Data.Name, duration(video.Duration), video.Stat.View, video.Stat.Danmaku, video.Pubdate)
 		}
@@ -536,7 +536,7 @@ func (s *State) authorSeason() {
 }
 
 func (s *State) authorSeries() {
-	ui.Box().Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(true), mygostyle.Fr(1))) }), mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+	ui.Box().Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(true), mygostyle.Fr(1))) }), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
 		for _, video := range s.author.seriesVideos.Data.Archives {
 			s.mediaCard(video.Bvid, video.Title, video.Pic, s.author.info.Data.Name, duration(video.Duration), video.Stat.View, video.Stat.Danmaku, video.PubDate)
 		}
@@ -576,9 +576,9 @@ func (s *State) authorCard(author model.FollowDataList, navigate func(string)) {
 		mygostyle.Shadow(mygostyle.BoxShadow{Y: 3, Blur: 12, Color: mygostyle.Palette.Accent.Alpha(.25)})))
 	card.Children(func() {
 		s.image(author.Face, tokens.AuthorAvatarSize, tokens.AuthorAvatarSize, true)
-		ui.Text(author.Uname).Style(mygostyle.Width(mygostyle.Fill), mygostyle.TextAlign(mygostyle.Center), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)), mygostyle.MaxLines(1))
-		ui.Text(author.Sign).Style(mygostyle.Width(mygostyle.Fill), mygostyle.TextAlign(mygostyle.Center), mygostyle.MaxLines(2), mygostyle.TextColor(mygostyle.Palette.TextMuted))
-		ui.Row().Style(tokens.FullWidth, mygostyle.Height(tokens.AuthorHintHeight), mygostyle.Overflow(mygostyle.Clip), mygostyle.Justify(mygostyle.Center), mygostyle.Align(mygostyle.Center), mygostyle.Gap(4)).Children(func() {
+		ui.Text(author.Uname).Style(tokens.FillWidth, mygostyle.TextAlign(mygostyle.Center), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)), mygostyle.MaxLines(1))
+		ui.Text(author.Sign).Style(tokens.FillWidth, mygostyle.TextAlign(mygostyle.Center), mygostyle.MaxLines(2), mygostyle.TextColor(mygostyle.Palette.TextMuted))
+		ui.Row().Style(tokens.FullWidth, mygostyle.Height(tokens.AuthorHintHeight), mygostyle.Overflow(mygostyle.Clip), tokens.Center, mygostyle.Gap(4)).Children(func() {
 			ui.Show(highlighted, func() {
 				ui.Text("进入主页").Style(mygostyle.SingleLine(true), mygostyle.MaxLines(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)), mygostyle.TextColor(mygostyle.Palette.Accent))
 				ui.Icon(icons.Must("chevron-right")).Style(mygostyle.Width(16), mygostyle.Height(16), mygostyle.NoShrink(true), mygostyle.TextColor(mygostyle.Palette.Accent))

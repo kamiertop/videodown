@@ -117,7 +117,7 @@ func (s *State) queueToolbar() {
 			})
 		})
 		ui.Show(func() bool { return s.actionError.Get() != "" }, func() {
-			ui.Text(s.actionError).Style(mygostyle.Width(mygostyle.Fill), mygostyle.FontSize(tokens.Font(tokens.FontMeta)), mygostyle.TextColor(mygostyle.Palette.Danger))
+			ui.Text(s.actionError).Style(tokens.FillWidth, mygostyle.FontSize(tokens.Font(tokens.FontMeta)), mygostyle.TextColor(mygostyle.Palette.Danger))
 		})
 	})
 }
@@ -128,7 +128,7 @@ func (s *State) queueGroupHeader(group *queueGroup, items []*queueItem) {
 			ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 				ui.Text(group.Title).Style(tokens.MediaTitle).Tooltip(group.Title)
 				summary := groupSummary(items)
-				ui.Text(summary).Style(mygostyle.Width(mygostyle.Fill), tokens.MutedMeta()).Tooltip(summary)
+				ui.Text(summary).Style(tokens.FillWidth, tokens.MutedMeta()).Tooltip(summary)
 			})
 			label, icon := "展开", "chevron-down"
 			if group.Expanded {
@@ -184,7 +184,7 @@ func (s *State) queueItemRowBody(item *queueItem) {
 	row.Children(func() {
 		s.thumbnailFrame(item.Video, tokens.DownloadCoverWidth, tokens.DownloadCoverHeight, fmt.Sprintf("任务封面：%d", item.ID))
 		ui.Column().Label(fmt.Sprintf("任务信息：%d", item.ID)).Style(tokens.FlexFillX, mygostyle.Height(tokens.DownloadCoverHeight), mygostyle.Gap(4)).Children(func() {
-			ui.Column().Style(tokens.FlexFill, mygostyle.Width(mygostyle.Fill), mygostyle.Gap(4)).Children(func() {
+			ui.Column().Style(tokens.FlexFill, tokens.FillWidth, mygostyle.Gap(4)).Children(func() {
 				ui.Text(item.Video.Title).Label(fmt.Sprintf("任务标题：%d", item.ID)).Style(tokens.FullWidth, mygostyle.MaxLines(1), mygostyle.NoShrink(true), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold))).Tooltip(item.Video.Title)
 				metadata := fmt.Sprintf("%s · %s", item.Video.Author, item.Video.Duration.Round(time.Second))
 				detail := metadata
@@ -199,7 +199,7 @@ func (s *State) queueItemRowBody(item *queueItem) {
 					metadata += " · 下载失败"
 					detail = item.Error
 				}
-				ui.Text(metadata).Style(mygostyle.Width(mygostyle.Fill), tokens.MutedMeta(), mygostyle.NoShrink(true)).Tooltip(detail)
+				ui.Text(metadata).Style(tokens.FillWidth, tokens.MutedMeta(), mygostyle.NoShrink(true)).Tooltip(detail)
 			})
 			ui.Row().Label(fmt.Sprintf("任务底栏：%d", item.ID)).Style(tokens.FullWidth, mygostyle.NoShrink(true), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Align(mygostyle.Center)).Children(func() {
 				if editableTask(item) {

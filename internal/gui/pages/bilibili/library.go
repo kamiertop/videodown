@@ -186,7 +186,7 @@ func (s *State) downloadHistory() {
 		s.errorRow(s.history.page.Error, func() { s.loadDownloadHistory(false) })
 	}
 	components.ScrollArea(s.scroll("download-history-items"), components.ScrollAreaOptions{}, func() {
-		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+		ui.Column().Style(tokens.FillWidth, mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 			if len(s.history.page.Data.Items) == 0 && !s.history.page.Loading && !s.history.searchPending && s.history.page.Error == "" {
 				message := "暂无下载历史"
 				if s.history.query != "" {
@@ -211,7 +211,7 @@ func (s *State) downloadHistory() {
 	}, func() { s.loadDownloadHistory(true) })
 	components.Dialog(s.history.clearOpen, components.DialogOptions{Title: "清空下载历史", Description: "清空所有下载记录？本地文件会保留。", KeepOnEscape: s.history.mutating, KeepOnBackdrop: true, HideClose: s.history.mutating}, func() {
 		ui.DynamicOn(s.history.actionError.Get, func(message string) { s.errorRow(message, nil) })
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Justify(mygostyle.End)).Children(func() {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall), mygostyle.Justify(mygostyle.End)).Children(func() {
 			button("取消", components.ButtonOptions{Variant: components.ButtonOutline, Disabled: s.history.mutating}).OnClick(func() { s.history.clearOpen.Set(false) })
 			button("确认清空", components.ButtonOptions{Variant: components.ButtonDanger, Loading: s.history.mutating}).OnClick(func() {
 				if s.api != nil {
@@ -236,7 +236,7 @@ func (s *State) downloadHistoryCard(item model.DownloadHistoryItem) {
 				ui.Text(badge).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.InsetEnd(4), mygostyle.Bottom(4), mygostyle.Padding(1, 4), mygostyle.Radius(tokens.RadiusChrome), mygostyle.FontSize(tokens.Font(tokens.FontMeta)), mygostyle.Background(mygostyle.RGB(0, 0, 0).Alpha(tokens.MediaDurationOpacity)), mygostyle.TextColor(mygostyle.RGB(255, 255, 255)))
 			})
 			ui.Column().Key("details").Style(tokens.FlexFillX, mygostyle.Gap(tokens.DownloadCardGap)).Children(func() {
-				ui.Row().Key("heading").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Align(mygostyle.Start)).Children(func() {
+				ui.Row().Key("heading").Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall), mygostyle.Align(mygostyle.Start)).Children(func() {
 					ui.Text(item.Title).Style(tokens.FlexFillX, mygostyle.MaxLines(2), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 
 					ui.Row().Key("actions").Style(mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
@@ -253,8 +253,8 @@ func (s *State) downloadHistoryCard(item model.DownloadHistoryItem) {
 					meta = append(meta, item.UpperName)
 				}
 				meta = append(meta, "下载于 "+historyDownloadedAt(item.Downloaded))
-				ui.Text(strings.Join(meta, " · ")).Style(mygostyle.Width(mygostyle.Fill), tokens.MutedMeta())
-				ui.Text(item.Path).Style(mygostyle.Width(mygostyle.Fill), tokens.MutedMeta())
+				ui.Text(strings.Join(meta, " · ")).Style(tokens.FillWidth, tokens.MutedMeta())
+				ui.Text(item.Path).Style(tokens.FillWidth, tokens.MutedMeta())
 			})
 		})
 	})

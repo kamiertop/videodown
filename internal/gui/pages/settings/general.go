@@ -11,7 +11,7 @@ import (
 
 func (s *State) generalSettings(w Services) {
 	settingCard("下载路径", "folder", func() {
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(8)).Children(func() {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Gap(8)).Children(func() {
 			components.PathInput("directory", ui.NewSignal(s.Config.Directory), "下载目录", "选择下载路径").
 				Style(tokens.FlexFillX)
 
@@ -25,7 +25,7 @@ func (s *State) generalSettings(w Services) {
 		})
 	})
 	settingCard("界面主题", "palette", func() {
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(16)).Children(func() {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Gap(16)).Children(func() {
 			ui.Text("主题模式").Style(mygostyle.Grow(1))
 			theme := ui.NewSignal(s.Config.Theme)
 			components.Select(

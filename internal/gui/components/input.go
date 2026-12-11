@@ -123,7 +123,7 @@ func Select[T comparable](value *ui.Signal[T], options []SelectOption[T], opts S
 	})
 	if !opts.Disabled {
 		SelectPopup(parts, func(ui.Element) {
-			ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(280)).Children(func() {
+			ui.ScrollView().Style(tokens.FillWidth, s.MaxHeight(280)).Children(func() {
 				if len(options) == 0 {
 					ui.Text("没有可选项").Style(s.TextColor(s.Palette.TextMuted))
 				}

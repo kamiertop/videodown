@@ -10,8 +10,7 @@ import (
 
 func Muted(text string) {
 	ui.Text(text).
-		Style(s.Width(s.Fill), s.FontSize(tokens.Body()), s.LineHeight(tokens.LineHeight), s.TextColor(s.Palette.
-			TextMuted))
+		Style(tokens.FillWidth, s.FontSize(tokens.Body()), s.LineHeight(tokens.LineHeight), s.TextColor(s.Palette.TextMuted))
 }
 
 // PathInput shows a path the user can select and copy but not edit, next to
@@ -30,11 +29,11 @@ func PathInput(key string, value *ui.Signal[string], label, placeholder string) 
 
 // CoverImage fills its frame while preserving the source aspect ratio.
 func CoverImage[V ui.ImageValue](source V) {
-	ui.Image(source).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+	ui.Image(source).Fit(ui.Cover).Style(tokens.FillWidth, tokens.FillHeight)
 }
 
 // PlatformRailHeading labels the navigation above its buttons.
 func PlatformRailHeading(label string) {
-	ui.Text(label).Style(s.Width(s.Fill), s.TextAlign(s.Center),
+	ui.Text(label).Style(tokens.FillWidth, s.TextAlign(s.Center),
 		s.FontSize(tokens.Font(tokens.FontCompact)), s.TextColor(s.Palette.TextMuted))
 }

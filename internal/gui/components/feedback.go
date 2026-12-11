@@ -6,6 +6,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/kamiertop/videodown/internal/gui/tokens"
 )
 
 // ProgressOptions configure a Progress.
@@ -44,9 +46,9 @@ func ProgressOf(value func() float64, opts ProgressOptions) ui.Element {
 	if opts.Label == "" && opts.LabelFunc == nil && !opts.ShowValue {
 		return ui.ProgressBar(value)
 	}
-	row := ui.Row().Style(s.Width(s.Fill), s.Gap(8))
+	row := ui.Row().Style(tokens.FillWidth, s.Gap(8))
 	row.Children(func() {
-		ui.ProgressBar(value).Style(s.Grow(1), s.MinWidth(0))
+		ui.ProgressBar(value).Style(tokens.FlexFillX)
 		ui.Text(func() string {
 			text := label()
 			if fraction := value(); opts.ShowValue && fraction >= 0 {

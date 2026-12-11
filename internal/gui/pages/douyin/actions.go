@@ -150,6 +150,7 @@ func (s *State) changeHistory(work func() error) {
 			if s.historySearchPending || strings.TrimSpace(s.historySearch.Peek()) != s.historyQuery {
 				s.loadHistory(false)
 			}
+
 			return
 		}
 		if s.clearOpen != nil {

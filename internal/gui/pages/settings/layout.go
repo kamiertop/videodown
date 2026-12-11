@@ -18,13 +18,13 @@ func (s *State) Layout(p navigation.Page, path func() string, navigate func(stri
 	compact := ui.NewMemo(func() bool { return viewport.Get().Width < tokens.CompactBreakpoint })
 	activeSection := ui.NewMemo(func() string { return p.CurrentSection(path()) })
 	ui.Row().Key("settings-layout").Style(
-		mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.MinHeight(0), mygostyle.Align(mygostyle.Stretch),
+		tokens.FullFill, mygostyle.Align(mygostyle.Stretch),
 		mygostyle.When(compact, mygostyle.Direction(mygostyle.Vertical)),
 	).Children(func() {
 		nav := ui.Column().Label("设置分类").Style(
 			mygostyle.NoShrink(true), mygostyle.Padding(12), mygostyle.Gap(4), mygostyle.BorderColor(mygostyle.Palette.Border),
 			mygostyle.Width(tokens.SettingsNavWidth), mygostyle.BorderWidth(0, tokens.BorderWidth, 0, 0),
-			mygostyle.When(compact, mygostyle.Width(mygostyle.Fill), mygostyle.Height(76), mygostyle.BorderWidth(0, 0, tokens.BorderWidth, 0)),
+			mygostyle.When(compact, tokens.FillWidth, mygostyle.Height(76), mygostyle.BorderWidth(0, 0, tokens.BorderWidth, 0)),
 		)
 		nav.Children(func() {
 			ui.DynamicOn(compact.Get, func(horizontal bool) {
@@ -43,12 +43,12 @@ func (s *State) Layout(p navigation.Page, path func() string, navigate func(stri
 							Key(item.ID).Style(mygostyle.Justify(mygostyle.Start), mygostyle.Height(44)).
 							OnClick(func() { navigate(target) })
 						if !horizontal {
-							button.Style(mygostyle.Width(mygostyle.Fill))
+							button.Style(tokens.FillWidth)
 						}
 					}
 				}
 				if horizontal {
-					ui.ScrollView().Style(mygostyle.Direction(mygostyle.Horizontal), mygostyle.Overflow(mygostyle.ScrollX), mygostyle.Width(mygostyle.Fill)).
+					ui.ScrollView().Style(mygostyle.Direction(mygostyle.Horizontal), mygostyle.Overflow(mygostyle.ScrollX), tokens.FillWidth).
 						Children(func() { ui.Row().Style(mygostyle.Gap(4)).Children(build) })
 				} else {
 					build()
@@ -62,7 +62,7 @@ func (s *State) Layout(p navigation.Page, path func() string, navigate func(stri
 // Form owns only the scrolling content of a settings subroute.
 func (s *State) Form(p navigation.Page, path string, window Services, scroll *ui.ScrollState) {
 	components.ScrollArea(scroll, components.ScrollAreaOptions{}, func() {
-		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(24), mygostyle.Align(mygostyle.Center)).Children(func() {
+		ui.Column().Style(tokens.FillWidth, mygostyle.Padding(24), mygostyle.Align(mygostyle.Center)).Children(func() {
 			maximum := float32(672)
 			id := p.CurrentSection(path)
 			if id == "filename" {
@@ -70,7 +70,7 @@ func (s *State) Form(p navigation.Page, path string, window Services, scroll *ui
 			} else if id == "about" {
 				maximum = 512
 			}
-			ui.Column().Label("设置表单").Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxWidth(maximum), mygostyle.Gap(24)).Children(func() {
+			ui.Column().Label("设置表单").Style(tokens.FillWidth, mygostyle.MaxWidth(maximum), mygostyle.Gap(24)).Children(func() {
 				s.settingsPage(id, window)
 			})
 		})
@@ -96,11 +96,11 @@ func (s *State) settingsPage(id string, w Services) {
 
 func settingCard(title, icon string, body func()) {
 	ui.Column().
-		Style(tokens.PanelSurface, mygostyle.Width(mygostyle.Fill), mygostyle.Padding(24), mygostyle.Gap(16),
+		Style(tokens.PanelSurface, tokens.FillWidth, mygostyle.Padding(24), mygostyle.Gap(16),
 			mygostyle.BorderColor(mygostyle.Palette.Border.Alpha(.6))).
 		Children(func() {
 			if title != "" {
-				ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(10)).
+				ui.Row().Style(tokens.FillWidth, mygostyle.Gap(10)).
 					Children(func() {
 						svg, ok := icons.Get(icon)
 						if !ok {
@@ -128,7 +128,7 @@ func toggleCard(title, icon, label, description string, value *bool, w Services,
 
 func insetToggle(label, description string, value *bool, disabled bool, changed func()) {
 	ui.Row().Style(
-		mygostyle.Width(mygostyle.Fill),
+		tokens.FillWidth,
 		mygostyle.Padding(16),
 		mygostyle.Gap(24),
 		mygostyle.Radius(tokens.RadiusMenu),
@@ -137,7 +137,7 @@ func insetToggle(label, description string, value *bool, disabled bool, changed 
 		mygostyle.BorderColor(mygostyle.Palette.Border.Alpha(.6)),
 	).Children(func() {
 		ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(6)).Children(func() {
-			ui.Text(label).Style(mygostyle.Width(mygostyle.Fill), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+			ui.Text(label).Style(tokens.FillWidth, mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 			components.Muted(description)
 		})
 		state := ui.NewSignal(*value)

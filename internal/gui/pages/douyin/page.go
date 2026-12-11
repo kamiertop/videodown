@@ -107,7 +107,7 @@ func (s *State) Layout(path func() string, navigate func(string), content func()
 			Children(func() {
 				components.PlatformRailHeading("抖音")
 				components.ScrollArea(s.scroll("menu"), components.ScrollAreaOptions{}, func() {
-					ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(6)).Children(func() {
+					ui.Column().Style(tokens.FillWidth, mygostyle.Gap(6)).Children(func() {
 						ui.For[routeItem](routes,
 							func(item routeItem) string { return item.id },
 							func(item routeItem) {
@@ -127,7 +127,7 @@ func (s *State) Layout(path func() string, navigate func(string), content func()
 					return s.accountAvatar(false)
 				}, func(avatar string) {
 					if avatar != "" {
-						ui.Column().Key("account-avatar").Label("抖音账号头像").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Align(mygostyle.Center)).Children(func() { s.image(avatar, 32, 32, true) })
+						ui.Column().Key("account-avatar").Label("抖音账号头像").Style(tokens.FillWidth, mygostyle.Align(mygostyle.Center)).Children(func() { s.image(avatar, 32, 32, true) })
 					}
 				})
 				components.PlatformNavButton("账号", "抖音账号", icons.Must("user"), func() bool {
@@ -165,9 +165,9 @@ func (s *State) Form(path string, navigate func(string), back func()) {
 				return s.loggedIn()
 			}, func(loggedIn bool) {
 				if !loggedIn {
-					ui.Column().Style(mygostyle.Width(mygostyle.Fill), tokens.FlexFillY, mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
+					ui.Column().Style(tokens.FillWidth, tokens.FlexFillY, tokens.Center).Children(func() {
 						panel("登录提示", func() {
-							ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceXLarge), mygostyle.Gap(tokens.SpaceMedium), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
+							ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceXLarge), mygostyle.Gap(tokens.SpaceMedium), tokens.Center).Children(func() {
 								caption("请先设置抖音 Cookie")
 								button("前往账号", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() { navigate("/douyin/profile") })
 							})
@@ -230,9 +230,9 @@ func (s *State) accountAvatar(large bool) string {
 
 func (s *State) accountPage() {
 	c := ui.Current()
-	ui.Column().Style(tokens.FullWidth, mygostyle.Height(mygostyle.Fill), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
+	ui.Column().Style(tokens.FullWidth, tokens.FillHeight, tokens.Center).Children(func() {
 		panel("抖音账号信息", func() {
-			ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceXLarge), mygostyle.Gap(tokens.SpaceLarge)).Children(func() {
+			ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceXLarge), mygostyle.Gap(tokens.SpaceLarge)).Children(func() {
 				loggedIn := func() bool {
 					s.resourceRevision.Get()
 					return s.loggedIn()
@@ -246,7 +246,7 @@ func (s *State) accountPage() {
 					return s.profile.Error
 				}, func(message string) { s.errorRow(message, s.loadProfile) })
 				ui.Show(loggedIn, func() {
-					ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceLarge)).Children(func() {
+					ui.Row().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceLarge)).Children(func() {
 						ui.DynamicOn(func() string {
 							s.resourceRevision.Get()
 							return s.accountAvatar(true)
@@ -268,7 +268,7 @@ func (s *State) accountPage() {
 						})
 					})
 					ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
-						ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+						ui.Row().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 							button("刷新账号", components.ButtonOptions{Variant: components.ButtonOutline, Disabled: s.authBusy}).OnClick(s.loadProfile)
 							button("更新 Cookie", components.ButtonOptions{Variant: components.ButtonOutline, Disabled: s.PendingDownloadCount() > 0}).OnClick(func() { s.editCookie.Set(true) })
 							button("退出登录", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: s.authBusy || s.PendingDownloadCount() > 0}).OnClick(func() { s.saveCookie(true) })
@@ -279,8 +279,8 @@ func (s *State) accountPage() {
 				ui.Show(func() bool { return !loggedIn() || s.editCookie.Get() }, func() {
 					ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
 						cookie := s.cookie
-						components.TextArea(cookie, components.TextAreaOptions{Label: "抖音 Cookie", Placeholder: "粘贴抖音网页 Cookie", MinHeight: 110, MaxHeight: 160, Disabled: s.authBusy}).Key("cookie").Style(mygostyle.Width(mygostyle.Fill))
-						ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+						components.TextArea(cookie, components.TextAreaOptions{Label: "抖音 Cookie", Placeholder: "粘贴抖音网页 Cookie", MinHeight: 110, MaxHeight: 160, Disabled: s.authBusy}).Key("cookie").Style(tokens.FillWidth)
+						ui.Row().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 							button("保存并验证", components.ButtonOptions{Variant: components.ButtonPrimary, Loading: s.authBusy, Disabled: s.api == nil || s.PendingDownloadCount() > 0}).Disabled(func() bool {
 								return strings.TrimSpace(cookie.Get()) == "" || s.api == nil || s.PendingDownloadCount() > 0
 							}).OnClick(func() { s.saveCookie(false) })
@@ -396,11 +396,11 @@ func (s *State) libraryPage(path string, navigate func(string)) {
 			})
 		})
 		showFolders := view.folders != nil
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), tokens.FlexFillY, mygostyle.Align(mygostyle.Stretch), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+		ui.Row().Style(tokens.FillWidth, tokens.FlexFillY, mygostyle.Align(mygostyle.Stretch), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
 			if showFolders {
 				folders := view.folders
 				panel("抖音来源列表", func() {
-					ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+					ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 						ui.Text(func() string {
 							s.resourceRevision.Get()
 							return fmt.Sprintf("列表 · %d", len(folders.folders.Data))
@@ -424,7 +424,7 @@ func (s *State) libraryPage(path string, navigate func(string)) {
 					})
 					components.ScrollArea(s.scroll(folders.scrollKey), components.ScrollAreaOptions{}, func() {
 						ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
-							ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(4)).Children(func() {
+							ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(4)).Children(func() {
 								ui.For(folders.folders.Data,
 									func(f folder) string { return f.Key },
 									func(f folder) {
@@ -454,13 +454,13 @@ func (s *State) libraryPage(path string, navigate func(string)) {
 							})
 						})
 					}).Key("folders-scroll").Style(tokens.FlexFillY)
-				}).Style(mygostyle.Width(tokens.LibraryListWidth), mygostyle.NoShrink(true), mygostyle.Height(mygostyle.Fill))
+				}).Style(mygostyle.Width(tokens.LibraryListWidth), mygostyle.NoShrink(true), tokens.FillHeight)
 				ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) { s.maybeMoreFolders(folders) })
 			}
 			ui.Column().Style(tokens.FlexFill, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 				ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) { s.errorRow(list.videos.Error, func() { s.loadList(list, false) }) })
 				components.ScrollArea(s.scroll(list.scrollKey), components.ScrollAreaOptions{}, func() {
-					ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+					ui.Column().Style(tokens.FillWidth, mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 						columnsStyle := func() mygostyle.Attr {
 							width := c.Size().Get().Width
 							available := width - tokens.PlatformNavWidth - 2*tokens.PagePadding - tokens.ScrollbarGutter
@@ -471,7 +471,7 @@ func (s *State) libraryPage(path string, navigate func(string)) {
 
 							return mygostyle.Columns(mygostyle.Repeat(columns, mygostyle.Fr(1)))
 						}
-						ui.Box().Style(mygostyle.Dynamic(columnsStyle), mygostyle.Width(mygostyle.Fill), mygostyle.GapX(tokens.SpaceMedium), mygostyle.GapY(tokens.DouyinMediaRowGap)).Children(func() {
+						ui.Box().Style(mygostyle.Dynamic(columnsStyle), tokens.FillWidth, mygostyle.GapX(tokens.SpaceMedium), mygostyle.GapY(tokens.DouyinMediaRowGap)).Children(func() {
 							ui.For(func() []model.AwemeItem {
 								s.resourceRevision.Get()
 								return list.videos.Data.Items
@@ -516,7 +516,7 @@ func (s *State) historyLoading() bool {
 func (s *State) downloadPage() {
 	draft := s.link
 	panel("抖音视频输入栏", func() {
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 			field(draft, "抖音视频链接", "视频 ID、链接或分享文本", s.parse, false).Style(mygostyle.Grow(1))
 			button("解析", components.ButtonOptions{Variant: components.ButtonPrimary, LoadingFn: s.linkParsing, Disabled: s.api == nil}).Disabled(func() bool {
 				s.downloadRevision.Get()
@@ -528,7 +528,7 @@ func (s *State) downloadPage() {
 	ui.DynamicOn(s.downloadRevision.Get, func(_ uint64) {
 		if len(s.staged) > 0 {
 			panel("抖音下载操作栏", func() {
-				ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+				ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 					ui.Textf("待下载 · %d", len(s.staged)).Style(mygostyle.Grow(1))
 					button("开始下载", components.ButtonOptions{Variant: components.ButtonPrimary, Disabled: s.backend == nil}).OnClick(func() { s.request(s.staged) })
 					button("清空列表", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: s.PendingDownloadCount() > 0}).OnClick(func() { s.staged = nil; s.refreshDownloads() })
@@ -606,7 +606,7 @@ func (s *State) downloadGroupHeader(g *downloadGroup) {
 
 func (s *State) downloadGroupHeaderBody(g *downloadGroup) {
 	panel("抖音批量："+g.Title, func() {
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 			ui.ButtonBase().Key("open").Style(mygostyle.Direction(mygostyle.Horizontal), tokens.FlexFillX, mygostyle.Gap(tokens.SpaceSmall), mygostyle.Align(mygostyle.Center)).Label(func() string {
 				s.downloadRevision.Get()
 				if g.Open {
@@ -635,7 +635,7 @@ func (s *State) downloadGroupHeaderBody(g *downloadGroup) {
 				button("关闭", components.ButtonOptions{Variant: components.ButtonGhost}).OnClick(func() { s.dismiss(g) })
 			}
 		})
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, tokens.SpaceSmall, tokens.SpaceSmall)).Children(func() {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Padding(0, tokens.SpaceSmall, tokens.SpaceSmall)).Children(func() {
 			caption(fmt.Sprintf("%s · 运行 %d · 完成 %d · 失败 %d", groupStatus(g), g.InFlight, g.Done, g.Failed))
 		})
 	})
@@ -664,11 +664,11 @@ func (s *State) downloadCard(item *queuedVideo, batch bool) {
 				details := ui.Column().Key("details").Style(mygostyle.MinWidth(0), mygostyle.Gap(tokens.SpaceSmall))
 				details.Style(
 					mygostyle.Grow(1),
-					mygostyle.When(compact, mygostyle.Grow(0), mygostyle.Width(mygostyle.Fill)),
+					mygostyle.When(compact, mygostyle.Grow(0), tokens.FillWidth),
 				)
 				details.Children(func() {
 					ui.Column().Key("info").Style(tokens.FullWidth, mygostyle.Gap(tokens.DownloadCardGap)).Children(func() {
-						ui.Text(title(item.Data)).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxLines(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold))).Tooltip(title(item.Data))
+						ui.Text(title(item.Data)).Style(tokens.FillWidth, mygostyle.MaxLines(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold))).Tooltip(title(item.Data))
 						if item.Data.Author.Nickname != "" {
 							caption(item.Data.Author.Nickname)
 						}
@@ -697,13 +697,13 @@ func (s *State) downloadCard(item *queuedVideo, batch bool) {
 						ui.Show(func() bool { return item.progressSignal().Get().Phase != "" }, func() {
 							status := ui.Column().Key("progress").Label("抖音下载进度").Style(mygostyle.MinWidth(0))
 							status.Style(mygostyle.Width(tokens.DouyinDownloadProgressWidth), mygostyle.NoShrink(true),
-								mygostyle.When(stacked, mygostyle.Width(mygostyle.Fill), mygostyle.NoShrink(false)))
+								mygostyle.When(stacked, tokens.FillWidth, mygostyle.NoShrink(false)))
 							status.Children(func() { progressView(item.progressSignal().Get) })
 						})
 						ui.Show(func() bool { return !stacked.Get() }, func() { ui.Spacer() })
 
 						buttons := ui.Row().Key("buttons").Style(mygostyle.Gap(4))
-						buttons.Style(mygostyle.When(stacked, mygostyle.Width(mygostyle.Fill), mygostyle.Justify(mygostyle.End)))
+						buttons.Style(mygostyle.When(stacked, tokens.FillWidth, mygostyle.Justify(mygostyle.End)))
 						buttons.Children(func() {
 							if !batch {
 								label := "下载"
@@ -764,7 +764,7 @@ func (s *State) historyPage() {
 		}
 	})
 	panel("抖音历史工具栏", func() {
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 			ui.Text(func() string {
 				s.resourceRevision.Get()
 				return fmt.Sprintf("下载历史 · %d", s.history.Data.Total)
@@ -780,16 +780,16 @@ func (s *State) historyPage() {
 	ui.DynamicOn(func() string { s.resourceRevision.Get(); return s.history.Error }, func(message string) { s.errorRow(message, func() { s.loadHistory(false) }) })
 	components.ScrollArea(s.scroll("history"), components.ScrollAreaOptions{}, func() {
 		ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
-			ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+			ui.Column().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 				ui.For(s.historyRows(),
 					func(row historyRow) historyKey { return row.key },
 					func(row historyRow) {
 						v := row.item
 						panel("抖音下载历史："+v.Title, func() {
-							ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.DownloadCardPadding), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+							ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.DownloadCardPadding), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
 								s.image(v.Cover, tokens.DownloadCoverWidth, tokens.DownloadCoverHeight, false)
 								ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-									ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+									ui.Row().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 										ui.Text(v.Title).Style(tokens.FlexFillX, mygostyle.MaxLines(2), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 										// 与 B 站、YouTube 的历史卡片同款紧凑操作按钮。
 										components.CompactDownloadButton("本地打开", components.ButtonOptions{Variant: components.ButtonPrimary, Icon: icons.Must("play"), Disabled: s.runtime.OpenFile == nil}).OnClick(func() { s.openFile(v.Path, false) })

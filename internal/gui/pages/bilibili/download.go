@@ -18,7 +18,7 @@ import (
 func (s *State) download() {
 	draft := s.link
 	panel("视频下载输入栏", func() {
-		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 			textInput(draft, "BiliBili视频链接", "输入视频链接，支持 BV 号、AV 号、视频 URL", s.parseDownloadInput, false).Style(mygostyle.Grow(1))
 			button("解析", components.ButtonOptions{Variant: components.ButtonPrimary, LoadingFn: s.linkParsing, Disabled: s.api == nil}).Disabled(func() bool {
 				s.resourceRevision.Get()
@@ -45,8 +45,8 @@ func (s *State) download() {
 		_, ready := s.downloadRows()
 		if len(s.stage.keys) > 0 {
 			panel("下载操作栏", func() {
-				ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(tokens.SpaceSmall, tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-					ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+				ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall, tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+					ui.Row().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 						ui.Textf("待下载 · %d", len(s.stage.keys)).Style(mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 						ui.Textf("已就绪 %d · 已排队 %d", ready, len(s.queue.requested)).Style(mygostyle.Grow(1), tokens.Metadata())
 						if s.queue.downloading {
@@ -160,16 +160,16 @@ func (s *State) stagedMediaCard(bvid, title, cover, author, length string) {
 				details := ui.Column().Key("details").Style(mygostyle.MinWidth(0), mygostyle.Gap(tokens.DownloadCardGap))
 				details.Style(
 					mygostyle.Grow(1),
-					mygostyle.When(compact, mygostyle.Grow(0), mygostyle.Width(mygostyle.Fill)),
+					mygostyle.When(compact, mygostyle.Grow(0), tokens.FillWidth),
 				)
 				details.Children(func() {
 					progress := s.progressForKey(bvid)
-					header := ui.Row().Key("header").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(tokens.SpaceMedium), mygostyle.Align(mygostyle.Start))
+					header := ui.Row().Key("header").Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium), mygostyle.Align(mygostyle.Start))
 					header.Style(mygostyle.When(stacked, mygostyle.Direction(mygostyle.Vertical)))
 					header.Children(func() {
 						info := ui.Column().Key("info").Style(mygostyle.MinWidth(0), mygostyle.Gap(tokens.DownloadCardGap))
 						info.Style(mygostyle.Grow(1),
-							mygostyle.When(stacked, mygostyle.Grow(0), mygostyle.Width(mygostyle.Fill)))
+							mygostyle.When(stacked, mygostyle.Grow(0), tokens.FillWidth))
 						info.Children(func() {
 							ui.Text(title).Style(tokens.MediaTitle).Tooltip(title)
 							var metadata []string
@@ -189,7 +189,7 @@ func (s *State) stagedMediaCard(bvid, title, cover, author, length string) {
 						ui.Show(func() bool { return progress.Get().Active }, func() {
 							status := ui.Column().Key("progress").Label("视频下载进度").Style(mygostyle.MinWidth(0))
 							status.Style(mygostyle.Width(200), mygostyle.NoShrink(true),
-								mygostyle.When(stacked, mygostyle.Width(mygostyle.Fill), mygostyle.NoShrink(false)))
+								mygostyle.When(stacked, tokens.FillWidth, mygostyle.NoShrink(false)))
 							status.Children(func() {
 								progressView(func() download.Progress { return progress.Get().Progress })
 							})
@@ -202,7 +202,7 @@ func (s *State) stagedMediaCard(bvid, title, cover, author, length string) {
 						s.queueStreamControls(bvid)
 						ui.Spacer()
 						actions := ui.Row().Key("buttons").Style(mygostyle.Gap(4))
-						actions.Style(mygostyle.When(stacked, mygostyle.Width(mygostyle.Fill), mygostyle.Justify(mygostyle.End)))
+						actions.Style(mygostyle.When(stacked, tokens.FillWidth, mygostyle.Justify(mygostyle.End)))
 						actions.Children(func() {
 							if s.downloadBackend != nil {
 								components.CompactDownloadButton("封面", components.ButtonOptions{Label: "保存封面", Variant: components.ButtonGhost, Disabled: !ready || task.Cover == "" || s.queue.downloading || s.batchesRunning() || extrasBusy}).OnClick(func() { s.startQueueExtra(bvid, "cover") })
@@ -236,10 +236,10 @@ func (s *State) parsedGroupPanel(group *parsedVideoGroup) {
 		return fmt.Sprintf("%s · %s · %d 个视频 · 已选 %d", group.Kind, group.Title, len(group.Items), count())
 	}
 	components.Disclosure(title, group.Open, func() {
-		ui.Column().Key("items").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(4)).Children(func() {
+		ui.Column().Key("items").Style(tokens.FillWidth, mygostyle.Gap(4)).Children(func() {
 			for _, item := range group.Items {
 				picked := group.selected(item.Key)
-				row := ui.ButtonBase().Key(item.Key).Label("选择待添加："+item.Title).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MinWidth(0), mygostyle.MinHeight(tokens.InputHeight), mygostyle.Padding(6, tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Radius(tokens.RadiusControl),
+				row := ui.ButtonBase().Key(item.Key).Label("选择待添加："+item.Title).Style(tokens.FullWidth, mygostyle.MinHeight(tokens.InputHeight), mygostyle.Padding(6, tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall), mygostyle.Radius(tokens.RadiusControl),
 					mygostyle.TextColor(mygostyle.Palette.Text),
 					mygostyle.When(picked, mygostyle.Background(mygostyle.Palette.Selection), mygostyle.TextColor(mygostyle.Palette.Accent)),
 					mygostyle.Hover(mygostyle.Background(mygostyle.Palette.SurfaceHover))).FocusRing(true)
@@ -258,7 +258,7 @@ func (s *State) parsedGroupPanel(group *parsedVideoGroup) {
 				}).OnClick(func() { picked.Update(func(v bool) bool { return !v }) })
 			}
 		})
-		ui.Row().Key("group-actions").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Wrap(true), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+		ui.Row().Key("group-actions").Style(tokens.FillWidth, mygostyle.Wrap(true), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 			button("添加当前视频", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() {
 				s.stageManual(group.Current)
 				s.setParsedGroup(nil)
