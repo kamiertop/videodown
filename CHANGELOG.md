@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v1.0.0-beta.2
+
+## Refactor
+
+- 将mygo升级至1.0
+
 ## v1.0.0-beta.1
 
 ### Fixed
