@@ -2,9 +2,14 @@
 
 ## v1.0.0-beta.2
 
-## Refactor
+### Fixed
+
+- 修复 B 站、抖音、YouTube 页面的侧栏被压成一行、内容区空白、视频卡片宽度为 0 的问题
+
+### Refactor
 
 - 将mygo升级至1.0
+- 整理尺寸样式包（`FullWidth`、`FlexFill` 等），视图统一引用，不再手写 `Width(Fill)` / `MinWidth(0)`
 
 ## v1.0.0-beta.1
 
