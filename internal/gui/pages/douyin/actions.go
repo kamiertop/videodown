@@ -112,7 +112,7 @@ func (s *State) loadHistory(more bool) {
 					seen[v.AwemeID] = true
 				}
 			}
-			s.history.Data.Total, s.history.Data.HasMore = page.Total, page.HasMore && len(page.Items) > 0
+			s.history.Data.Total, s.history.Data.HasMore = page.Total, page.HasMore && len(s.history.Data.Items) > offset
 		})
 
 		return

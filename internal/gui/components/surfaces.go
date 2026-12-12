@@ -37,3 +37,15 @@ func PlatformRailHeading(label string) {
 	ui.Text(label).Style(tokens.FillWidth, s.TextAlign(s.Center),
 		s.FontSize(tokens.Font(tokens.FontCompact)), s.TextColor(s.Palette.TextMuted))
 }
+
+// AutoPageFooter requests the next page once its placeholder approaches the viewport.
+// Mount only while another page is available and no request is in flight.
+func AutoPageFooter(load func()) {
+	footer := ui.Text("加载更多…").Style(tokens.MutedMeta())
+	near := footer.InView(ui.InViewOptions{Margin: s.Pad(tokens.DynamicAutoLoadThreshold)})
+	ui.Watch(near.Get, func(visible, _ bool) {
+		if visible {
+			load()
+		}
+	})
+}

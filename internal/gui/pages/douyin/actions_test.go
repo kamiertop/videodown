@@ -2,6 +2,7 @@ package douyin
 
 import (
 	"errors"
+	"strconv"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -106,5 +107,45 @@ func TestHistoryOpenFailureInlineFallback(t *testing.T) {
 	test.Frame()
 	if !test.HasText("打开失败：文件不存在") {
 		t.Fatal("inline fallback message missing")
+	}
+}
+
+func TestHistoryAutoPage(t *testing.T) {
+	s := NewState()
+	s.backend = &download.Service{}
+	s.history.Loaded = true
+	s.history.Data.HasMore = true
+	for i := range 20 {
+		id := strconv.Itoa(i)
+		s.history.Data.Items = append(s.history.Data.Items, download.HistoryItem{AwemeID: id, Title: id})
+	}
+	var requests int
+	var finish func(error)
+	s.runtime.Run = func(_ func() error, done func(error)) {
+		requests++
+		finish = done
+	}
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
+		s.Form("/douyin/history", func(string) {}, func() {})
+	}, 1200, 720)
+	t.Cleanup(test.Close)
+	test.Frame()
+	scroll := s.scroll("history")
+	if requests != 0 || scroll.MaxY() <= 0 {
+		t.Fatal("expected scrollable history without requests")
+	}
+	scroll.ScrollTo(0, scroll.MaxY())
+	test.Frame()
+	test.Frame()
+	if requests != 1 || !s.historyMore.Loading {
+		t.Fatalf("expected one request, got %d", requests)
+	}
+	finish(errors.New("分页失败"))
+	s.refreshResources()
+	test.Frame()
+	test.Frame()
+	if requests != 1 || !test.HasText("分页失败") {
+		t.Fatal("failed page should wait for retry")
 	}
 }
