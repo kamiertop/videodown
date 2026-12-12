@@ -53,7 +53,7 @@ func TestParallelRangesWriteInOrderAndReportMonotonicProgress(t *testing.T) {
 	}
 	defer file.Close()
 	base, _ := url.Parse("https://fixture.googlevideo.com/media")
-	total := 4 * streamChunkSize
+	total := 5*streamChunkSize + 17
 	var last int64
 	if err := downloadRanges(ctx, client, base, "fixture", file, total, func(done, size int64) {
 		if done < last || done > total || size != total {
@@ -106,5 +106,39 @@ func TestRangeRetryDoesNotDoubleCountOrCorruptFile(t *testing.T) {
 	data, _ := os.ReadFile(file.Name())
 	if string(data) != "abcd" || requests != 2 || done != 4 {
 		t.Fatalf("bad retry: %q requests=%d progress=%d", data, requests, done)
+	}
+}
+
+func TestRangeChecksPositionBeforeWriting(t *testing.T) {
+	for _, header := range []string{"bytes 4-7/8", "bytes 0-3/8"} {
+		t.Run(header, func(t *testing.T) {
+			client := netclient.New("", 0, transportFunc(func(*http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode:    http.StatusPartialContent,
+					Header:        http.Header{"Content-Range": {header}},
+					ContentLength: 4,
+					Body:          io.NopCloser(bytes.NewBufferString("abcd")),
+				}, nil
+			}))
+			file, err := os.CreateTemp(t.TempDir(), "part")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			base, _ := url.Parse("https://fixture.googlevideo.com/media")
+			var done int64
+			err = downloadRanges(t.Context(), client, base, "fixture", file, 4, func(n, _ int64) { done = n })
+			info, statErr := file.Stat()
+			if statErr != nil {
+				t.Fatal(statErr)
+			}
+			if header == "bytes 4-7/8" {
+				if err == nil || done != 0 || info.Size() != 0 {
+					t.Fatalf("wrong range: err=%v progress=%d size=%d", err, done, info.Size())
+				}
+			} else if err != nil || done != 4 || info.Size() != 4 {
+				t.Fatalf("valid range: err=%v progress=%d size=%d", err, done, info.Size())
+			}
+		})
 	}
 }
