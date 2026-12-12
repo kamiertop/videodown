@@ -149,3 +149,38 @@ func TestHistoryAutoPage(t *testing.T) {
 		t.Fatal("failed page should wait for retry")
 	}
 }
+
+func TestHistoryReusesCardsAcrossRefreshes(t *testing.T) {
+	s := NewState()
+	for i := range 50 {
+		id := strconv.Itoa(i)
+		s.history.Data.Items = append(s.history.Data.Items, download.HistoryItem{AwemeID: id, Title: "video-" + id})
+	}
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
+		s.Form("/douyin/history", func(string) {}, func() {})
+	}, 1200, 720)
+	t.Cleanup(test.Close)
+	test.Frame()
+	before := test.Stats().Made
+	for range 3 {
+		s.refreshResources()
+		test.Frame()
+	}
+	if made := test.Stats().Made - before; made != 0 {
+		t.Fatalf("unrelated updates rebuilt %d nodes", made)
+	}
+	s.history.Data.Items = append(s.history.Data.Items, download.HistoryItem{AwemeID: "50", Title: "new video"})
+	s.refreshResources()
+	test.Frame()
+	if made := test.Stats().Made - before; made >= 100 || !test.HasText("new video") {
+		t.Fatalf("appending a history card made %d nodes, new card visible: %v", made, test.HasText("new video"))
+	}
+	s.history.Data.Items[0].Title = "updated"
+	s.history.Data.Items = s.history.Data.Items[:1]
+	s.refreshResources()
+	test.Frame()
+	if !test.HasText("updated") || test.HasText("new video") || test.HasText("video-0") {
+		t.Fatal("history did not reconcile changed and removed records")
+	}
+}

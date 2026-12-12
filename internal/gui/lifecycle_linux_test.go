@@ -22,88 +22,7 @@ import (
 // subprocesses because MyGo owns the main OS thread and application loop.
 func TestMain(m *testing.M) {
 	if action := os.Getenv("VIDEODOWN_GUI_LIFECYCLE_CHILD"); action != "" {
-		store, err := storage.OpenMemory()
-		if err != nil {
-			panic(err)
-		}
-		if action != "first-close" && action != "tray-quit" {
-			if err := store.SetCloseToTray(false); err != nil {
-				panic(err)
-			}
-		}
-		s := NewShellWithOptions(Options{
-			Preferences: store,
-			ActiveDownloads: func() int {
-				switch action {
-				case "first-close", "tray-quit", "signal":
-					return 2
-				default:
-					return 0
-				}
-			},
-		})
-		mygo.App.WhenReady(func() {
-			s.OpenWindow()
-			time.AfterFunc(500*time.Millisecond, func() {
-				mygo.RunOnMain(func() {
-					switch action {
-					case "quit":
-						mygo.App.Quit()
-					case "close":
-						s.win.Close() // Use a saved exit preference, as the title bar does.
-					case "first-close":
-						s.win.Close()
-						if !s.closing.Open || s.closing.Prompt != closing.Choose || s.closing.Active != 2 {
-							panic("first close with downloads must show the close choice")
-						}
-						s.closing.Remember = true
-						s.chooseClose(false)
-					case "tray-quit":
-						s.requestQuit()
-						if !s.closing.Open || s.closing.Prompt != closing.ConfirmTasks || s.closing.Active != 2 {
-							panic("tray quit with downloads must show download confirmation")
-						}
-						s.chooseClose(false)
-					case "signal":
-						s.settingsBusy = true
-						if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-							panic(err)
-						}
-					case "hide":
-						if s.tray == nil {
-							fmt.Fprintln(os.Stderr, "tray unavailable")
-							os.Exit(1)
-						}
-						s.closing.CloseToTray = true
-						s.win.Close()
-						if s.win.IsDestroyed() || s.win.IsVisible() {
-							fmt.Fprintln(os.Stderr, "close-to-tray did not hide the live window")
-							os.Exit(1)
-						}
-						mygo.App.Quit() // Explicit Quit must still exit after hiding.
-					default:
-						fmt.Fprintln(os.Stderr, "unknown lifecycle action", action)
-						os.Exit(1)
-					}
-				})
-			})
-		})
-		if err := mygo.App.Run(); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		s.Wait()
-		if action == "first-close" || action == "tray-quit" {
-			enabled, configured, err := store.CloseToTray()
-			wantExitPreference := action == "first-close"
-			if err != nil || configured != wantExitPreference || enabled == wantExitPreference {
-				panic(fmt.Sprintf("unexpected close preference: enabled=%v configured=%v err=%v", enabled, configured, err))
-			}
-		}
-		if err := store.Close(); err != nil {
-			panic(err)
-		}
-		fmt.Fprintln(os.Stdout, "native event loop returned")
+		runLifecycleChild(action)
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
@@ -134,5 +53,92 @@ func TestNativeQuit(t *testing.T) {
 				t.Fatalf("event loop did not finish: %s", output)
 			}
 		})
+	}
+}
+
+func runLifecycleChild(action string) {
+	store, err := storage.OpenMemory()
+	if err != nil {
+		panic(err)
+	}
+	if action != "first-close" && action != "tray-quit" {
+		if err := store.SetCloseToTray(false); err != nil {
+			panic(err)
+		}
+	}
+	s := NewShellWithOptions(Options{
+		Preferences: store,
+		ActiveDownloads: func() int {
+			switch action {
+			case "first-close", "tray-quit", "signal":
+				return 2
+			default:
+				return 0
+			}
+		},
+	})
+	mygo.App.WhenReady(func() {
+		s.OpenWindow()
+		time.AfterFunc(500*time.Millisecond, func() {
+			mygo.RunOnMain(func() {
+				switch action {
+				case "quit":
+					mygo.App.Quit()
+				case "close":
+					s.win.Close() // Use a saved exit preference, as the title bar does.
+				case "first-close":
+					s.win.Close()
+					if !s.closing.Open || s.closing.Prompt != closing.Choose || s.closing.Active != 2 {
+						panic("first close with downloads must show the close choice")
+					}
+					s.closing.Remember = true
+					s.chooseClose(false)
+				case "tray-quit":
+					s.requestQuit()
+					if !s.closing.Open || s.closing.Prompt != closing.ConfirmTasks || s.closing.Active != 2 {
+						panic("tray quit with downloads must show download confirmation")
+					}
+					s.chooseClose(false)
+				case "signal":
+					s.settingsBusy = true
+					if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+						panic(err)
+					}
+				case "hide":
+					if s.tray == nil {
+						fmt.Fprintln(os.Stderr, "tray unavailable")
+						os.Exit(1)
+					}
+					s.closing.CloseToTray = true
+					s.win.Close()
+					if s.win.IsDestroyed() || s.win.IsVisible() {
+						fmt.Fprintln(os.Stderr, "close-to-tray did not hide the live window")
+						os.Exit(1)
+					}
+					mygo.App.Quit() // Explicit Quit must still exit after hiding.
+				default:
+					fmt.Fprintln(os.Stderr, "unknown lifecycle action", action)
+					os.Exit(1)
+				}
+			})
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	s.Wait()
+	if action == "first-close" || action == "tray-quit" {
+		enabled, configured, err := store.CloseToTray()
+		wantExitPreference := action == "first-close"
+		if err != nil || configured != wantExitPreference || enabled == wantExitPreference {
+			panic(fmt.Sprintf("unexpected close preference: enabled=%v configured=%v err=%v", enabled, configured, err))
+		}
+	}
+	if err := store.Close(); err != nil {
+		panic(err)
+	}
+	if _, err := fmt.Fprintln(os.Stdout, "native event loop returned"); err != nil {
+		panic(err)
 	}
 }

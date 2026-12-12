@@ -68,3 +68,32 @@ func TestFollowCardOpensAuthorDetail(t *testing.T) {
 		t.Fatal("author detail page missing after profile load")
 	}
 }
+
+func TestArchivePaginationIgnoresSupersededResults(t *testing.T) {
+	s := NewState()
+	var pending []func()
+	s.Configure(&biliapi.BiliBili{}, guiruntime.Runtime{Run: func(work func() error, done func(error)) {
+		pending = append(pending, func() { done(work()) })
+	}})
+	r := &s.author.seasonVideos
+	request := func(page int, id string) {
+		loadArchivePage(s, r, &s.author.seasonPage, page, page > 1, func() (model.SeasonsArchivesData, error) {
+			return model.SeasonsArchivesData{Archives: []model.SeasonsArchivesItem{{Bvid: id}}}, nil
+		}, func(data *model.SeasonsArchivesData) *[]model.SeasonsArchivesItem { return &data.Archives })
+	}
+	request(1, "old")
+	pending[0]()
+	request(2, "stale")
+	request(1, "new")
+	if r.Loaded || len(r.Data.Archives) != 0 || s.author.seasonPage != 0 {
+		t.Fatal("switching archives kept old rows")
+	}
+	pending[2]()
+	pending[1]()
+	request(2, "next")
+	pending[3]()
+	rows := r.Data.Archives
+	if len(rows) != 2 || rows[0].Bvid != "new" || rows[1].Bvid != "next" || s.author.seasonPage != 2 {
+		t.Fatalf("unexpected archive page %d: %+v", s.author.seasonPage, rows)
+	}
+}

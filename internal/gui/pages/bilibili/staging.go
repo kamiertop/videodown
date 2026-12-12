@@ -133,15 +133,15 @@ func (s *State) authorSourceName() string {
 	return ""
 }
 
-func (s *State) currentVideoCount() int {
-	if s.library.tab == "collection" {
+func (s libraryView) currentVideoCount() int {
+	if s.tab == "collection" {
 		return len(s.library.collectionDetail.Data.Medias)
 	}
 
 	return len(s.library.folderDetail.Data.Medias)
 }
 
-func (s *State) selectedCount() int {
+func (s libraryView) selectedCount() int {
 	count := 0
 	// Read in a view, as the library toolbar does: makes the cards' signals.
 	for _, key := range s.libraryVideoKeys() {

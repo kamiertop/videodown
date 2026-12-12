@@ -11,13 +11,14 @@ type Map[K comparable, V any] struct {
 
 // Load returns the value for key, or the zero value if key is absent.
 func (m *Map[K, V]) Load(key K) (V, bool) {
-	entry, ok := m.entries.Load(key)
+	entry, _ := m.entries.Load(key)
+	value, ok := entry.(*V)
 	if !ok {
 		var zero V
 		return zero, false
 	}
 
-	return *entry.(*V), true
+	return *value, true
 }
 
 // Store sets the value for key.
@@ -35,10 +36,11 @@ func (m *Map[K, V]) Delete(key K) {
 // Under contention next can run more than once, so it must have no side effects.
 func (m *Map[K, V]) Update(key K, next func(current V, loaded bool) (V, bool)) (V, bool) {
 	for {
-		entry, loaded := m.entries.Load(key)
+		raw, _ := m.entries.Load(key)
+		entry, loaded := raw.(*V)
 		var current V
 		if loaded {
-			current = *entry.(*V)
+			current = *entry
 		}
 		value, replace := next(current, loaded)
 		if !replace {

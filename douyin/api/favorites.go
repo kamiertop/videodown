@@ -14,7 +14,7 @@ import (
 func (d *Douyin) CollectList(cursor int) (model.CollectListResponse, error) {
 	var resp model.CollectListResponse
 
-	queryParams, err := d.publicQueryParams()
+	queryParams, uifid, err := d.publicQueryParams()
 	if err != nil {
 		return resp, fmt.Errorf("获取公共查询参数失败: %w", err)
 	}
@@ -23,7 +23,7 @@ func (d *Douyin) CollectList(cursor int) (model.CollectListResponse, error) {
 	if err != nil {
 		return resp, fmt.Errorf("获取公共请求头失败: %w", err)
 	}
-	publicHeaders["Uifid"] = queryParams["uifid"].(string)
+	publicHeaders["Uifid"] = uifid
 
 	queryParams["cursor"] = strconv.Itoa(cursor)
 	queryParams["count"] = "10"
@@ -37,7 +37,7 @@ func (d *Douyin) CollectList(cursor int) (model.CollectListResponse, error) {
 
 	signed, err := websign.XSecSdkWebSignature(
 		"https://www.douyin.com/aweme/v1/web/collects/list/?"+params.Encode(),
-		queryParams["uifid"].(string),
+		uifid,
 	)
 	if err != nil {
 		return resp, fmt.Errorf("生成 SecSDK 签名失败: %w", err)
@@ -60,7 +60,7 @@ func (d *Douyin) CollectList(cursor int) (model.CollectListResponse, error) {
 func (d *Douyin) FavoriteVideo(count, cursor uint) (model.FavoriteVideoResponse, error) {
 	var resp model.FavoriteVideoResponse
 
-	queryParams, err := d.publicQueryParams()
+	queryParams, uifid, err := d.publicQueryParams()
 	if err != nil {
 		return resp, fmt.Errorf("获取公共查询参数失败: %w", err)
 	}
@@ -71,7 +71,7 @@ func (d *Douyin) FavoriteVideo(count, cursor uint) (model.FavoriteVideoResponse,
 	}
 
 	publicHeaders["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
-	publicHeaders["Uifid"] = queryParams["uifid"].(string)
+	publicHeaders["Uifid"] = uifid
 	queryParams["publish_video_strategy_type"] = "2"
 
 	params := url.Values{}
@@ -83,7 +83,7 @@ func (d *Douyin) FavoriteVideo(count, cursor uint) (model.FavoriteVideoResponse,
 
 	signed, err := websign.XSecSdkWebSignature(
 		"https://www-hj.douyin.com/aweme/v1/web/aweme/listcollection/?"+params.Encode(),
-		queryParams["uifid"].(string),
+		uifid,
 	)
 	if err != nil {
 		return resp, fmt.Errorf("生成 SecSDK 签名失败: %w", err)
@@ -113,7 +113,7 @@ func (d *Douyin) FavoritesVideoList(collectIDStr string, cursor, count int) (mod
 	if collectIDStr == "" {
 		return resp, errors.New("收藏夹ID为空")
 	}
-	params, err := d.publicQueryParams()
+	params, uifid, err := d.publicQueryParams()
 	if err != nil {
 		d.logger.Errorf("request public query params failed: %v", err)
 		return resp, fmt.Errorf("获取公共查询参数失败: %w", err)
@@ -123,7 +123,7 @@ func (d *Douyin) FavoritesVideoList(collectIDStr string, cursor, count int) (mod
 		d.logger.Errorf("request public header failed: %v", err)
 		return resp, fmt.Errorf("获取公共请求头失败: %w", err)
 	}
-	headers["Uifid"] = params["uifid"].(string)
+	headers["Uifid"] = uifid
 	params["collects_id"] = collectIDStr
 	params["cursor"] = cursor
 	params["count"] = count
@@ -137,7 +137,7 @@ func (d *Douyin) FavoritesVideoList(collectIDStr string, cursor, count int) (mod
 
 	signed, err := websign.XSecSdkWebSignature(
 		"https://www-hj.douyin.com/aweme/v1/web/collects/video/list/?"+query.Encode(),
-		params["uifid"].(string),
+		uifid,
 	)
 	if err != nil {
 		return resp, fmt.Errorf("生成 SecSDK 签名失败: %w", err)

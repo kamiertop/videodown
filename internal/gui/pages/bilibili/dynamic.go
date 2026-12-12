@@ -95,7 +95,11 @@ func (s *State) dynamicSelection(bvid string) *ui.Signal[bool] {
 }
 
 // clearDynamicSelection unpicks every row; the toolbar follows the signals.
-func (s *State) clearDynamicSelection() { s.dynamic.picked = resetSelection(s.dynamic.picked) }
+func (s *State) clearDynamicSelection() {
+	for _, picked := range s.dynamic.picked {
+		picked.Set(false)
+	}
+}
 
 func (s *State) stageSelectedDynamics(navigate func(string)) {
 	if s.dynamicSelectedCount() == 0 {
@@ -106,17 +110,15 @@ func (s *State) stageSelectedDynamics(navigate func(string)) {
 			s.stageDynamic(item)
 		}
 	}
-	s.dynamic.picked = resetSelection(s.dynamic.picked)
+	s.clearDynamicSelection()
 	navigate("/bilibili/download")
 }
 
 // Schedule one page after a scroll approaches the end. A short first page
 // fills automatically too; the limit keeps empty feeds from polling forever.
 func (s *State) maybeAutoLoadDynamics() {
-	offset := s.dynamic.offset
 	maybeAutoLoadFeed(s, &s.dynamic.feed, "dynamic-videos", "dynamic",
-		func() bool { return offset != "" },
-		func() bool { return s.dynamic.offset == offset },
+		func() string { return s.dynamic.offset }, func() bool { return s.dynamic.offset != "" },
 		func() { s.loadDynamics(true) },
 	)
 }
@@ -168,75 +170,94 @@ func (s *State) dynamicToolbar(navigate func(string)) {
 
 func (s *State) dynamicVideos(navigate func(string)) {
 	c := ui.Current()
-	ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
-		items := s.dynamic.items.Data.Items
-		panel("动态视频列表", func() {
-			if s.dynamic.items.Loading && !s.dynamic.items.Loaded {
-				empty("正在加载关注动态", "loader-circle")
-				return
-			}
-			if s.dynamic.items.Error != "" {
-				ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceLarge)).Children(func() {
-					s.errorRow(s.dynamic.items.Error, func() { s.loadDynamics(false) })
-				})
-				return
-			}
-			if len(items) == 0 {
-				s.maybeAutoLoadDynamics()
-				if s.dynamic.more.Error != "" {
-					empty("加载关注视频动态失败", "circle-alert")
-				} else if s.dynamic.hasMore || s.dynamic.more.Loading {
-					empty("正在查找关注视频动态", "loader-circle")
-				} else {
-					empty("暂无关注视频动态", "play")
-				}
-				if s.dynamic.more.Error != "" {
-					ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceMedium)).Children(func() {
-						s.errorRow(s.dynamic.more.Error, func() { s.loadDynamics(true) })
-					})
-				} else if s.dynamic.hasMore && (s.runtime.After == nil || s.dynamic.autoFill >= tokens.DynamicAutoFillLimit) {
-					ui.Row().Style(tokens.FillWidth, mygostyle.Justify(mygostyle.Center), mygostyle.Padding(tokens.SpaceMedium)).Children(func() {
-						button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).
-							OnClick(func() { s.dynamic.autoFill = 0; s.loadDynamics(true) })
-					})
-				}
-
-				return
-			}
+	panel("动态视频列表", func() {
+		s.maybeAutoLoadDynamics()
+		ui.Show(func() bool {
+			s.resourceRevision.Get()
+			return len(s.dynamic.items.Data.Items) > 0 && s.dynamic.items.Error == "" && !s.dynamic.items.Loading
+		}, func() {
 			ui.Column().Style(tokens.FillWidth, tokens.FlexFillY).Children(func() {
 				s.dynamicColumns()
 				components.ScrollArea(s.scroll("dynamic-videos"), components.ScrollAreaOptions{}, func() {
 					ui.Column().Style(tokens.FillWidth, mygostyle.Padding(0, tokens.ScrollbarGutter, 0, 0)).Children(func() {
-						for _, item := range items {
-							s.dynamicRow(item, navigate)
-						}
+						feedRows(s,
+							func() []model.DynamicArchiveItem { return s.dynamic.items.Data.Items },
+							func(item model.DynamicArchiveItem) string { return item.Bvid },
+							func(item model.DynamicArchiveItem) { s.dynamicRow(item, navigate) },
+						)
 					})
 				}).Key("dynamic-scroll").Style(tokens.FlexFillY)
-				s.maybeAutoLoadDynamics()
-				shortListFallback := s.dynamic.hasMore && (s.runtime.After == nil ||
-					s.dynamic.autoFill >= tokens.DynamicAutoFillLimit && ui.Untrack(s.scroll("dynamic-videos").MaxY) <= 0)
-				if shortListFallback || s.dynamic.more.Loading || s.dynamic.more.Error != "" {
-					ui.Column().Key("dynamic-more").Label("动态加载状态").Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall, tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceSmall), mygostyle.BorderColor(mygostyle.Palette.
-						Border), mygostyle.Align(mygostyle.Center), mygostyle.BorderWidth(tokens.BorderWidth, 0, 0, 0)).Children(func() {
-						if s.dynamic.more.Error != "" {
-							s.errorRow(s.dynamic.more.Error, func() { s.loadDynamics(true) })
-						}
-						if s.dynamic.more.Loading {
-							caption("正在加载更多")
-						} else if shortListFallback && s.dynamic.more.Error == "" {
-							button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).
-								Style(mygostyle.Height(32)).OnClick(func() {
-								s.dynamic.autoFill = 0
-								s.loadDynamics(true)
-							})
-						}
-					})
-				}
+
+				ui.DynamicOn(func() feedFooter { return s.dynamic.footer(s, "dynamic-videos") }, func(status feedFooter) {
+					if status.fallback || status.loading || status.failure != "" {
+						ui.Column().Key("dynamic-more").Label("动态加载状态").Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall, tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceSmall), mygostyle.BorderColor(mygostyle.Palette.
+							Border), mygostyle.Align(mygostyle.Center), mygostyle.BorderWidth(tokens.BorderWidth, 0, 0, 0)).Children(func() {
+							if status.failure != "" {
+								s.errorRow(status.failure, func() { s.loadDynamics(true) })
+							}
+							if status.loading {
+								caption("正在加载更多")
+							} else if status.fallback && status.failure == "" {
+								button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).
+									Style(mygostyle.Height(32)).OnClick(func() {
+									s.dynamic.autoFill = 0
+									s.loadDynamics(true)
+								})
+							}
+						})
+					}
+				})
 			})
-		}).Style(mygostyle.Height(func() mygostyle.Length {
-			return mygostyle.Px(max(360, c.Size().Get().Height-tokens.TitlebarHeight-2*tokens.PagePadding-tokens.LibraryHeaderHeight-tokens.SpaceMedium-2*tokens.BorderWidth))
-		}))
-	})
+		}, func() {
+			ui.DynamicOn(func() dynamicPlaceholder {
+				s.resourceRevision.Get()
+				return dynamicPlaceholder{
+					loading:     s.dynamic.items.Loading && !s.dynamic.items.Loaded,
+					failure:     s.dynamic.items.Error,
+					moreFailure: s.dynamic.more.Error,
+					searching:   s.dynamic.hasMore || s.dynamic.more.Loading,
+					fallback:    s.dynamic.hasMore && (s.runtime.After == nil || s.dynamic.autoFill >= tokens.DynamicAutoFillLimit),
+				}
+			}, s.dynamicPlaceholder)
+		})
+	}).Style(mygostyle.Height(func() mygostyle.Length {
+		return mygostyle.Px(max(360, c.Size().Get().Height-tokens.TitlebarHeight-2*tokens.PagePadding-tokens.LibraryHeaderHeight-tokens.SpaceMedium-2*tokens.BorderWidth))
+	}))
+}
+
+type dynamicPlaceholder struct {
+	loading, searching, fallback bool
+	failure, moreFailure         string
+}
+
+func (s *State) dynamicPlaceholder(status dynamicPlaceholder) {
+	if status.loading {
+		empty("正在加载关注动态", "loader-circle")
+		return
+	}
+	if status.failure != "" {
+		ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceLarge)).Children(func() {
+			s.errorRow(status.failure, func() { s.loadDynamics(false) })
+		})
+		return
+	}
+	if status.moreFailure != "" {
+		empty("加载关注视频动态失败", "circle-alert")
+	} else if status.searching {
+		empty("正在查找关注视频动态", "loader-circle")
+	} else {
+		empty("暂无关注视频动态", "play")
+	}
+	if status.moreFailure != "" {
+		ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceMedium)).Children(func() {
+			s.errorRow(status.moreFailure, func() { s.loadDynamics(true) })
+		})
+	} else if status.fallback {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Justify(mygostyle.Center), mygostyle.Padding(tokens.SpaceMedium)).Children(func() {
+			button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).
+				OnClick(func() { s.dynamic.autoFill = 0; s.loadDynamics(true) })
+		})
+	}
 }
 
 func (s *State) dynamicColumns() {

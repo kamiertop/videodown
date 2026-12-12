@@ -1,9 +1,6 @@
 package gui
 
 import (
-	"image/png"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -123,15 +120,7 @@ func TestFilenameOrderWrappedRowEnd(t *testing.T) {
 	tt.MoveTo(ui.Point{X: source.X + 20, Y: source.Y + 10})
 	tt.MoveTo(ui.Point{X: x, Y: y})
 	// Keep a snapshot of the insertion marker before dropping.
-	file, err := os.Create(filepath.Join(os.TempDir(), "filename-order-drag.png"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = png.Encode(file, tt.Image())
-	file.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
+	saveScreenshot(t, "filename-order-drag.png", tt.Image())
 	tt.Release(ui.Point{X: x, Y: y})
 	tt.Advance(300 * time.Millisecond)
 	expected := append([]string(nil), tokens[:end+1]...)

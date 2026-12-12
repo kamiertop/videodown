@@ -12,7 +12,7 @@ import (
 func (d *Douyin) Collection(count, cursor int) (model.CollectionResponse, error) {
 	var resp model.CollectionResponse
 
-	queryParams, err := d.publicQueryParams()
+	queryParams, uifid, err := d.publicQueryParams()
 	if err != nil {
 		return resp, fmt.Errorf("获取公共查询参数失败: %w", err)
 	}
@@ -21,7 +21,7 @@ func (d *Douyin) Collection(count, cursor int) (model.CollectionResponse, error)
 	if err != nil {
 		return resp, fmt.Errorf("获取公共请求头失败: %w", err)
 	}
-	publicHeaders["Uifid"] = queryParams["uifid"].(string)
+	publicHeaders["Uifid"] = uifid
 	queryParams["count"] = count
 	queryParams["cursor"] = cursor
 
@@ -34,7 +34,7 @@ func (d *Douyin) Collection(count, cursor int) (model.CollectionResponse, error)
 
 	signed, err := websign.XSecSdkWebSignature(
 		"https://www-hj.douyin.com/aweme/v1/web/mix/listcollection/?"+params.Encode(),
-		queryParams["uifid"].(string),
+		uifid,
 	)
 	if err != nil {
 		return resp, fmt.Errorf("生成 SecSDK 签名失败: %w", err)
@@ -56,7 +56,7 @@ func (d *Douyin) Collection(count, cursor int) (model.CollectionResponse, error)
 func (d *Douyin) CollectionList(secUserID, seriesID string, cursor, count int) (model.CollectionListResponse, error) {
 	var resp model.CollectionListResponse
 
-	queryParams, err := d.publicQueryParams()
+	queryParams, uifid, err := d.publicQueryParams()
 	if err != nil {
 		return resp, fmt.Errorf("获取公共查询参数失败: %w", err)
 	}
@@ -78,7 +78,7 @@ func (d *Douyin) CollectionList(secUserID, seriesID string, cursor, count int) (
 
 	signed, err := websign.XSecSdkWebSignature(
 		"https://www.douyin.com/aweme/v1/web/series/aweme/?"+params.Encode(),
-		queryParams["uifid"].(string),
+		uifid,
 	)
 	if err != nil {
 		return resp, fmt.Errorf("生成 SecSDK 签名失败: %w", err)
@@ -87,7 +87,7 @@ func (d *Douyin) CollectionList(secUserID, seriesID string, cursor, count int) (
 		"Pragma":        "no-cache",
 		Priority:        "u=1, i",
 		Referer:         fmt.Sprintf("https://www.douyin.com/user/%s?from_tab_name=main&showSubTab=compilation", secUserID),
-		"Uifid":         queryParams["uifid"].(string),
+		"Uifid":         uifid,
 		"User-Agent":    userAgent(),
 		SecChFetchSite:  "same-origin",
 		SecChFetchMode:  "cors",

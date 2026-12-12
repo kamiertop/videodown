@@ -290,16 +290,13 @@ func (s *Service) DeleteHistoryRecord(item History) error {
 	return s.store.DeleteHistoryByPath("youtube:downloaded:"+item.ID+":", item.Path)
 }
 
-func (s *Service) Download(ctx context.Context, video Video, formatID int, notify func(Progress)) (_ string, err error) {
-	// 与 B 站/抖音一致：任务执行期间计数，供关闭程序前判断是否有任务未完成。
-	s.active.Add(1)
-	defer s.active.Add(-1)
+func progressReporter(notify func(Progress)) func(Progress) {
 	var progressMu sync.Mutex
 	var phase string
 	var sampleAt time.Time
 	var sampleBytes int64
 	var speed float64
-	emit := func(p Progress) {
+	return func(p Progress) {
 		progressMu.Lock()
 		defer progressMu.Unlock()
 		now := time.Now()
@@ -319,6 +316,28 @@ func (s *Service) Download(ctx context.Context, video Video, formatID int, notif
 			notify(p)
 		}
 	}
+}
+
+func (s *Service) downloadedPath(key string) string {
+	raw, err := s.store.History(key)
+	if err != nil {
+		return ""
+	}
+	var old History
+	if json.Unmarshal([]byte(raw), &old) != nil {
+		return ""
+	}
+	if stat, err := os.Stat(old.Path); err == nil && !stat.IsDir() {
+		return old.Path
+	}
+	return ""
+}
+
+func (s *Service) Download(ctx context.Context, video Video, formatID int, notify func(Progress)) (_ string, err error) {
+	// 与 B 站/抖音一致：任务执行期间计数，供关闭程序前判断是否有任务未完成。
+	s.active.Add(1)
+	defer s.active.Add(-1)
+	emit := progressReporter(notify)
 	cfg := s.store.Config()
 	if formatID <= 0 {
 		formats := video.Formats
@@ -342,14 +361,9 @@ func (s *Service) Download(ctx context.Context, video Video, formatID int, notif
 	}
 	key := "youtube:downloaded:" + video.ID + fmt.Sprintf(":%d", formatID)
 	if cfg.Download.SkipDownloaded {
-		if raw, e := s.store.History(key); e == nil {
-			var old History
-			if json.Unmarshal([]byte(raw), &old) == nil {
-				if stat, e := os.Stat(old.Path); e == nil && !stat.IsDir() {
-					emit(Progress{Phase: "已跳过", Percent: 100})
-					return old.Path, nil
-				}
-			}
+		if path := s.downloadedPath(key); path != "" {
+			emit(Progress{Phase: "已跳过", Percent: 100})
+			return path, nil
 		}
 	}
 	emit(Progress{Phase: "正在获取下载地址"})

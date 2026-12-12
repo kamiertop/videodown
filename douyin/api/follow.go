@@ -14,7 +14,7 @@ import (
 func (d *Douyin) FollowList(offset int) (model.FollowResponse, error) {
 	var resp model.FollowResponse
 
-	queryParams, err := d.publicQueryParams()
+	queryParams, _, err := d.publicQueryParams()
 	if err != nil {
 		return resp, fmt.Errorf("获取公共查询参数失败: %w", err)
 	}
@@ -70,7 +70,7 @@ func (d *Douyin) SearchFollow(keyword string) ([]model.SearchFollowResponse, err
 		} `json:"data"`
 	}
 	followList := make([]model.SearchFollowResponse, 0)
-	queryParams, err := d.publicQueryParams()
+	queryParams, uifid, err := d.publicQueryParams()
 	if err != nil {
 		return followList, fmt.Errorf("获取公共查询参数失败: %w", err)
 	}
@@ -80,7 +80,7 @@ func (d *Douyin) SearchFollow(keyword string) ([]model.SearchFollowResponse, err
 	}
 	publicHeaders["Referer"] = "https://www.douyin.com/user/self?from_tab_name=main&showTab=like"
 	publicHeaders["Sec-Fetch-Site"] = "same-origin"
-	publicHeaders["Uifid"] = queryParams["uifid"].(string)
+	publicHeaders["Uifid"] = uifid
 	values := make(url.Values)
 	for key, value := range queryParams {
 		values.Set(key, fmt.Sprint(value))
@@ -129,7 +129,7 @@ func (d *Douyin) SearchFollow(keyword string) ([]model.SearchFollowResponse, err
 func (d *Douyin) Dynamic(cursor int) (model.DynamicResponse, error) {
 	var resp model.DynamicResponse
 
-	queryParams, err := d.publicQueryParams()
+	queryParams, _, err := d.publicQueryParams()
 	if err != nil {
 		return resp, fmt.Errorf("获取公共查询参数失败: %w", err)
 	}

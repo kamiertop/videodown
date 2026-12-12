@@ -420,7 +420,9 @@ func TestProxySwitchDefaultsAndPersistence(t *testing.T) {
 	if service.Proxy() != "socks5://127.0.0.1:1080" || service.ProxyEnabled() {
 		t.Fatal("disabling should preserve the address")
 	}
-	store.Close()
+	if err := store.Close(); err != nil {
+		t.Error(err)
+	}
 	store, err = storage.Open(dir)
 	if err != nil {
 		t.Fatal(err)

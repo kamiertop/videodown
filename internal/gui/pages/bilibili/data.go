@@ -184,32 +184,41 @@ func (s *State) loadAuthorLists(page int, more bool) {
 	})
 }
 
+func (s *State) selectAuthorArchive(season, series int) {
+	key := fmt.Sprintf("author-videos/%d", s.author.info.Data.Mid)
+	s.resetAutoPage(key, key)
+	s.selected = resetSelection(s.selected)
+	s.author.selectedSeason, s.author.selectedSeries = season, series
+}
+
+// Preserve the resource sequence so a late response cannot replace a newer page.
+func loadArchivePage[T, V any](s *State, r *resource[T], current *int, page int, more bool, fetch func() (T, error), items func(*T) *[]V) {
+	if !more {
+		var zero T
+		r.Data, r.Loaded = zero, false
+		*current = 0
+	}
+	previous := *items(&r.Data)
+	load(s, r, fetch, func(_ T) {
+		if more {
+			rows := items(&r.Data)
+			*rows = append(previous, (*rows)...)
+		}
+		*current = page
+	})
+}
+
 func (s *State) loadSeason(id, page int, more bool) {
 	if id == s.author.selectedSeason && s.author.seasonVideos.Loading {
 		return
 	}
 	if !more {
-		key := fmt.Sprintf("author-videos/%d", s.author.info.Data.Mid)
-		s.resetAutoPage(key, key)
-		s.author.seasonVideos.Data = model.SeasonsArchivesData{}
-		s.author.seasonVideos.Loaded = false
-		s.author.selectedSeason = id
-		s.author.seasonPage = 0
-		s.author.selectedSeries = 0
-		s.selected = resetSelection(s.selected)
+		s.selectAuthorArchive(id, 0)
 	}
-	previous := s.author.seasonVideos.Data.Archives
-	load(s,
-		&s.author.seasonVideos, func() (model.SeasonsArchivesData, error) {
-			return s.api.SeasonsArchivesList(s.author.info.Data.Mid, pageSize, page, id)
-		},
-		func(data model.SeasonsArchivesData) {
-			if more {
-				s.author.seasonVideos.Data.Archives = append(previous, data.Archives...)
-			}
-			s.author.seasonPage = page
-		},
-	)
+	mid := s.author.info.Data.Mid
+	loadArchivePage(s, &s.author.seasonVideos, &s.author.seasonPage, page, more,
+		func() (model.SeasonsArchivesData, error) { return s.api.SeasonsArchivesList(mid, pageSize, page, id) },
+		func(data *model.SeasonsArchivesData) *[]model.SeasonsArchivesItem { return &data.Archives })
 }
 
 func (s *State) loadSeries(id, page int, more bool) {
@@ -217,29 +226,12 @@ func (s *State) loadSeries(id, page int, more bool) {
 		return
 	}
 	if !more {
-		key := fmt.Sprintf("author-videos/%d", s.author.info.Data.Mid)
-		s.resetAutoPage(key, key)
-		s.author.seriesVideos.Data = model.SeriesArchivesData{}
-		s.author.seriesVideos.Loaded = false
-		s.author.selectedSeries = id
-		s.author.seriesPage = 0
-		s.author.selectedSeason = 0
-		s.selected = resetSelection(s.selected)
+		s.selectAuthorArchive(0, id)
 	}
-	previous := s.author.seriesVideos.Data.Archives
-	load(
-		s,
-		&s.author.seriesVideos,
-		func() (model.SeriesArchivesData, error) {
-			return s.api.SeriesList(s.author.info.Data.Mid, pageSize, page, id)
-		},
-		func(data model.SeriesArchivesData) {
-			if more {
-				s.author.seriesVideos.Data.Archives = append(previous, data.Archives...)
-			}
-			s.author.seriesPage = page
-		},
-	)
+	mid := s.author.info.Data.Mid
+	loadArchivePage(s, &s.author.seriesVideos, &s.author.seriesPage, page, more,
+		func() (model.SeriesArchivesData, error) { return s.api.SeriesList(mid, pageSize, page, id) },
+		func(data *model.SeriesArchivesData) *[]model.SeriesArchivesItem { return &data.Archives })
 }
 
 func (s *State) ensureLibrary() {

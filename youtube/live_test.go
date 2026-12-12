@@ -184,49 +184,7 @@ func TestLiveYouTubeResolveURL(t *testing.T) {
 			t.Fatal(err)
 		}
 		if os.Getenv("VIDEODOWN_YOUTUBE_BENCH") == "1" {
-			base, err := url.Parse(media)
-			if err != nil {
-				t.Fatal(err)
-			}
-			total := min(stream.ContentLength, 16<<20)
-			if total < 8<<20 {
-				t.Skip("video too small for parallel benchmark")
-			}
-			file, err := os.CreateTemp(t.TempDir(), "bench")
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer file.Close()
-			httpClient := client.HTTPClient.Clone().SetTimeout(0)
-			defer httpClient.GetClient().CloseIdleConnections()
-			single := *base
-			q := single.Query()
-			q.Set("range", fmt.Sprintf("0-%d", total-1))
-			single.RawQuery = q.Encode()
-			req, _ := http.NewRequestWithContext(ctx, http.MethodGet, single.String(), nil)
-			req.Header.Set("User-Agent", client.UserAgent())
-			start := time.Now()
-			resp, err := httpClient.Do(req)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
-				resp.Body.Close()
-				t.Fatalf("baseline HTTP %d", resp.StatusCode)
-			}
-			_, err = io.CopyN(io.Discard, resp.Body, total)
-			resp.Body.Close()
-			if err != nil {
-				t.Fatal(err)
-			}
-			elapsed := time.Since(start)
-			t.Logf("single stream: %.2f MB/s (%s)", float64(total)/(1<<20)/elapsed.Seconds(), elapsed)
-			start = time.Now()
-			if err := downloadRanges(ctx, httpClient, base, client.UserAgent(), file, total, func(int64, int64) {}); err != nil {
-				t.Fatal(err)
-			}
-			elapsed = time.Since(start)
-			t.Logf("parallel ranges: %.2f MB/s (%s), sample=%d MB", float64(total)/(1<<20)/elapsed.Seconds(), elapsed, total/(1<<20))
+			benchmarkStream(ctx, t, client, media, stream.ContentLength)
 
 			return
 		}
@@ -305,4 +263,58 @@ func configureLiveYouTubeSession(t *testing.T, service *Service, path string) {
 	if err := service.SetProxy(config.YouTube.Proxy, config.YouTube.ProxyEnabled); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func benchmarkStream(ctx context.Context, t *testing.T, client *extractor.Client, media string, length int64) {
+	t.Helper()
+	base, err := url.Parse(media)
+	if err != nil {
+		t.Fatal(err)
+	}
+	total := min(length, 16<<20)
+	if total < 8<<20 {
+		t.Skip("video too small for parallel benchmark")
+	}
+	file, err := os.CreateTemp(t.TempDir(), "bench")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	httpClient := client.HTTPClient.Clone().SetTimeout(0)
+	defer httpClient.GetClient().CloseIdleConnections()
+	single := *base
+	q := single.Query()
+	q.Set("range", fmt.Sprintf("0-%d", total-1))
+	single.RawQuery = q.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, single.String(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("User-Agent", client.UserAgent())
+	start := time.Now()
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+		if err := resp.Body.Close(); err != nil {
+			t.Error(err)
+		}
+		t.Fatalf("baseline HTTP %d", resp.StatusCode)
+	}
+	_, err = io.CopyN(io.Discard, resp.Body, total)
+	if err := resp.Body.Close(); err != nil {
+		t.Error(err)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	elapsed := time.Since(start)
+	t.Logf("single stream: %.2f MB/s (%s)", float64(total)/(1<<20)/elapsed.Seconds(), elapsed)
+	start = time.Now()
+	if err := downloadRanges(ctx, httpClient, base, client.UserAgent(), file, total, func(int64, int64) {}); err != nil {
+		t.Fatal(err)
+	}
+	elapsed = time.Since(start)
+	t.Logf("parallel ranges: %.2f MB/s (%s), sample=%d MB", float64(total)/(1<<20)/elapsed.Seconds(), elapsed, total/(1<<20))
 }

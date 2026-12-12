@@ -88,7 +88,9 @@ func TestHistoryRowsAlignAndShowPaths(t *testing.T) {
 				t.Fatal(err)
 			}
 			err = png.Encode(f, test.Image())
-			f.Close()
+			if err := f.Close(); err != nil {
+				t.Error(err)
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

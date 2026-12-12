@@ -298,7 +298,6 @@ func (s *State) accountPage() {
 }
 
 func (s *State) libraryPage(path string, navigate func(string)) {
-	c := ui.Current()
 	authorMode := section(path) == "user"
 	libraryMode := section(path) == "favorite"
 	type viewSource struct {
@@ -320,182 +319,204 @@ func (s *State) libraryPage(path string, navigate func(string)) {
 			return
 		}
 
-		ui.DynamicOn(func() [2]uint64 {
-			return [2]uint64{s.resourceRevision.Get(), s.selectionRevision.Get()}
-		}, func(_ [2]uint64) {
-			panel("抖音视频工具栏", func() {
-				ui.Row().Style(tokens.Toolbar, mygostyle.Wrap(true)).Children(func() {
-					if authorMode || libraryMode {
-						tabs := favoriteTabs
-						if authorMode {
-							tabs = authorTabs
-						}
-						ui.For(tabs,
-							func(tab libraryTab) string { return tab.id },
-							func(tab libraryTab) {
-								active := s.libraryTab == tab.id
-								if authorMode {
-									active = s.authorTab == tab.id
-								}
-								variant := components.ButtonOutline
-								if active {
-									variant = components.ButtonPrimary
-								}
-								button(tab.label, components.ButtonOptions{Variant: variant}).OnClick(func() {
-									if authorMode {
-										s.authorTab = tab.id
-										defer s.refreshResources()
-										if tab.id == "posts" {
-											s.openList(&s.authorFeed, s.authorSource(s.author.Data.SecUid, s.author.Data.NickName))
-										} else {
-											s.openList(&s.folderFeed, source{})
-											s.ensureAuthorSeries(s.author.Data.SecUid)
-										}
-									} else {
-										target := "/douyin/favorite"
-										if tab.id != "favorite" {
-											target += "/" + tab.id
-										}
-										navigate(target)
-									}
-								})
-							},
-						)
-					}
-
-					ui.Row().Style(tokens.FlexFillX)
-					caption(fmt.Sprintf("已加载 %d", len(list.videos.Data.Items)))
-					button("刷新视频", components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must("refresh-cw"), Loading: list.videos.Loading, Disabled: list.src.Load == nil}).OnClick(func() {
-						if !list.videos.Loading && list.src.Load != nil {
-							s.resetList(list, list.src)
-							s.refreshResources()
-						}
-					})
-					count := 0
-					for _, v := range list.videos.Data.Items {
-						if s.selected[v.AwemeId] {
-							count++
-						}
-					}
-					all := count == len(list.videos.Data.Items) && count > 0
-					label := "全选"
-					if all {
-						label = "取消全选"
-					}
-					button(label, components.ButtonOptions{Variant: components.ButtonGhost, Disabled: len(list.videos.Data.Items) == 0}).OnClick(func() {
-						for _, v := range list.videos.Data.Items {
-							s.selected[v.AwemeId] = !all
-						}
-						s.refreshSelection()
-					})
-					button(fmt.Sprintf("下载已选 (%d)", count), components.ButtonOptions{Variant: components.ButtonPrimary, Disabled: count == 0}).OnClick(func() { s.stageSelected(list, navigate) })
-					if list.src.Load != nil && section(path) != "dynamic" && section(path) != "play-history" {
-						button("一键下载全部", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: s.backend == nil}).OnClick(func() { s.requestAll(list, navigate) })
-					}
-				})
-			})
-		})
+		s.libraryToolbar(path, list, navigate)
 		showFolders := view.folders != nil
 		ui.Row().Style(tokens.FillWidth, tokens.FlexFillY, mygostyle.Align(mygostyle.Stretch), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
 			if showFolders {
-				folders := view.folders
-				panel("抖音来源列表", func() {
-					ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-						ui.Text(func() string {
-							s.resourceRevision.Get()
-							return fmt.Sprintf("列表 · %d", len(folders.folders.Data))
-						}).Style(tokens.FlexFillX, mygostyle.SingleLine(true))
-						button("刷新列表", components.ButtonOptions{
-							Variant: components.ButtonGhost, Icon: icons.Must("refresh-cw"), Disabled: s.api == nil,
-							LoadingFn: func() bool {
-								s.resourceRevision.Get()
-								return folders.folders.Loading
-							},
-						}).Style(mygostyle.NoShrink(true)).OnClick(func() { s.reloadFolders(folders) })
-					})
-					ui.DynamicOn(func() string {
-						s.resourceRevision.Get()
-						return folders.folders.Error
-					}, func(message string) {
-						s.errorRow(message, func() {
-							s.loadFolders(folders, folders.folders.Loaded)
-							s.refreshResources()
-						})
-					})
-					components.ScrollArea(s.scroll(folders.scrollKey), components.ScrollAreaOptions{}, func() {
-						ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
-							ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(4)).Children(func() {
-								ui.For(folders.folders.Data,
-									func(f folder) string { return f.Key },
-									func(f folder) {
-										variant := components.ButtonGhost
-										kind := "collection"
-										if s.libraryTab == "folder" && !authorMode {
-											kind = "folder"
-										}
-										if s.folderFeed.src.Key == kind+":"+f.Key {
-											variant = components.ButtonSecondary
-										}
-										button(fmt.Sprintf("%s (%d)", f.Title, f.Count), components.ButtonOptions{Variant: variant, Icon: icons.Must("folder")}).Style(tokens.FullWidth, mygostyle.Justify(mygostyle.Start)).OnClick(func() {
-											if authorMode {
-												s.openList(&s.folderFeed, s.folderSource(kind, f))
-											} else {
-												navigate("/douyin/favorite/" + kind + "/" + url.PathEscape(f.Key))
-											}
-										})
-									},
-								)
-								if folders.folders.Loading {
-									components.Spinner(components.SpinnerOptions{Size: 16, Label: "正在加载列表", ShowLabel: true})
-								}
-								if len(folders.folders.Data) == 0 && !folders.folders.Loading {
-									caption("暂无列表")
-								}
-							})
-						})
-					}).Key("folders-scroll").Style(tokens.FlexFillY)
-				}).Style(mygostyle.Width(tokens.LibraryListWidth), mygostyle.NoShrink(true), tokens.FillHeight)
-				ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) { s.maybeMoreFolders(folders) })
+				s.libraryFolders(view.folders, authorMode, navigate)
 			}
-			ui.Column().Style(tokens.FlexFill, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-				ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) { s.errorRow(list.videos.Error, func() { s.loadList(list, false) }) })
-				components.ScrollArea(s.scroll(list.scrollKey), components.ScrollAreaOptions{}, func() {
-					ui.Column().Style(tokens.FillWidth, mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-						columnsStyle := func() mygostyle.Attr {
-							width := c.Size().Get().Width
-							available := width - tokens.PlatformNavWidth - 2*tokens.PagePadding - tokens.ScrollbarGutter
-							if showFolders {
-								available -= tokens.LibraryListWidth + tokens.SpaceMedium
-							}
-							columns := videoColumns(available)
+			s.libraryVideos(list, showFolders, navigate)
+		})
+	})
+}
 
-							return mygostyle.Columns(mygostyle.Repeat(columns, mygostyle.Fr(1)))
-						}
-						ui.Box().Style(mygostyle.Dynamic(columnsStyle), tokens.FillWidth, mygostyle.GapX(tokens.SpaceMedium), mygostyle.GapY(tokens.DouyinMediaRowGap)).Children(func() {
-							ui.For(func() []model.AwemeItem {
-								s.resourceRevision.Get()
-								return list.videos.Data.Items
-							}, func(video model.AwemeItem) string { return video.AwemeId }, func(video model.AwemeItem) {
-								s.videoCard(video, navigate)
-							})
-						})
-						ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
-							if len(list.videos.Data.Items) == 0 && !list.videos.Loading {
-								empty("暂无作品")
-							}
-							if list.videos.Loading || list.more.Loading {
-								caption("正在加载作品")
-							}
-							s.errorRow(list.more.Error, func() { s.loadList(list, true) })
-							if list.videos.Data.More && (s.runtime.After == nil || list.autoFill >= 6) {
-								button("加载更多作品", components.ButtonOptions{Variant: components.ButtonOutline, Loading: list.more.Loading}).OnClick(func() { list.autoFill = 0; s.loadList(list, true) })
-							}
-						})
-					})
-				}).Key("videos").Style(tokens.FlexFillY)
-				ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) { s.maybeMoreList(list) })
+func (s *State) libraryTabs(authorMode bool, navigate func(string)) {
+	tabs := favoriteTabs
+	if authorMode {
+		tabs = authorTabs
+	}
+	ui.For(tabs,
+		func(tab libraryTab) string { return tab.id },
+		func(tab libraryTab) {
+			active := s.libraryTab == tab.id
+			if authorMode {
+				active = s.authorTab == tab.id
+			}
+			variant := components.ButtonOutline
+			if active {
+				variant = components.ButtonPrimary
+			}
+			button(tab.label, components.ButtonOptions{Variant: variant}).OnClick(func() {
+				if authorMode {
+					s.authorTab = tab.id
+					defer s.refreshResources()
+					if tab.id == "posts" {
+						s.openList(&s.authorFeed, s.authorSource(s.author.Data.SecUid, s.author.Data.NickName))
+					} else {
+						s.openList(&s.folderFeed, source{})
+						s.ensureAuthorSeries(s.author.Data.SecUid)
+					}
+				} else {
+					target := "/douyin/favorite"
+					if tab.id != "favorite" {
+						target += "/" + tab.id
+					}
+					navigate(target)
+				}
+			})
+		},
+	)
+}
+
+func (s *State) libraryToolbar(path string, list *listSection, navigate func(string)) {
+	ui.DynamicOn(func() [2]uint64 {
+		return [2]uint64{s.resourceRevision.Get(), s.selectionRevision.Get()}
+	}, func(_ [2]uint64) {
+		panel("抖音视频工具栏", func() {
+			ui.Row().Style(tokens.Toolbar, mygostyle.Wrap(true)).Children(func() {
+				switch section(path) {
+				case "user":
+					s.libraryTabs(true, navigate)
+				case "favorite":
+					s.libraryTabs(false, navigate)
+				}
+				ui.Row().Style(tokens.FlexFillX)
+				caption(fmt.Sprintf("已加载 %d", len(list.videos.Data.Items)))
+				button("刷新视频", components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must("refresh-cw"), Loading: list.videos.Loading, Disabled: list.src.Load == nil}).OnClick(func() {
+					if !list.videos.Loading && list.src.Load != nil {
+						s.resetList(list, list.src)
+						s.refreshResources()
+					}
+				})
+				count := 0
+				for _, v := range list.videos.Data.Items {
+					if s.selected[v.AwemeId] {
+						count++
+					}
+				}
+				all := count == len(list.videos.Data.Items) && count > 0
+				label := "全选"
+				if all {
+					label = "取消全选"
+				}
+				button(label, components.ButtonOptions{Variant: components.ButtonGhost, Disabled: len(list.videos.Data.Items) == 0}).OnClick(func() {
+					for _, v := range list.videos.Data.Items {
+						s.selected[v.AwemeId] = !all
+					}
+					s.refreshSelection()
+				})
+				button(fmt.Sprintf("下载已选 (%d)", count), components.ButtonOptions{Variant: components.ButtonPrimary, Disabled: count == 0}).OnClick(func() { s.stageSelected(list, navigate) })
+				if list.src.Load != nil && section(path) != "dynamic" && section(path) != "play-history" {
+					button("一键下载全部", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: s.backend == nil}).OnClick(func() { s.requestAll(list, navigate) })
+				}
 			})
 		})
+	})
+}
+
+func (s *State) libraryFolders(folders *folderCatalog, authorMode bool, navigate func(string)) {
+	panel("抖音来源列表", func() {
+		ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+			ui.Text(func() string {
+				s.resourceRevision.Get()
+				return fmt.Sprintf("列表 · %d", len(folders.folders.Data))
+			}).Style(tokens.FlexFillX, mygostyle.SingleLine(true))
+			button("刷新列表", components.ButtonOptions{
+				Variant: components.ButtonGhost, Icon: icons.Must("refresh-cw"), Disabled: s.api == nil,
+				LoadingFn: func() bool {
+					s.resourceRevision.Get()
+					return folders.folders.Loading
+				},
+			}).Style(mygostyle.NoShrink(true)).OnClick(func() { s.reloadFolders(folders) })
+		})
+		ui.DynamicOn(func() string {
+			s.resourceRevision.Get()
+			return folders.folders.Error
+		}, func(message string) {
+			s.errorRow(message, func() {
+				s.loadFolders(folders, folders.folders.Loaded)
+				s.refreshResources()
+			})
+		})
+		components.ScrollArea(s.scroll(folders.scrollKey), components.ScrollAreaOptions{}, func() {
+			ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
+				ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(4)).Children(func() {
+					s.folderItems(folders, authorMode, navigate)
+				})
+			})
+		}).Key("folders-scroll").Style(tokens.FlexFillY)
+	}).Style(mygostyle.Width(tokens.LibraryListWidth), mygostyle.NoShrink(true), tokens.FillHeight)
+	ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) { s.maybeMoreFolders(folders) })
+}
+
+func (s *State) folderItems(folders *folderCatalog, authorMode bool, navigate func(string)) {
+	ui.For(folders.folders.Data,
+		func(f folder) string { return f.Key },
+		func(f folder) {
+			variant := components.ButtonGhost
+			kind := "collection"
+			if s.libraryTab == "folder" && !authorMode {
+				kind = "folder"
+			}
+			if s.folderFeed.src.Key == kind+":"+f.Key {
+				variant = components.ButtonSecondary
+			}
+			button(fmt.Sprintf("%s (%d)", f.Title, f.Count), components.ButtonOptions{Variant: variant, Icon: icons.Must("folder")}).Style(tokens.FullWidth, mygostyle.Justify(mygostyle.Start)).OnClick(func() {
+				if authorMode {
+					s.openList(&s.folderFeed, s.folderSource(kind, f))
+				} else {
+					navigate("/douyin/favorite/" + kind + "/" + url.PathEscape(f.Key))
+				}
+			})
+		},
+	)
+	if folders.folders.Loading {
+		components.Spinner(components.SpinnerOptions{Size: 16, Label: "正在加载列表", ShowLabel: true})
+	}
+	if len(folders.folders.Data) == 0 && !folders.folders.Loading {
+		caption("暂无列表")
+	}
+}
+
+func (s *State) libraryVideos(list *listSection, showFolders bool, navigate func(string)) {
+	c := ui.Current()
+	ui.Column().Style(tokens.FlexFill, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+		ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) { s.errorRow(list.videos.Error, func() { s.loadList(list, false) }) })
+		components.ScrollArea(s.scroll(list.scrollKey), components.ScrollAreaOptions{}, func() {
+			ui.Column().Style(tokens.FillWidth, mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+				columnsStyle := func() mygostyle.Attr {
+					width := c.Size().Get().Width
+					available := width - tokens.PlatformNavWidth - 2*tokens.PagePadding - tokens.ScrollbarGutter
+					if showFolders {
+						available -= tokens.LibraryListWidth + tokens.SpaceMedium
+					}
+					columns := videoColumns(available)
+
+					return mygostyle.Columns(mygostyle.Repeat(columns, mygostyle.Fr(1)))
+				}
+				ui.Box().Style(mygostyle.Dynamic(columnsStyle), tokens.FillWidth, mygostyle.GapX(tokens.SpaceMedium), mygostyle.GapY(tokens.DouyinMediaRowGap)).Children(func() {
+					ui.For(func() []model.AwemeItem {
+						s.resourceRevision.Get()
+						return list.videos.Data.Items
+					}, func(video model.AwemeItem) string { return video.AwemeId }, func(video model.AwemeItem) {
+						s.videoCard(video, navigate)
+					})
+				})
+				ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
+					if len(list.videos.Data.Items) == 0 && !list.videos.Loading {
+						empty("暂无作品")
+					}
+					if list.videos.Loading || list.more.Loading {
+						caption("正在加载作品")
+					}
+					s.errorRow(list.more.Error, func() { s.loadList(list, true) })
+					if list.videos.Data.More && (s.runtime.After == nil || list.autoFill >= 6) {
+						button("加载更多作品", components.ButtonOptions{Variant: components.ButtonOutline, Loading: list.more.Loading}).OnClick(func() { list.autoFill = 0; s.loadList(list, true) })
+					}
+				})
+			})
+		}).Key("videos").Style(tokens.FlexFillY)
+		ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) { s.maybeMoreList(list) })
 	})
 }
 
@@ -743,6 +764,7 @@ type historyRow struct {
 }
 
 func (s *State) historyRows() []historyRow {
+	s.resourceRevision.Get()
 	items := s.history.Data.Items
 	rows := make([]historyRow, 0, len(items))
 	seen := make(map[historyKey]int, len(items))
@@ -779,51 +801,30 @@ func (s *State) historyPage() {
 	})
 	ui.DynamicOn(func() string { s.resourceRevision.Get(); return s.history.Error }, func(message string) { s.errorRow(message, func() { s.loadHistory(false) }) })
 	components.ScrollArea(s.scroll("history"), components.ScrollAreaOptions{}, func() {
-		ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
-			ui.Column().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-				ui.For(s.historyRows(),
-					func(row historyRow) historyKey { return row.key },
-					func(row historyRow) {
-						v := row.item
-						panel("抖音下载历史："+v.Title, func() {
-							ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.DownloadCardPadding), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
-								s.image(v.Cover, tokens.DownloadCoverWidth, tokens.DownloadCoverHeight, false)
-								ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-									ui.Row().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-										ui.Text(v.Title).Style(tokens.FlexFillX, mygostyle.MaxLines(2), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
-										// 与 B 站、YouTube 的历史卡片同款紧凑操作按钮。
-										components.CompactDownloadButton("本地打开", components.ButtonOptions{Variant: components.ButtonPrimary, Icon: icons.Must("play"), Disabled: s.runtime.OpenFile == nil}).OnClick(func() { s.openFile(v.Path, false) })
-										components.CompactDownloadButton("打开目录", components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must("folder"), Disabled: s.runtime.OpenLocation == nil}).OnClick(func() { s.openFile(v.Path, true) })
-										components.CompactDownloadButton("删除记录", components.ButtonOptions{Variant: components.ButtonGhost, Disabled: s.historyBusy}).OnClick(func() { s.changeHistory(func() error { return s.backend.DeleteDownloadHistory(v.AwemeID) }) })
-									})
-									caption(v.AuthorName + " · " + v.Downloaded)
-									caption(v.Path)
+		ui.Column().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+			ui.For(s.historyRows,
+				func(row historyRow) historyKey { return row.key },
+				func(row historyRow) {
+					v := row.item
+					panel("抖音下载历史："+v.Title, func() {
+						ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.DownloadCardPadding), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+							s.image(v.Cover, tokens.DownloadCoverWidth, tokens.DownloadCoverHeight, false)
+							ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+								ui.Row().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+									ui.Text(v.Title).Style(tokens.FlexFillX, mygostyle.MaxLines(2), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+									// 与 B 站、YouTube 的历史卡片同款紧凑操作按钮。
+									components.CompactDownloadButton("本地打开", components.ButtonOptions{Variant: components.ButtonPrimary, Icon: icons.Must("play"), Disabled: s.runtime.OpenFile == nil}).OnClick(func() { s.openFile(v.Path, false) })
+									components.CompactDownloadButton("打开目录", components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must("folder"), Disabled: s.runtime.OpenLocation == nil}).OnClick(func() { s.openFile(v.Path, true) })
+									components.CompactDownloadButton("删除记录", components.ButtonOptions{Variant: components.ButtonGhost}).Disabled(func() bool { s.resourceRevision.Get(); return s.historyBusy }).OnClick(func() { s.changeHistory(func() error { return s.backend.DeleteDownloadHistory(v.AwemeID) }) })
 								})
+								caption(v.AuthorName + " · " + v.Downloaded)
+								caption(v.Path)
 							})
 						})
-					},
-				)
-				if len(s.history.Data.Items) == 0 && !s.history.Loading && s.history.Error == "" {
-					message := "暂无下载历史"
-					if s.historyQuery != "" {
-						message = "没有匹配的下载历史"
-					}
-					empty(message)
-				}
-				s.errorRow(s.historyMore.Error, func() { s.loadHistory(true) })
-				if s.history.Data.HasMore && s.history.Error == "" && s.historyMore.Error == "" && !s.history.Loading {
-					if s.historyMore.Loading {
-						caption("正在加载更多")
-					} else {
-						components.AutoPageFooter(func() {
-							s.loadHistory(true)
-							if s.historyMore.Loading {
-								s.refreshResources()
-							}
-						})
-					}
-				}
-			})
+					})
+				},
+			)
+			s.historyFooter()
 		})
 	}).Key("history").Style(tokens.FlexFillY)
 	components.Dialog(s.clearOpen, components.DialogOptions{Title: "清空抖音下载历史", Description: "清空下载记录？本地文件会保留。", HideClose: s.historyBusy, KeepOnEscape: s.historyBusy}, func() {
@@ -831,5 +832,48 @@ func (s *State) historyPage() {
 			button("取消", components.ButtonOptions{Variant: components.ButtonOutline, Disabled: s.historyBusy}).OnClick(func() { s.clearOpen.Set(false) })
 			button("确认清空", components.ButtonOptions{Variant: components.ButtonDanger, Loading: s.historyBusy}).OnClick(func() { s.changeHistory(s.backend.ClearDownloadHistory) })
 		})
+	})
+}
+
+// Only re-arm the visibility watcher for a new page or a change of load state.
+func (s *State) historyFooter() {
+	type footer struct {
+		empty, failure string
+		loading        bool
+		offset         int
+	}
+	ui.DynamicOn(func() footer {
+		s.resourceRevision.Get()
+		count := len(s.history.Data.Items)
+		f := footer{failure: s.historyMore.Error, offset: -1}
+		if s.history.Loading || s.history.Error != "" {
+			return f
+		}
+		if count == 0 {
+			f.empty = "暂无下载历史"
+			if s.historyQuery != "" {
+				f.empty = "没有匹配的下载历史"
+			}
+		}
+		if s.history.Data.HasMore && f.failure == "" && !s.historyBusy && !s.historySearchPending {
+			f.loading = s.historyMore.Loading
+			f.offset = count
+		}
+		return f
+	}, func(f footer) {
+		if f.empty != "" {
+			empty(f.empty)
+		}
+		s.errorRow(f.failure, func() { s.loadHistory(true) })
+		if f.loading {
+			caption("正在加载更多")
+		} else if f.offset >= 0 {
+			components.AutoPageFooter(func() {
+				s.loadHistory(true)
+				if s.historyMore.Loading {
+					s.refreshResources()
+				}
+			})
+		}
 	})
 }

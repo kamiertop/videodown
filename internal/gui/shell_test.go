@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"image"
 	"image/png"
 	"math"
 	"os"
@@ -31,12 +32,7 @@ func TestShellCornerAlpha(t *testing.T) {
 	if a := img.RGBAAt(w/2, h/2).A; a == 0 {
 		t.Error("center alpha = 0, want opaque content")
 	}
-	f, err := os.Create(filepath.Join(os.TempDir(), "shell-frame.png"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	png.Encode(f, img)
-	f.Close()
+	saveScreenshot(t, "shell-frame.png", img)
 }
 
 // TestRouterHistory checks the shell's navigation history: pushing walks
@@ -106,5 +102,19 @@ func TestHomeLayout(t *testing.T) {
 		if s.router.Path() != "/douyin/profile" {
 			t.Fatalf("Douyin entry: %s", s.router.Path())
 		}
+	}
+}
+
+func saveScreenshot(t *testing.T, name string, img image.Image) {
+	t.Helper()
+	file, err := os.Create(filepath.Join(os.TempDir(), name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(file, img); err != nil {
+		t.Error(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
 	}
 }

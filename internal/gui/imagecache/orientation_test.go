@@ -58,7 +58,8 @@ func TestThumbnailOrientation(t *testing.T) {
 		var pixels []uint8
 		for y := got.Bounds().Min.Y; y < got.Bounds().Max.Y; y++ {
 			for x := got.Bounds().Min.X; x < got.Bounds().Max.X; x++ {
-				pixels = append(pixels, color.RGBAModel.Convert(got.At(x, y)).(color.RGBA).R)
+				r, _, _, _ := got.At(x, y).RGBA()
+				pixels = append(pixels, uint8((r>>8)&0xff))
 			}
 		}
 		if !reflect.DeepEqual(pixels, expected[o-1]) {
