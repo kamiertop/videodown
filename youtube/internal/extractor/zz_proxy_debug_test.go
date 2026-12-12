@@ -10,16 +10,20 @@ import (
 )
 
 func TestLiveProxyDebug(t *testing.T) {
-	raw, err := os.ReadFile("/tmp/ytcookie.txt")
+	path := os.Getenv("VIDEODOWN_YOUTUBE_COOKIE_FILE")
+	if path == "" {
+		t.Skip("requires VIDEODOWN_YOUTUBE_COOKIE_FILE")
+	}
+	raw, err := os.ReadFile(path)
 	if err != nil {
-		t.Skip("no cookie fixture")
+		t.Fatal(err)
 	}
 	cookie := string(raw)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 
 	// 1) 裸 netclient（带 netclient 全部设置）GET 首页
-	c1 := netclient.NewWithProxy("http://127.0.0.1:7890", true, 30*time.Second, nil)
+	c1 := netclient.NewWithProxy(netclient.DefaultProxy, true, 30*time.Second, nil)
 	start := time.Now()
 	resp, err := c1.R().SetContext(ctx).Get("https://www.youtube.com/")
 	if err != nil {
@@ -30,7 +34,7 @@ func TestLiveProxyDebug(t *testing.T) {
 	}
 
 	// 2) extractor 的 httpDo 路径（VisionOS UA、Cookie 头等）
-	c2 := &Client{Cookie: cookie, HTTPClient: netclient.NewWithProxy("http://127.0.0.1:7890", true, 30*time.Second, nil), client: &ClientInfo{Name: "WEB", Version: "2.20261029.00.00", UserAgent: VisionOSClient.UserAgent}}
+	c2 := &Client{Cookie: cookie, HTTPClient: netclient.NewWithProxy(netclient.DefaultProxy, true, 30*time.Second, nil), client: &ClientInfo{Name: "WEB", Version: "2.20261029.00.00", UserAgent: VisionOSClient.UserAgent}}
 	start = time.Now()
 	page, err := c2.httpGetBodyBytes(ctx, "https://www.youtube.com/")
 	t.Logf("extractor homepage: bytes=%d err=%v elapsed=%v", len(page), err, time.Since(start).Round(time.Millisecond))
