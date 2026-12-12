@@ -79,52 +79,43 @@ func (s *Service) downloadStream(
 }
 
 func downloadRanges(parent context.Context, client *req.Client, base *url.URL, userAgent string, file *os.File, total int64, progress func(int64, int64)) error {
-	ctx, cancel := context.WithCancel(parent)
-	defer cancel()
-	count := int((total + streamChunkSize - 1) / streamChunkSize)
-	workers := min(streamWorkers, count)
-	if total < 8<<20 {
+	if total <= 0 {
+		return io.ErrUnexpectedEOF
+	}
+	ctx, stop := context.WithCancelCause(parent)
+	defer stop(nil)
+	workers := int(min(int64(streamWorkers), 1+(total-1)/streamChunkSize))
+	if total < 2*streamChunkSize {
 		workers = 1
 	}
-	type part struct {
-		index      int
-		start, end int64
-	}
-	jobs := make(chan part, count)
-	for i := range count {
-		start := int64(i) * streamChunkSize
-		jobs <- part{i, start, min(start+streamChunkSize, total) - 1}
-	}
-	close(jobs)
 	var mu sync.Mutex
-	var done int64
-	partial := make([]int64, count)
-	var firstErr error
-	report := func(index int, offset int64) {
-		mu.Lock()
-		defer mu.Unlock()
-		if offset > partial[index] {
-			done += offset - partial[index]
-			partial[index] = offset
-			progress(done, total)
-		}
-	}
+	var next, done int64
 	var wait sync.WaitGroup
 	for range workers {
 		wait.Go(func() {
-			for job := range jobs {
-				if ctx.Err() != nil {
+			for ctx.Err() == nil {
+				mu.Lock()
+				start := next
+				next += min(streamChunkSize, total-next)
+				end := next - 1
+				mu.Unlock()
+				if start == total {
 					return
 				}
-				err := downloadRange(ctx, client, base, userAgent, file, job.start, job.end, func(n int64) { report(job.index, n) })
-				if err != nil {
-					mu.Lock()
-					if firstErr == nil {
-						firstErr = err
+				// Retries restart at the same offset. Count only new bytes.
+				var reported int64
+				err := downloadRange(ctx, client, base, userAgent, file, start, end, func(offset int64) {
+					if offset <= reported {
+						return
 					}
-					mu.Unlock()
-					cancel()
-
+					mu.Lock()
+					defer mu.Unlock()
+					done += offset - reported
+					reported = offset
+					progress(done, total)
+				})
+				if err != nil {
+					stop(err)
 					return
 				}
 			}
@@ -134,8 +125,8 @@ func downloadRanges(parent context.Context, client *req.Client, base *url.URL, u
 	if parent.Err() != nil {
 		return parent.Err()
 	}
-	if firstErr != nil {
-		return firstErr
+	if err := context.Cause(ctx); err != nil {
+		return err
 	}
 	if done != total {
 		return io.ErrUnexpectedEOF
@@ -162,7 +153,8 @@ func downloadRange(ctx context.Context, client *req.Client, base *url.URL, userA
 		}
 		u := *base
 		q := u.Query()
-		q.Set("range", fmt.Sprintf("%d-%d", start, end))
+		requested := fmt.Sprintf("%d-%d", start, end)
+		q.Set("range", requested)
 		u.RawQuery = q.Encode()
 		resp, err := client.R().SetContext(ctx).SetHeader("User-Agent", userAgent).Get(u.String())
 		if err != nil {
@@ -176,6 +168,14 @@ func downloadRange(ctx context.Context, client *req.Client, base *url.URL, userA
 				return last
 			}
 			continue
+		}
+		// Query-based ranges can return HTTP 200 without Content-Range.
+		if header := resp.Header.Get("Content-Range"); header != "" {
+			span, _, ok := strings.Cut(header, "/")
+			if !ok || !strings.EqualFold(span, "bytes "+requested) {
+				_ = resp.Body.Close()
+				return errors.New("服务器返回的视频分片范围不匹配")
+			}
 		}
 		expected := end - start + 1
 		if resp.ContentLength >= 0 && resp.ContentLength != expected {
