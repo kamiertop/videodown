@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"runtime"
 	"strings"
 
 	mygostyle "github.com/egoist/mygo/style"
@@ -18,13 +19,14 @@ var ellipsisVertical = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/200
 
 // arrowLeft and arrowRight point through history, as a browser toolbar's.
 var (
-	arrowLeft  = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`))
-	arrowRight = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 5 7 7-7 7"/><path d="M5 12h14"/></svg>`))
+	arrowLeft  = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`))
+	arrowRight = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m12 5 7 7-7 7"/><path d="M5 12h14"/></svg>`))
 )
 
 var (
-	titleBarSide = mygostyle.Of(tokens.FlexFillX, mygostyle.Align(mygostyle.Center))
-	titleBarIcon = mygostyle.Of(mygostyle.Width(16), mygostyle.Height(16))
+	titleBarSide   = mygostyle.Of(tokens.FlexFillX, mygostyle.Align(mygostyle.Center))
+	navigationIcon = mygostyle.Of(mygostyle.Width(20), mygostyle.Height(20))
+	titleBarIcon   = mygostyle.Of(mygostyle.Width(16), mygostyle.Height(16))
 )
 
 // Equal side columns keep the brand at the window center independently of
@@ -82,7 +84,7 @@ func (s *Shell) topNavigation() {
 		} {
 			button := ui.ButtonBase().Key(item.path).Style(mygostyle.Height(32), mygostyle.NoShrink(true), mygostyle.Padding(0, 8), mygostyle.Gap(5), mygostyle.Radius(tokens.RadiusChrome), mygostyle.FontWeight(mygostyle.Weight(
 				tokens.WeightSemibold))).Label("前往" + item.label).Tooltip(item.label)
-			button.Style(mygostyle.TextColor(mygostyle.Palette.TextMuted),
+			button.Style(mygostyle.TextColor(mygostyle.Palette.Text),
 				mygostyle.Hover(mygostyle.Background(mygostyle.Palette.SurfaceHover), mygostyle.TextColor(mygostyle.Palette.Text)),
 				mygostyle.When(func() bool {
 					path := s.router.Path()
@@ -90,9 +92,9 @@ func (s *Shell) topNavigation() {
 				}, mygostyle.Background(mygostyle.Palette.Selection), mygostyle.TextColor(mygostyle.Palette.Text)),
 			).Children(func() {
 				if item.icon == "home" {
-					ui.Icon(homeIcon).Style(titleBarIcon)
+					ui.Icon(homeIcon).Style(navigationIcon)
 				} else {
-					ui.Image(assets.Platform(item.icon)).Style(titleBarIcon)
+					ui.Image(assets.Platform(item.icon)).Style(navigationIcon)
 				}
 				ui.Show(showLabels, func() { ui.Text(item.label).Style(mygostyle.SingleLine(true)) })
 			})
@@ -117,19 +119,28 @@ var homeIcon = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" v
 // historyButton goes d pages through the router's history, disabled at its
 // ends.
 func (s *Shell) historyButton(d int) {
-	key, label, icon := "back", "后退", arrowLeft
-	if d > 0 {
-		key, label, icon = "forward", "前进", arrowRight
+	back, forward := "Alt+←", "Alt+→"
+	if runtime.GOOS == "darwin" {
+		back, forward = "⌘[", "⌘]"
 	}
-	windowButton(key, icon, label, false).Disabled(func() bool {
-		if d > 0 {
-			return !s.router.CanGoForward()
-		}
-
-		return !s.router.CanGoBack()
-	}).OnClick(func() {
-		s.router.Go(d)
-	})
+	key, label, icon, shortcut := "back", "后退", arrowLeft, back
+	if d > 0 {
+		key, label, icon, shortcut = "forward", "前进", arrowRight, forward
+	}
+	// Router.View handles both the platform shortcuts and mouse side buttons.
+	ui.ButtonBase().Key(key).Label(label).Tooltip(label+"（"+shortcut+" · 鼠标侧键）").
+		Style(mygostyle.Width(32), mygostyle.Height(32), mygostyle.NoShrink(true),
+			mygostyle.Radius(tokens.RadiusChrome),
+			mygostyle.TextColor(mygostyle.Palette.Text),
+			mygostyle.Hover(mygostyle.Background(mygostyle.Palette.SurfaceHover)),
+			mygostyle.Pressed(mygostyle.Background(mygostyle.Palette.Selection)),
+			mygostyle.Disabled(mygostyle.TextColor(mygostyle.Palette.TextMuted))).
+		Disabled(func() bool {
+			if d > 0 {
+				return !s.router.CanGoForward()
+			}
+			return !s.router.CanGoBack()
+		}).Children(func() { ui.Icon(icon).Style(navigationIcon) }).OnClick(func() { s.router.Go(d) })
 }
 
 // windowButtons draws the app's settings control and the window's.
