@@ -54,7 +54,11 @@ func TestUpdaterCallbacksWorkWithoutDesktopRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer os.Remove(path)
+	t.Cleanup(func() {
+		if err := os.Remove(path); err != nil {
+			t.Error(err)
+		}
+	})
 	body, err := os.ReadFile(path)
 	if err != nil || string(body) != "update archive fixture" || downloaded != int64(len(body)) || total != int64(len(body)) {
 		t.Fatalf("streamed update or progress failed: %q %d/%d %v", body, downloaded, total, err)

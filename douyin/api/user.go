@@ -14,7 +14,7 @@ import (
 // User 获取用户信息
 func (d *Douyin) User(secUserId string) (model.UserResponse, error) {
 	var resp model.UserResponse
-	queryParams, err := d.publicQueryParams()
+	queryParams, uifid, err := d.publicQueryParams()
 	if err != nil {
 		d.logger.Errorf("request user info query params error: %v", err)
 		return resp, fmt.Errorf("获取公共查询参数失败: %w", err)
@@ -40,7 +40,7 @@ func (d *Douyin) User(secUserId string) (model.UserResponse, error) {
 	apiResp := d.client.
 		Get(fmt.Sprintf("https://www-hj.douyin.com/aweme/v1/web/user/profile/other/?%s&a_bogus=%s", params, url.QueryEscape(aBogus))).
 		SetHeaders(publicHeaders).
-		SetHeader("Uifid", queryParams["uifid"].(string)).
+		SetHeader("Uifid", uifid).
 		Do()
 	if apiResp.Err != nil {
 		d.logger.Errorf("request info api error: %v", apiResp.Err)
@@ -74,7 +74,7 @@ func (d *Douyin) User(secUserId string) (model.UserResponse, error) {
 // UserVideoList 用户空间的视频列表
 func (d *Douyin) UserVideoList(secUserId string, count, maxCursor int) (model.UserVideoListResponse, error) {
 	var resp model.UserVideoListResponse
-	queryParams, err := d.publicQueryParams()
+	queryParams, uifid, err := d.publicQueryParams()
 	if err != nil {
 		d.logger.Errorf("request user video list query params error: %v", err)
 		return resp, fmt.Errorf("获取公共查询参数失败: %w", err)
@@ -103,14 +103,14 @@ func (d *Douyin) UserVideoList(secUserId string, count, maxCursor int) (model.Us
 	params.Set("a_bogus", aBogus)
 	signature, err := websign.XSecSdkWebSignature(
 		"https://www-hj.douyin.com/aweme/v1/web/aweme/post/?"+params.Encode(),
-		queryParams["uifid"].(string))
+		uifid)
 	if err != nil {
 		return resp, fmt.Errorf("生成 SecSDK 签名失败: %w", err)
 	}
 	err = d.client.
 		Get(signature).
 		SetHeaders(publicHeaders).
-		SetHeader("Uifid", queryParams["uifid"].(string)).
+		SetHeader("Uifid", uifid).
 		Do().
 		Into(&resp)
 	if err != nil {
@@ -129,7 +129,7 @@ func (d *Douyin) UserVideoList(secUserId string, count, maxCursor int) (model.Us
 func (d *Douyin) UserSeries(secUserID string, cursor, count int) (model.UserSeriesResponse, error) {
 	var resp model.UserSeriesResponse
 
-	params, err := d.publicQueryParams()
+	params, uifid, err := d.publicQueryParams()
 	if err != nil {
 		d.logger.Errorf("request user series query params error: %v", err)
 		return resp, fmt.Errorf("获取公共查询参数失败: %w", err)
@@ -139,7 +139,7 @@ func (d *Douyin) UserSeries(secUserID string, cursor, count int) (model.UserSeri
 		d.logger.Errorf("request user series public headers error: %v", err)
 		return resp, fmt.Errorf("获取公共请求头失败: %w", err)
 	}
-	headers["Uifid"] = params["uifid"].(string)
+	headers["Uifid"] = uifid
 	headers["Referer"] = fmt.Sprintf("https://www.douyin.com/user/%s?from_tab_name=main&showSubTab=compilation", secUserID)
 	delete(headers, Origin)
 

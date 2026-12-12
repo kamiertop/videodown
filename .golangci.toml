@@ -124,6 +124,13 @@ enable = [
     "nilerr", # err != nil 的分支里返回 nil（吞错误）
 
     # ---- 代码质量 ----
+    "dupl", # [F--] 重复的代码片段；设置
+    "forcetypeassert", # [---] 无 ok 的强制类型断言 x.(T)；与 errcheck.check-type-assertions 重叠
+    "gochecknoinits", # [F--] 不允许 init() 函数
+    "gocognit", # [F--] 函数的认知复杂度；设置
+    "interfacebloat", # [F--] 接口方法过多；设置
+    "unqueryvet", # [F--] SQL 里的 SELECT *；设置
+    "wastedassign", # [---] 无效赋值（与 ineffassign 重叠）
     "gocritic", # 通用批评器，几十条启发式检查
     "misspell", # 英文拼写错误（注释和字符串）
     "nolintlint", # //nolint 指令本身要规范
@@ -201,18 +208,14 @@ disable = [
     "cyclop", # [F--] 函数和包的圈复杂度；设置
     "decorder", # [F--] 类型/常量/变量/函数的声明顺序和数量；设置
     "depguard", # [F--] 包导入的白名单/黑名单；设置
-    "dupl", # [F--] 重复的代码片段；设置
     "err113", # [-A-] 函数内动态创建的 error（errors.New / 不带 %w 的 Errorf）应改为哨兵错误或错误类型
     "exhaustruct", # [--D] 结构体字面量必须初始化全部字段（已弃用，用 exhaustruct_v5）；设置
     "exhaustruct_v5", # [---] 结构体字面量必须初始化全部字段；设置
     "forbidigo", # [---] 禁止使用的标识符（如 fmt.Println）；设置
-    "forcetypeassert", # [---] 无 ok 的强制类型断言 x.(T)；与 errcheck.check-type-assertions 重叠
     "funcorder", # [F--] 函数、方法、构造函数的排列顺序；设置
     "funlen", # [F--] 函数过长；设置
     "ginkgolinter", # [-A-] ginkgo / gomega 的使用规范；设置
     "gochecknoglobals", # [---] 不允许全局变量
-    "gochecknoinits", # [F--] 不允许 init() 函数
-    "gocognit", # [F--] 函数的认知复杂度；设置
     "goconst", # [---] 重复出现的字符串应提成常量；设置
     "gocyclo", # [F--] 函数的圈复杂度（cyclop 的前身）；设置
     "godoclint", # [F--] godoc 文档写法规范；设置
@@ -224,7 +227,6 @@ disable = [
     "gosmopolitan", # [---] i18n / l10n 反模式（硬编码时区、区域等）；设置
     "grouper", # [F--] 表达式分组方式（import、var 块的组织）；设置
     "importas", # [-A-] import 别名一致性；设置
-    "interfacebloat", # [F--] 接口方法过多；设置
     "ireturn", # [---] 函数应返回具体类型而不是接口；设置
     "lll", # [F--] 行过长；设置
     "maintidx", # [F--] 函数的可维护性指数；设置
@@ -242,15 +244,17 @@ disable = [
     "tagalign", # [FA-] struct tag 对齐；设置
     "tagliatelle", # [---] struct tag 命名规范（如 json 用 snake_case）；设置
     "testpackage", # [F--] 测试应放在单独的 _test 包里；设置
-    "unqueryvet", # [F--] SQL 里的 SELECT *；设置
     "varnamelen", # [---] 变量名长度应与作用域匹配；设置
-    "wastedassign", # [---] 无效赋值（与 ineffassign 重叠）
     "wrapcheck", # [---] 外部包返回的 error 应被包装；设置
     "wsl", # [FAD] 空行增删规则的 v4（已弃用，用 wsl_v5）；设置
     "wsl_v5", # [-A-] 空行增删规则（whitespace 的更严格版）；设置（return 那条见上方“评估过”）
 ]
 
 [linters.settings]
+
+# 对嵌套视图和下载流程设上限，优先拆分最难维护的函数。
+[linters.settings.gocognit]
+min-complexity = 60
 
 [linters.settings.gosec]
 # 检查凭证泄漏、不安全转换、注入和不安全的网络配置。下载路径、外部命令与协议指定
@@ -286,6 +290,21 @@ name = "time-equal"
 [[linters.settings.revive.rules]]
 name = "unconditional-recursion"
 
+[[linters.settings.revive.rules]]
+name = "defer"
+[[linters.settings.revive.rules]]
+name = "empty-block"
+[[linters.settings.revive.rules]]
+name = "identical-branches"
+[[linters.settings.revive.rules]]
+name = "unreachable-code"
+[[linters.settings.revive.rules]]
+name = "waitgroup-by-value"
+[[linters.settings.revive.rules]]
+name = "datarace"
+[[linters.settings.revive.rules]]
+name = "useless-break"
+
 [linters.settings.errcheck]
 # 对这些函数不检查返回值。bytes.Buffer 的写方法文档保证 err 永远为 nil
 # （只会 panic ErrTooLarge），让调用方写 `_, _ =` 纯属噪音。
@@ -296,8 +315,7 @@ exclude-functions = [
     "(*bytes.Buffer).WriteRune",
 ]
 
-# 检查 `x := y.(T)` 这种无 ok 的类型断言。当前会多出 19 个，多为确信不会失败的断言；
-# 想开的话先把它们改成 `x, ok :=` 形式。
+# 未检查的类型断言已由 forcetypeassert 覆盖。
 # check-type-assertions = false
 
 # 连 `_ = f()` 这种显式丢弃也报。项目用 `_ =` 表达"明知有返回值但有意忽略"，不应报。
@@ -1060,6 +1078,7 @@ warn-unused = true
 [[linters.exclusions.rules]]
 path = '_test\.go'
 linters = ["errcheck"]
+source = '^\s*defer\s+[\w.]+\.Close\(\)\s*$'
 
 # 测试里 t.Run 闭包内的 err 遮蔽无害：闭包内都是显式 return，不存在命名返回值 + defer 的陷阱。
 # 只放宽 govet 的 shadow 这一条，其余 vet 检查在测试里照常。

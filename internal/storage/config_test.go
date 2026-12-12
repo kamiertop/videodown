@@ -121,7 +121,9 @@ func TestStructuredConfigOverlayAndRejectsLegacyMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := s.Config()
-	s.Close()
+	if err := s.Close(); err != nil {
+		t.Error(err)
+	}
 	if !c.App.AutoUpdate || c.Download.Concurrency != 1 || c.Download.SleepSeconds != 0 || c.Download.SkipDownloaded {
 		t.Fatal("omitted fields and explicit zero/false were confused")
 	}
@@ -130,7 +132,9 @@ func TestStructuredConfigOverlayAndRejectsLegacyMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	if s, err = Open(dir); err == nil {
-		s.Close()
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
 		t.Fatal("legacy map was silently accepted")
 	}
 	if !strings.Contains(err.Error(), "settings") || !strings.Contains(err.Error(), "config.example.toml") || strings.Contains(err.Error(), "do-not-log-cookie") {

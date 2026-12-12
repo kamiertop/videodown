@@ -81,7 +81,7 @@ func (s *State) stageAllLibrary(navigate ...func(string)) {
 		return
 	}
 	api, tab, favID, colID := s.api, s.library.tab, s.library.folderID, s.library.collectionID
-	name, total := s.libraryTitleAndTotal()
+	name, total := s.libraryTitleAndTotal(tab)
 	if tab == "collection" && colID == 0 || tab != "collection" && favID == 0 {
 		return
 	}

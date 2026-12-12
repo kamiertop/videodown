@@ -1,10 +1,7 @@
 package gui
 
 import (
-	"image/png"
 	"math"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -38,56 +35,13 @@ func TestSettingsLayoutAndPersistence(t *testing.T) {
 			s.router.Push(path)
 			test.Frame()
 			test.Advance(300 * time.Millisecond)
-			nav, ok := test.Find("设置分类")
-			if !ok || size[0] >= 768 && nav.W != 176 || size[0] < 768 && nav.W < float32(size[0]-2) {
-				t.Fatalf("settings category rail at %v: %+v", size, nav)
-			}
-			form, ok := test.Find("设置表单")
-			if !ok || size[0] >= 768 && form.X < nav.X+nav.W || size[0] < 768 && form.Y < nav.Y+nav.H || form.X+form.W > float32(size[0]) {
-				t.Fatalf("settings form overflows: %+v", form)
-			}
-			if id == "bilibili" {
-				var first ui.Rect
-				for index, label := range []string{"不休眠", "1 秒", "2 秒", "3 秒", "5 秒", "10 秒", "15 秒", "20 秒", "30 秒", "60 秒"} {
-					bounds, ok := test.Find(label)
-					if !ok {
-						t.Fatalf("missing sleep preset %q", label)
-					}
-					if index == 0 {
-						first = bounds
-					}
-					if math.Abs(float64(bounds.W-first.W)) > .5 || bounds.H != first.H || bounds.X < form.X || bounds.X+bounds.W > form.X+form.W+.5 {
-						t.Fatalf("sleep preset dimensions differ at %v: %s %+v, first %+v", size, label, bounds, first)
-					}
-				}
-			}
-			if id == "download" {
-				slider, ok := test.Find("下载后休眠滑块")
-				if !ok || slider.W < 140 {
-					t.Fatalf("sleep slider collapsed at %v: %+v", size, slider)
-				}
-			}
-			if id == "filename" {
-				for _, label := range []string{"{title}", "{author}", "{publish_date}", "{date}"} {
-					bounds, ok := test.Find(label)
-					if !ok || bounds.X+bounds.W > float32(size[0]) {
-						t.Fatalf("filename field overflows: %s %+v", label, bounds)
-					}
-				}
-			}
+			checkSettingsLayout(t, test, size, id)
 			if size[0] == 1200 {
 				name := id
 				if name == "" {
 					name = "general"
 				}
-				file, err := os.Create(filepath.Join(os.TempDir(), "settings-"+name+".png"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := png.Encode(file, test.Image()); err != nil {
-					t.Fatal(err)
-				}
-				file.Close()
+				saveScreenshot(t, "settings-"+name+".png", test.Image())
 			}
 		}
 	}
@@ -245,15 +199,7 @@ func TestSettingsSaveDoesNotMoveFormAndToastExpires(t *testing.T) {
 			t.Fatal("missing save feedback")
 		}
 		if save == 0 {
-			file, err := os.Create(filepath.Join(os.TempDir(), "settings-save-feedback.png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			err = png.Encode(file, test.Image())
-			file.Close()
-			if err != nil {
-				t.Fatal(err)
-			}
+			saveScreenshot(t, "settings-save-feedback.png", test.Image())
 			// 让第一条 toast 走过大半寿命但仍存活，再触发第二次保存。
 			test.Advance(toastSuccessTimeout*3/4 - 200*time.Millisecond)
 		}
@@ -329,14 +275,7 @@ func TestFFmpegInstallGuideLinkAndCopy(t *testing.T) {
 	if !test.HasText("brew install ffmpeg") {
 		t.Fatal("copy feedback removed the code block")
 	}
-	file, err := os.Create(filepath.Join(os.TempDir(), "settings-ffmpeg-guide.png"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer file.Close()
-	if err := png.Encode(file, test.Image()); err != nil {
-		t.Fatal(err)
-	}
+	saveScreenshot(t, "settings-ffmpeg-guide.png", test.Image())
 }
 
 func TestShellToastNotifications(t *testing.T) {
@@ -368,5 +307,46 @@ func TestShellToastNotifications(t *testing.T) {
 	}
 	if writes := test.OwnedWrites(); len(writes) != 0 {
 		t.Fatalf("unexpected signal writes while rendering toasts: %v", writes)
+	}
+}
+
+func checkSettingsLayout(t *testing.T, test *ui.Tester, size [2]int, id string) {
+	t.Helper()
+	nav, ok := test.Find("设置分类")
+	if !ok || size[0] >= 768 && nav.W != 176 || size[0] < 768 && nav.W < float32(size[0]-2) {
+		t.Fatalf("settings category rail at %v: %+v", size, nav)
+	}
+	form, ok := test.Find("设置表单")
+	if !ok || size[0] >= 768 && form.X < nav.X+nav.W || size[0] < 768 && form.Y < nav.Y+nav.H || form.X+form.W > float32(size[0]) {
+		t.Fatalf("settings form overflows: %+v", form)
+	}
+	if id == "bilibili" {
+		var first ui.Rect
+		for index, label := range []string{"不休眠", "1 秒", "2 秒", "3 秒", "5 秒", "10 秒", "15 秒", "20 秒", "30 秒", "60 秒"} {
+			bounds, ok := test.Find(label)
+			if !ok {
+				t.Fatalf("missing sleep preset %q", label)
+			}
+			if index == 0 {
+				first = bounds
+			}
+			if math.Abs(float64(bounds.W-first.W)) > .5 || bounds.H != first.H || bounds.X < form.X || bounds.X+bounds.W > form.X+form.W+.5 {
+				t.Fatalf("sleep preset dimensions differ at %v: %s %+v, first %+v", size, label, bounds, first)
+			}
+		}
+	}
+	if id == "download" {
+		slider, ok := test.Find("下载后休眠滑块")
+		if !ok || slider.W < 140 {
+			t.Fatalf("sleep slider collapsed at %v: %+v", size, slider)
+		}
+	}
+	if id == "filename" {
+		for _, label := range []string{"{title}", "{author}", "{publish_date}", "{date}"} {
+			bounds, ok := test.Find(label)
+			if !ok || bounds.X+bounds.W > float32(size[0]) {
+				t.Fatalf("filename field overflows: %s %+v", label, bounds)
+			}
+		}
 	}
 }

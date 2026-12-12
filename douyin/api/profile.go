@@ -13,7 +13,7 @@ func (d *Douyin) Profile() (model.MyInfoResponse, error) {
 	if err != nil {
 		return resp, fmt.Errorf("获取公共请求头失败: %w", err)
 	}
-	queryParams, err := d.publicQueryParams()
+	queryParams, uifid, err := d.publicQueryParams()
 	if err != nil {
 		return resp, fmt.Errorf("获取公共查询参数失败: %w", err)
 	}
@@ -26,7 +26,7 @@ func (d *Douyin) Profile() (model.MyInfoResponse, error) {
 		}).
 		SetHeaders(publicHeaders).
 		SetHeader(Referer, "https://www.douyin.com/follow/").
-		SetHeader("Uifid", queryParams["uifid"].(string)).
+		SetHeader("Uifid", uifid).
 		Do().
 		Into(&resp)
 	if err != nil {

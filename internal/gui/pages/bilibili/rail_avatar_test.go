@@ -25,7 +25,9 @@ func TestRailAvatarLoadsOnFollowsPage(t *testing.T) {
 			img.Set(x, y, color.RGBA{R: 220, G: 30, B: 30, A: 255})
 		}
 	}
-	png.Encode(&buf, img)
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(buf.Bytes()) }))
 	defer srv.Close()
 

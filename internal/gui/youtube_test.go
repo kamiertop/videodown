@@ -1,9 +1,6 @@
 package gui
 
 import (
-	"image/png"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -53,15 +50,7 @@ func TestYouTubeEntryAndForm(t *testing.T) {
 			t.Fatal("navigation lost input")
 		}
 		if size[0] == 760 {
-			file, err := os.Create(filepath.Join(os.TempDir(), "youtube-page.png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			err = png.Encode(file, test.Image())
-			file.Close()
-			if err != nil {
-				t.Fatal(err)
-			}
+			saveScreenshot(t, "youtube-page.png", test.Image())
 		}
 	}
 }

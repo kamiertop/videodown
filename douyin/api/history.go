@@ -19,11 +19,11 @@ func (d *Douyin) History(maxCursor int, status, category, directory int) (model.
 	if err != nil {
 		return resp, err
 	}
-	queryParams, err := d.publicQueryParams()
+	queryParams, uifid, err := d.publicQueryParams()
 	if err != nil {
 		return resp, err
 	}
-	publicHeaders["Uifid"] = queryParams["uifid"].(string)
+	publicHeaders["Uifid"] = uifid
 	queryParams["max_cursor"] = maxCursor
 	queryParams["count"] = 20
 	queryParams["status"] = status

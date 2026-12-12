@@ -102,7 +102,7 @@ func (b *BiliBili) PlayHistory(cursor int, viewAt int) (model.PlayHistoryData, e
 		b.logger.Errorf("request play history error, code: %d, message: %s", resp.Code, resp.Message)
 		return resp.Data, fmt.Errorf("获取播放历史失败: %s", resp.Message)
 	}
-	b.logger.Infof("cursor: %v", resp.Data.Cursor)
+	b.logger.Debugf("play history cursor: %v", resp.Data.Cursor)
 
 	return resp.Data, nil
 }

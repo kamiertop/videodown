@@ -27,7 +27,11 @@ func testAPI(t *testing.T) (*BiliBili, *storage.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { store.Close() })
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 
 	return New(logger.New(), store), store
 }
@@ -78,8 +82,12 @@ func TestNativeQRLoginPersistsAndLogoutClearsSharedStore(t *testing.T) {
 
 func TestFollowErrorIsNotAnEmptySuccessfulPage(t *testing.T) {
 	b, store := testAPI(t)
-	store.UpdateConfig(func(c *storage.Config) error { c.Bilibili.Auth.Cookie = "SESSDATA=test"; return nil })
-	store.UpdateConfig(func(c *storage.Config) error { c.Bilibili.Auth.UID = 42; return nil })
+	if err := store.UpdateConfig(func(c *storage.Config) error { c.Bilibili.Auth.Cookie = "SESSDATA=test"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdateConfig(func(c *storage.Config) error { c.Bilibili.Auth.UID = 42; return nil }); err != nil {
+		t.Fatal(err)
+	}
 	b.client.GetClient().Transport = testTransport(func(r *http.Request) (*http.Response, error) {
 		return response(r, `{"code":-101,"message":"未登录"}`), nil
 	})

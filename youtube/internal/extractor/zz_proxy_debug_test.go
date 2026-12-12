@@ -30,7 +30,9 @@ func TestLiveProxyDebug(t *testing.T) {
 		t.Logf("bare netclient GET: err=%v elapsed=%v", err, time.Since(start).Round(time.Millisecond))
 	} else {
 		t.Logf("bare netclient GET: status=%d elapsed=%v", resp.StatusCode, time.Since(start).Round(time.Millisecond))
-		resp.Body.Close()
+		if err := resp.Body.Close(); err != nil {
+			t.Error(err)
+		}
 	}
 
 	// 2) extractor 的 httpDo 路径（VisionOS UA、Cookie 头等）

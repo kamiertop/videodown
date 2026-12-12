@@ -66,18 +66,18 @@ func browserPlatform() string {
 	}
 }
 
-func (d *Douyin) publicQueryParams() (map[string]any, error) {
+func (d *Douyin) publicQueryParams() (map[string]any, string, error) {
 	webId, err := d.getWebId()
 	if err != nil {
-		return nil, fmt.Errorf("获取 webId 失败: %w", err)
+		return nil, "", fmt.Errorf("获取 webId 失败: %w", err)
 	}
 	msToken, err := d.getMsToken()
 	if err != nil {
-		return nil, fmt.Errorf("获取 msToken 失败: %w", err)
+		return nil, "", fmt.Errorf("获取 msToken 失败: %w", err)
 	}
 	p, err := d.cookieQuery()
 	if err != nil {
-		return nil, fmt.Errorf("获取 cookie 参数失败: %w", err)
+		return nil, "", fmt.Errorf("获取 cookie 参数失败: %w", err)
 	}
 
 	return map[string]any{
@@ -114,7 +114,7 @@ func (d *Douyin) publicQueryParams() (map[string]any, error) {
 		"verifyFp":            p.verifyFp,
 		"fp":                  p.fp,
 		"msToken":             msToken,
-	}, nil
+	}, p.uifid, nil
 }
 
 func (d *Douyin) publicHeaders() (map[string]string, error) {

@@ -130,7 +130,10 @@ func (s *State) Enter(path string) {
 	s.activePath = path
 	if (section == "favorite" || section == "collection") && s.library.tab != section {
 		s.library.tab = section
-		s.selected = resetSelection(s.selected)
+		// Retained cards stay bound to their selection signals across tab changes.
+		for _, picked := range s.selected {
+			picked.Set(false)
+		}
 	}
 	s.enter(section)
 }
@@ -165,25 +168,13 @@ func (s *State) Form(path string, navigate func(string), goBack func()) {
 			})
 			return
 		}
-		ui.Show(detail, func() {
-			ui.Column().Key(path).Style(tokens.FullFill, tokens.PageContent, mygostyle.FontSize(tokens.Body())).Children(func() {
-				s.authorRoute(mid, navigate, goBack)
-			})
-		})
 		components.ScrollArea(s.scroll(path), components.ScrollAreaOptions{}, func() {
 			height := c.Size()
 			body := ui.Column().Key(section).Style(tokens.FillWidth, mygostyle.MinHeight(func() mygostyle.Length {
 				return mygostyle.Px(max(0, height.Get().Height-tokens.TitlebarHeight-2*tokens.BorderWidth))
 			}), tokens.PageContent, mygostyle.FontSize(tokens.Body()))
 			body.Children(func() {
-				switch section {
-				case "dynamic":
-					s.dynamicPage(navigate)
-				case "play-history":
-					s.playHistoryPage(navigate)
-				default:
-					ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) { s.Render(section, navigate) })
-				}
+				s.Render(section, navigate)
 			})
 		}).Key(path).Style(tokens.FlexFill)
 	})
@@ -206,7 +197,7 @@ func (s *State) Render(section string, navigate func(string)) {
 	case "dynamic":
 		s.dynamicPage(navigate)
 	case "favorite", "collection":
-		s.favorites(navigate)
+		libraryView{State: s, tab: section}.favorites(navigate)
 	case "play-history":
 		s.playHistoryPage(navigate)
 	case "history":

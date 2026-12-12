@@ -3,9 +3,6 @@ package gui
 import (
 	"fmt"
 	"image/color"
-	"image/png"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -97,27 +94,11 @@ func TestShellAllRoutesAndSizes(t *testing.T) {
 						}
 					}
 					if size[0] == 1200 {
-						file, err := os.Create(filepath.Join(os.TempDir(), p.ID+"-navigation.png"))
-						if err != nil {
-							t.Fatal(err)
-						}
-						err = png.Encode(file, test.Image())
-						file.Close()
-						if err != nil {
-							t.Fatal(err)
-						}
+						saveScreenshot(t, p.ID+"-navigation.png", test.Image())
 					}
 				}
 				if p.ID == "bilibili" && path == "/bilibili/favorite" {
-					f, err := os.Create(filepath.Join(os.TempDir(), fmt.Sprintf("bilibili-native-%d.png", size[0])))
-					if err != nil {
-						t.Fatal(err)
-					}
-					err = png.Encode(f, test.Image())
-					f.Close()
-					if err != nil {
-						t.Fatal(err)
-					}
+					saveScreenshot(t, fmt.Sprintf("bilibili-native-%d.png", size[0]), test.Image())
 				}
 				if test.HasText("页面不存在：" + path) {
 					t.Fatalf("missing route: %s", path)
@@ -132,26 +113,12 @@ func TestShellAllRoutesAndSizes(t *testing.T) {
 	test.Resize(float32(1200), float32(880))
 	test.Frame()
 	test.Advance(300 * time.Millisecond)
-	f, err := os.Create(filepath.Join(os.TempDir(), "shell-home.png"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	if err := png.Encode(f, test.Image()); err != nil {
-		t.Fatal(err)
-	}
+	saveScreenshot(t, "shell-home.png", test.Image())
 	s.router.Push("/settings")
 	test.Resize(float32(760), float32(600))
 	test.Frame()
 	test.Advance(300 * time.Millisecond)
-	narrow, err := os.Create(filepath.Join(os.TempDir(), "shell-settings.png"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer narrow.Close()
-	if err := png.Encode(narrow, test.Image()); err != nil {
-		t.Fatal(err)
-	}
+	saveScreenshot(t, "shell-settings.png", test.Image())
 }
 
 func TestSettingsFormState(t *testing.T) {

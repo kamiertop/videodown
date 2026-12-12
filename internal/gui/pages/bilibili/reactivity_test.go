@@ -3,7 +3,9 @@ package bilibili
 import (
 	"image"
 	"image/color"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -501,6 +503,217 @@ func TestResizeKeepsBilibiliDownloadAndAuthorViewsMounted(t *testing.T) {
 				t.Fatalf("resize within the same layout created %d elements", after-made)
 			}
 			checkClean(t, test)
+		})
+	}
+}
+
+func TestLibraryReusesCardsAcrossRefreshes(t *testing.T) {
+	for _, tab := range []string{"favorite", "collection"} {
+		t.Run(tab, func(t *testing.T) {
+			s := NewState()
+			s.auth.loggedIn = true
+			s.library.tab = tab
+			s.library.folderID = 1
+			s.library.collectionID = 1
+			s.library.folders.Loaded = true
+			s.library.collections.Loaded = true
+			add := func(i int) {
+				title := "视频" + strconv.Itoa(i)
+				bvid := "BV" + strconv.Itoa(i)
+				if tab == "favorite" {
+					s.library.folderDetail.Data.Medias = append(s.library.folderDetail.Data.Medias, model.FavoriteMedias{ID: i, Type: 2, Bvid: bvid, Title: title})
+				} else {
+					s.library.collectionDetail.Data.Medias = append(s.library.collectionDetail.Data.Medias, model.CollectionItemMedias{ID: int64(i), Bvid: bvid, Title: title})
+				}
+			}
+			for i := range 50 {
+				add(i)
+			}
+			test := routeTester(s, "/bilibili/"+tab)
+			t.Cleanup(test.Close)
+			requireTexts(t, test, "视频0")
+			before := test.Stats().Made
+			for range 3 {
+				s.refreshResources()
+				test.Frame()
+			}
+			if made := test.Stats().Made - before; made != 0 {
+				t.Fatalf("unrelated refreshes made %d nodes", made)
+			}
+			add(50)
+			s.refreshResources()
+			requireTexts(t, test, "视频50", "51 个视频（已加载 51）")
+			if made := test.Stats().Made - before; made >= 100 {
+				t.Fatalf("one new video made %d nodes", made)
+			}
+			if err := test.Click("选择视频：视频0"); err != nil {
+				t.Fatal(err)
+			}
+			requireTexts(t, test, "下载已选 (1)")
+			checkClean(t, test)
+		})
+	}
+}
+
+func TestProfileTracksOnlyDisplayedAccountState(t *testing.T) {
+	s := NewState()
+	s.auth.loggedIn = true
+	s.auth.account.Name = "测试用户"
+	test := routeTester(s, "/bilibili/profile")
+	t.Cleanup(test.Close)
+	requireTexts(t, test, "测试用户")
+	before := test.Stats().Made
+	s.refreshResources()
+	test.Frame()
+	if made := test.Stats().Made - before; made != 0 {
+		t.Fatalf("unrelated refresh made %d nodes", made)
+	}
+	s.auth.loggedIn = false
+	s.auth.qrStatus = "等待扫码"
+	s.refreshResources()
+	requireTexts(t, test, "扫码登录", "等待扫码")
+	forbidTexts(t, test, "测试用户")
+	checkClean(t, test)
+}
+
+func TestLibraryAutoPageAfterFirstLoad(t *testing.T) {
+	s := NewState()
+	s.auth.loggedIn = true
+	s.library.folders.Loaded = true
+	s.library.folderID = 12
+	s.library.folderDetail.Loading = true
+	var pending []func()
+	requests := 0
+	s.Configure(&biliapi.BiliBili{}, guiruntime.Runtime{
+		Run:   func(func() error, func(error)) { requests++ },
+		After: func(_ time.Duration, fn func()) func() { pending = append(pending, fn); return func() {} },
+	})
+	test := routeTester(s, "/bilibili/favorite")
+	t.Cleanup(test.Close)
+	requireTexts(t, test, "正在加载收藏视频")
+	s.library.folderDetail.Loading = false
+	s.library.folderDetail.Loaded = true
+	s.library.folderDetail.Data = model.FavoriteData{HasMore: true, Medias: []model.FavoriteMedias{{ID: 1, Bvid: "BV1", Type: 2, Title: "首条视频"}}}
+	s.library.folderPage = 1
+	s.refreshResources()
+	requireTexts(t, test, "首条视频")
+	for _, fn := range pending {
+		fn()
+	}
+	if requests != 1 || !s.library.folderDetail.Loading {
+		t.Fatalf("expected one auto-page request, got %d", requests)
+	}
+	requireTexts(t, test, "首条视频", "正在加载收藏视频")
+}
+
+func TestFeedPaginationKeepsExistingRows(t *testing.T) {
+	for _, section := range []string{"dynamic", "play-history"} {
+		t.Run(section, func(t *testing.T) {
+			s := NewState()
+			s.auth.loggedIn = true
+			s.dynamic.items.Loaded = true
+			s.play.items.Loaded = true
+			add := func(i int) {
+				id := strconv.Itoa(i)
+				s.dynamic.items.Data.Items = append(s.dynamic.items.Data.Items, model.DynamicArchiveItem{Title: "视频" + id, Bvid: "BV" + id})
+				s.play.items.Data.List = append(s.play.items.Data.List, model.PlayHistoryItem{Title: "视频" + id, History: model.PlayHistory{Bvid: "BV" + id}})
+			}
+			for i := range 50 {
+				add(i)
+			}
+			test := routeTester(s, "/bilibili/"+section)
+			t.Cleanup(test.Close)
+			requireTexts(t, test, "视频0")
+			before := test.Stats().Made
+			for range 3 {
+				s.refreshResources()
+				test.Frame()
+			}
+			if made := test.Stats().Made - before; made != 0 {
+				t.Fatalf("unrelated updates made %d nodes", made)
+			}
+			for i := range 3 {
+				s.dynamic.more.Loading, s.play.more.Loading = true, true
+				s.refreshResources()
+				requireTexts(t, test, "正在加载更多")
+				s.dynamic.more.Loading, s.play.more.Loading = false, false
+				add(50 + i)
+				s.refreshResources()
+				requireTexts(t, test, "视频"+strconv.Itoa(50+i))
+				if made := test.Stats().Made - before; made >= 100 {
+					t.Fatalf("appending one video made %d nodes", made)
+				}
+				before = test.Stats().Made
+			}
+			checkClean(t, test)
+		})
+	}
+}
+
+func TestRetainedLibraryDoesNotFollowOtherTab(t *testing.T) {
+	s := NewState()
+	s.auth.loggedIn = true
+	s.library.folderID, s.library.collectionID = 1, 2
+	s.library.folders.Loaded, s.library.collections.Loaded = true, true
+	for i := range 50 {
+		s.library.folderDetail.Data.Medias = append(s.library.folderDetail.Data.Medias, model.FavoriteMedias{ID: i, Type: 2, Bvid: "BV" + strconv.Itoa(i), Title: "收藏" + strconv.Itoa(i)})
+		s.library.collectionDetail.Data.Medias = append(s.library.collectionDetail.Data.Medias, model.CollectionItemMedias{ID: int64(i), Bvid: "BVother" + strconv.Itoa(i), Title: "合集" + strconv.Itoa(i)})
+	}
+	test := routeTester(s, "/bilibili/favorite")
+	t.Cleanup(test.Close)
+	requireTexts(t, test, "收藏0")
+	before := test.Stats().Made
+	for _, tab := range []string{"collection", "favorite", "collection", "favorite"} {
+		s.Enter("/bilibili/" + tab)
+		s.refreshResources()
+		test.Frame()
+	}
+	if made := test.Stats().Made - before; made != 0 {
+		t.Fatalf("retained library made %d nodes", made)
+	}
+	requireTexts(t, test, "收藏0")
+	forbidTexts(t, test, "合集0")
+}
+
+func TestFeedAutoPageTracksCursorAfterAppend(t *testing.T) {
+	for _, section := range []string{"dynamic", "play-history"} {
+		t.Run(section, func(t *testing.T) {
+			s := NewState()
+			s.auth.loggedIn = true
+			s.dynamic.items.Loaded, s.dynamic.hasMore, s.dynamic.offset = true, true, "first"
+			s.play.items.Loaded, s.play.hasMore, s.play.cursor.Max = true, true, 1
+			s.dynamic.items.Data.Items = []model.DynamicArchiveItem{{Bvid: "BV1"}}
+			s.play.items.Data.List = []model.PlayHistoryItem{{History: model.PlayHistory{Bvid: "BV1"}}}
+			var pending []func()
+			requests := 0
+			s.Configure(&biliapi.BiliBili{}, guiruntime.Runtime{
+				Run:   func(func() error, func(error)) { requests++ },
+				After: func(_ time.Duration, fn func()) func() { pending = append(pending, fn); return func() {} },
+			})
+			test := routeTester(s, "/bilibili/"+section)
+			t.Cleanup(test.Close)
+			drain := func() {
+				timers := pending
+				pending = nil
+				for _, fn := range timers {
+					fn()
+				}
+				test.Frame()
+			}
+			drain()
+			if requests != 1 {
+				t.Fatalf("first cursor requested %d times", requests)
+			}
+			s.dynamic.more.Loading, s.play.more.Loading = false, false
+			s.dynamic.offset, s.play.cursor.Max = "second", 2
+			s.dynamic.items.Data.Items = append(s.dynamic.items.Data.Items, model.DynamicArchiveItem{Bvid: "BV2"})
+			s.play.items.Data.List = append(s.play.items.Data.List, model.PlayHistoryItem{History: model.PlayHistory{Bvid: "BV2"}})
+			s.refreshResources()
+			test.Frame()
+			drain()
+			if requests != 2 {
+				t.Fatalf("expected one request per cursor, got %d", requests)
+			}
 		})
 	}
 }

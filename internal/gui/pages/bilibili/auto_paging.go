@@ -38,10 +38,46 @@ func (f *feed[T]) ready(scroll *ui.ScrollState) bool {
 	return scroll.Y() > f.autoAtY+1 && scroll.Y()+tokens.DynamicAutoLoadThreshold >= scroll.MaxY()
 }
 
-// maybeAutoLoadFeed 滚动接近底部时补一页：canLoad 是板块特有的一致性
-// 守卫（如动态的 offset 非空），unchanged 在定时器回调里确认游标未变；
-// 两者都会在回调时重新求值。
-func maybeAutoLoadFeed[T any](s *State, f *feed[T], scrollKey, section string, canLoad func() bool, unchanged func() bool, loadMore func()) {
+// Reposts and repeated plays may share a video ID on the first page.
+type feedKey struct {
+	ID         string
+	Occurrence int
+}
+
+type feedRow[T any] struct {
+	key  feedKey
+	item T
+}
+
+func feedRows[T any](s *State, items func() []T, id func(T) string, render func(T)) {
+	ui.For(func() []feedRow[T] {
+		s.resourceRevision.Get()
+		values := items()
+		rows := make([]feedRow[T], 0, len(values))
+		seen := make(map[string]int, len(values))
+		for _, v := range values {
+			k := id(v)
+			rows = append(rows, feedRow[T]{feedKey{k, seen[k]}, v})
+			seen[k]++
+		}
+		return rows
+	}, func(row feedRow[T]) feedKey { return row.key }, func(row feedRow[T]) { render(row.item) })
+}
+
+type feedFooter struct {
+	loading, fallback bool
+	failure           string
+}
+
+func (f *feed[T]) footer(s *State, scrollKey string) feedFooter {
+	s.resourceRevision.Get()
+	fallback := f.hasMore && (s.runtime.After == nil || f.autoFill >= tokens.DynamicAutoFillLimit && ui.Untrack(s.scroll(scrollKey).MaxY) <= 0)
+	return feedFooter{f.more.Loading, fallback, f.more.Error}
+}
+
+// Capture the current cursor when scheduling, not when mounting the list.
+// Recheck it after layout so a completed request cannot trigger a stale page.
+func maybeAutoLoadFeed[T any, C comparable](s *State, f *feed[T], scrollKey, section string, cursor func() C, canLoad func() bool, loadMore func()) {
 	if canLoad == nil {
 		canLoad = func() bool { return true }
 	}
@@ -50,19 +86,20 @@ func maybeAutoLoadFeed[T any](s *State, f *feed[T], scrollKey, section string, c
 		return
 	}
 	ui.Effect(func() {
+		s.resourceRevision.Get()
 		nearEnd := f.ready(scroll)
 		if !nearEnd || f.autoPending || f.more.Loading || f.more.Error != "" || !f.hasMore || !canLoad() {
 			return
 		}
 		f.autoPending = true
-		epoch, generation := s.epoch, f.generation
+		epoch, generation, at := s.epoch, f.generation, cursor()
 		s.runtime.After(0, func() {
 			if s.stopped || s.epoch != epoch || f.generation != generation {
 				return
 			}
 			f.autoPending = false
 			state := s.scroll(scrollKey)
-			if s.section != section || !unchanged() || f.more.Error != "" || !canLoad() || !f.ready(state) {
+			if s.section != section || cursor() != at || f.more.Error != "" || !canLoad() || !f.ready(state) {
 				return
 			}
 			if state.MaxY() <= 0 {

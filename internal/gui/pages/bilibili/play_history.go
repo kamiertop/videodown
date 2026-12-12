@@ -120,15 +120,15 @@ func (s *State) stageSelectedPlayHistory(navigate func(string)) {
 			s.stagePlayHistory(item)
 		}
 	}
-	s.play.picked = resetSelection(s.play.picked)
+	for _, picked := range s.play.picked {
+		picked.Set(false)
+	}
 	navigate("/bilibili/download")
 }
 
 func (s *State) maybeAutoLoadPlayHistory() {
-	cursor := s.play.cursor
 	maybeAutoLoadFeed(s, &s.play.feed, "play-history-videos", "play-history",
-		nil,
-		func() bool { return s.play.cursor == cursor },
+		func() model.PlayHistoryCursor { return s.play.cursor }, nil,
 		func() { s.loadPlayHistory(true) })
 }
 
@@ -142,7 +142,7 @@ func (s *State) playHistoryPage(navigate func(string)) {
 		func() {
 			panel("播放历史记录", func() {
 				s.playHistoryToolbar(navigate)
-				ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) { s.playHistoryVideos(navigate) })
+				s.playHistoryVideos(navigate)
 			}).Style(mygostyle.Height(func() mygostyle.Length {
 				return mygostyle.
 					Px(max(400, c.Size().Get().Height-tokens.TitlebarHeight-2*tokens.PagePadding-2*tokens.BorderWidth))
@@ -166,7 +166,8 @@ func (s *State) playHistoryToolbar(navigate func(string)) {
 				return s.play.items.Loading
 			},
 		}).Style(mygostyle.Height(32), mygostyle.NoShrink(true)).OnClick(func() { s.loadPlayHistory(false) })
-		ui.Dynamic(func() {
+		type counts struct{ selected, selectable int }
+		ui.DynamicOn(func() counts {
 			s.resourceRevision.Get()
 			selected := s.playHistorySelectedCount()
 			selectable := 0
@@ -175,6 +176,9 @@ func (s *State) playHistoryToolbar(navigate func(string)) {
 					selectable++
 				}
 			}
+			return counts{selected, selectable}
+		}, func(c counts) {
+			selected, selectable := c.selected, c.selectable
 			allSelected := selectable > 0 && selected == selectable
 			selectLabel := "全选"
 			if allSelected {
@@ -195,49 +199,60 @@ func (s *State) playHistoryToolbar(navigate func(string)) {
 }
 
 func (s *State) playHistoryVideos(navigate func(string)) {
-	items := s.play.items.Data.List
-	if s.play.items.Loading && !s.play.items.Loaded {
-		empty("正在加载播放历史", "loader-circle")
-		return
-	}
-	if s.play.items.Error != "" {
-		ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceLarge)).Children(func() {
-			s.errorRow(s.play.items.Error, func() { s.loadPlayHistory(false) })
-		})
-		return
-	}
-	if len(items) == 0 {
-		empty("暂无播放历史", "history")
-		return
-	}
-	components.ScrollArea(s.scroll("play-history-videos"), components.ScrollAreaOptions{}, func() {
-		ui.Column().Style(
-			tokens.FillWidth,
-			mygostyle.Padding(tokens.SpaceMedium, tokens.ScrollbarGutter, tokens.SpaceMedium, tokens.SpaceMedium),
-			mygostyle.Gap(tokens.SpaceMedium),
-		).Children(func() {
-			ui.Box().Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(false), mygostyle.Fr(1))) }), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
-				for _, item := range items {
-					s.mediaCardWithSelection(item.History.Bvid, playHistoryTitle(item), item.Cover,
-						item.AuthorName, playHistoryDuration(item), 0, 0, item.ViewAt, uint64(max(int64(0), item.AuthorMid)), navigate,
-						s.playHistorySelection(item.History.Bvid))
-				}
-			})
-			if s.play.more.Loading {
-				caption("正在加载更多")
-			}
-			if s.play.more.Error != "" {
-				s.errorRow(s.play.more.Error, func() { s.loadPlayHistory(true) })
-			}
-			shortListFallback := s.play.hasMore && (s.runtime.After == nil ||
-				s.play.autoFill >= tokens.DynamicAutoFillLimit && ui.Untrack(s.scroll("play-history-videos").MaxY) <= 0)
-			if shortListFallback && s.play.more.Error == "" && !s.play.more.Loading {
-				button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() {
-					s.play.autoFill = 0
-					s.loadPlayHistory(true)
+	ui.Show(func() bool {
+		s.resourceRevision.Get()
+		return len(s.play.items.Data.List) > 0 && !s.play.items.Loading && s.play.items.Error == ""
+	}, func() {
+		components.ScrollArea(s.scroll("play-history-videos"), components.ScrollAreaOptions{}, func() {
+			ui.Column().Style(
+				tokens.FillWidth,
+				mygostyle.Padding(tokens.SpaceMedium, tokens.ScrollbarGutter, tokens.SpaceMedium, tokens.SpaceMedium),
+				mygostyle.Gap(tokens.SpaceMedium),
+			).Children(func() {
+				ui.Box().Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(false), mygostyle.Fr(1))) }), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+					feedRows(s, func() []model.PlayHistoryItem { return s.play.items.Data.List }, playHistoryKey, func(item model.PlayHistoryItem) {
+						s.mediaCardWithSelection(item.History.Bvid, playHistoryTitle(item), item.Cover,
+							item.AuthorName, playHistoryDuration(item), 0, 0, item.ViewAt, uint64(max(int64(0), item.AuthorMid)), navigate,
+							s.playHistorySelection(item.History.Bvid))
+					})
 				})
+				ui.DynamicOn(func() feedFooter { return s.play.footer(s, "play-history-videos") }, func(status feedFooter) {
+					if status.loading {
+						caption("正在加载更多")
+					}
+					if status.failure != "" {
+						s.errorRow(status.failure, func() { s.loadPlayHistory(true) })
+					}
+					if status.fallback && status.failure == "" && !status.loading {
+						button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() {
+							s.play.autoFill = 0
+							s.loadPlayHistory(true)
+						})
+					}
+				})
+			})
+		}).Key("play-history-scroll").Style(tokens.FlexFillY)
+		s.maybeAutoLoadPlayHistory()
+	}, func() {
+		type placeholder struct {
+			loading bool
+			failure string
+		}
+		ui.DynamicOn(func() placeholder {
+			s.resourceRevision.Get()
+			return placeholder{s.play.items.Loading && !s.play.items.Loaded, s.play.items.Error}
+		}, func(status placeholder) {
+			if status.loading {
+				empty("正在加载播放历史", "loader-circle")
+				return
 			}
+			if status.failure != "" {
+				ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceLarge)).Children(func() {
+					s.errorRow(status.failure, func() { s.loadPlayHistory(false) })
+				})
+				return
+			}
+			empty("暂无播放历史", "history")
 		})
-	}).Key("play-history-scroll").Style(tokens.FlexFillY)
-	s.maybeAutoLoadPlayHistory()
+	})
 }

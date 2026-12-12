@@ -269,38 +269,7 @@ func (s *State) authorListsView() {
 								s.loadAuthorLists(1, false)
 							}
 						})
-						for _, item := range lists.SeasonsList {
-							if item.Meta.SeasonId <= 0 {
-								continue
-							}
-							name := item.Meta.Title
-							if name == "" {
-								name = item.Meta.Name
-							}
-							authorListItem(name, "合集", item.Meta.Total,
-								item.Meta.SeasonId == s.author.selectedSeason, func() { s.loadSeason(item.Meta.SeasonId, 1, false) })
-						}
-						for _, item := range lists.SeriesList {
-							if item.Meta.SeriesId <= 0 {
-								continue
-							}
-							authorListItem(item.Meta.Name, "系列", item.Meta.Total,
-								item.Meta.SeriesId == s.author.selectedSeries, func() { s.loadSeries(item.Meta.SeriesId, 1, false) })
-						}
-						if s.author.lists.Loading {
-							caption("正在加载列表")
-						}
-						if len(lists.SeasonsList)+len(lists.SeriesList) < lists.Page.Total {
-							key := fmt.Sprintf("author-lists/%d", s.author.info.Data.Mid)
-							scrollKey := fmt.Sprintf("author-videos/%d", s.author.info.Data.Mid)
-							if s.autoPageFallback(key, scrollKey) && s.author.lists.Error == "" && !s.author.lists.Loading {
-								button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).
-									Style(tokens.FillWidth).
-									OnClick(func() {
-										s.continueAutoPage(key, func() { s.loadAuthorLists(s.author.listPage+1, true) })
-									})
-							}
-						}
+						s.authorListItems()
 					})
 				}).Style(mygostyle.NoShrink(true))
 				ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
@@ -509,53 +478,84 @@ func (s *State) authorContentControls(navigate func(string)) {
 	})
 }
 
-func (s *State) authorSeason() {
-	ui.Box().Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(true), mygostyle.Fr(1))) }), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
-		for _, video := range s.author.seasonVideos.Data.Archives {
-			s.mediaCard(video.Bvid, video.Title, video.Pic, s.author.info.Data.Name, duration(video.Duration), video.Stat.View, video.Stat.Danmaku, video.Pubdate)
+func (s *State) authorListItems() {
+	lists := s.author.lists.Data.ItemsLists
+	for _, item := range lists.SeasonsList {
+		if item.Meta.SeasonId <= 0 {
+			continue
 		}
-	})
-	if s.author.seasonVideos.Loading {
-		caption("正在加载合集视频")
+		name := item.Meta.Title
+		if name == "" {
+			name = item.Meta.Name
+		}
+		authorListItem(name, "合集", item.Meta.Total,
+			item.Meta.SeasonId == s.author.selectedSeason, func() { s.loadSeason(item.Meta.SeasonId, 1, false) })
 	}
-	s.errorRow(s.author.seasonVideos.Error, func() {
-		s.loadSeason(s.author.selectedSeason, max(1, s.author.seasonPage+1), s.author.seasonVideos.Loaded)
-	})
-	if len(s.author.seasonVideos.Data.Archives) == 0 && !s.author.seasonVideos.Loading {
-		empty("暂无合集视频", "play")
+	for _, item := range lists.SeriesList {
+		if item.Meta.SeriesId <= 0 {
+			continue
+		}
+		authorListItem(item.Meta.Name, "系列", item.Meta.Total,
+			item.Meta.SeriesId == s.author.selectedSeries, func() { s.loadSeries(item.Meta.SeriesId, 1, false) })
 	}
-	if len(s.author.seasonVideos.Data.Archives) < s.author.seasonVideos.Data.Page.Total {
-		key := fmt.Sprintf("author-videos/%d", s.author.info.Data.Mid)
-		if s.autoPageFallback(key, key) && s.author.seasonVideos.Error == "" && !s.author.seasonVideos.Loading {
-			button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() {
-				s.continueAutoPage(key, func() { s.loadSeason(s.author.selectedSeason, s.author.seasonPage+1, true) })
-			})
+	if s.author.lists.Loading {
+		caption("正在加载列表")
+	}
+	if len(lists.SeasonsList)+len(lists.SeriesList) < lists.Page.Total {
+		key := fmt.Sprintf("author-lists/%d", s.author.info.Data.Mid)
+		scrollKey := fmt.Sprintf("author-videos/%d", s.author.info.Data.Mid)
+		if s.autoPageFallback(key, scrollKey) && s.author.lists.Error == "" && !s.author.lists.Loading {
+			button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).
+				Style(tokens.FillWidth).
+				OnClick(func() {
+					s.continueAutoPage(key, func() { s.loadAuthorLists(s.author.listPage+1, true) })
+				})
 		}
 	}
 }
 
+func (s *State) authorSeason() {
+	r := &s.author.seasonVideos
+	s.authorArchiveGrid(func() {
+		for _, video := range r.Data.Archives {
+			s.mediaCard(video.Bvid, video.Title, video.Pic, s.author.info.Data.Name, duration(video.Duration), video.Stat.View, video.Stat.Danmaku, video.Pubdate)
+		}
+	})
+	s.authorArchiveFooter("合集", len(r.Data.Archives), r.Data.Page.Total, r.Loading, r.Error, func() {
+		s.loadSeason(s.author.selectedSeason, max(1, s.author.seasonPage+1), r.Loaded)
+	})
+}
+
 func (s *State) authorSeries() {
-	ui.Box().Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(true), mygostyle.Fr(1))) }), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
-		for _, video := range s.author.seriesVideos.Data.Archives {
+	r := &s.author.seriesVideos
+	s.authorArchiveGrid(func() {
+		for _, video := range r.Data.Archives {
 			s.mediaCard(video.Bvid, video.Title, video.Pic, s.author.info.Data.Name, duration(video.Duration), video.Stat.View, video.Stat.Danmaku, video.PubDate)
 		}
 	})
-	if s.author.seriesVideos.Loading {
-		caption("正在加载系列视频")
-	}
-	s.errorRow(s.author.seriesVideos.Error, func() {
-		s.loadSeries(s.author.selectedSeries, max(1, s.author.seriesPage+1), s.author.seriesVideos.Loaded)
+	s.authorArchiveFooter("系列", len(r.Data.Archives), r.Data.Page.Total, r.Loading, r.Error, func() {
+		s.loadSeries(s.author.selectedSeries, max(1, s.author.seriesPage+1), r.Loaded)
 	})
-	if len(s.author.seriesVideos.Data.Archives) == 0 && !s.author.seriesVideos.Loading {
-		empty("暂无系列视频", "play")
+}
+
+func (s *State) authorArchiveGrid(cards func()) {
+	ui.Box().Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(true), mygostyle.Fr(1))) }), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(cards)
+}
+
+func (s *State) authorArchiveFooter(kind string, count, total int, loading bool, message string, next func()) {
+	if loading {
+		caption("正在加载" + kind + "视频")
 	}
-	if len(s.author.seriesVideos.Data.Archives) < s.author.seriesVideos.Data.Page.Total {
-		key := fmt.Sprintf("author-videos/%d", s.author.info.Data.Mid)
-		if s.autoPageFallback(key, key) && s.author.seriesVideos.Error == "" && !s.author.seriesVideos.Loading {
-			button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() {
-				s.continueAutoPage(key, func() { s.loadSeries(s.author.selectedSeries, s.author.seriesPage+1, true) })
-			})
-		}
+	s.errorRow(message, next)
+	if count == 0 && !loading {
+		empty("暂无"+kind+"视频", "play")
+	}
+	if count >= total || loading || message != "" {
+		return
+	}
+	key := fmt.Sprintf("author-videos/%d", s.author.info.Data.Mid)
+	if s.autoPageFallback(key, key) {
+		button("继续加载", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() { s.continueAutoPage(key, next) })
 	}
 }
 

@@ -94,7 +94,7 @@ func (d *Douyin) VideoDetail(awemeID string) (model.AwemeItem, error) {
 		StatusCode int             `json:"status_code"`
 		AwemeItem  model.AwemeItem `json:"aweme_detail"`
 	}
-	queryParams, err := d.publicQueryParams()
+	queryParams, uifid, err := d.publicQueryParams()
 	if err != nil {
 		return resp.AwemeItem, fmt.Errorf("获取公共查询参数失败: %w", err)
 	}
@@ -112,14 +112,14 @@ func (d *Douyin) VideoDetail(awemeID string) (model.AwemeItem, error) {
 	params.Set("a_bogus", aBogus)
 	signed, err := websign.XSecSdkWebSignature(
 		"https://www.douyin.com/aweme/v1/web/aweme/detail/?"+params.Encode(),
-		queryParams["uifid"].(string))
+		uifid)
 	if err != nil {
 		return resp.AwemeItem, fmt.Errorf("生成 SecSDK 签名失败: %w", err)
 	}
 	err = d.client.
 		Get(signed).
 		SetHeaders(publicHeaders).
-		SetHeader("Uifid", queryParams["uifid"].(string)).
+		SetHeader("Uifid", uifid).
 		Do().
 		Into(&resp)
 	if err != nil {

@@ -49,40 +49,12 @@ func TestHTTPAndSOCKSProxyRouting(t *testing.T) {
 				local, remote := net.Pipe()
 				go func() {
 					defer remote.Close()
-					remote.SetDeadline(time.Now().Add(2 * time.Second))
+					if err := remote.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+						result <- err
+						return
+					}
 					if scheme != "http" {
-						greeting := make([]byte, 3)
-						if _, err := io.ReadFull(remote, greeting); err != nil {
-							result <- err
-							return
-						}
-						if greeting[0] != 5 || greeting[1] != 1 || greeting[2] != 0 {
-							result <- errors.New("bad SOCKS greeting")
-							return
-						}
-						if _, err := remote.Write([]byte{5, 0}); err != nil {
-							result <- err
-							return
-						}
-						header := make([]byte, 5)
-						if _, err := io.ReadFull(remote, header); err != nil {
-							result <- err
-							return
-						}
-						if header[0] != 5 || header[1] != 1 || header[3] != 3 {
-							result <- errors.New("bad SOCKS connect")
-							return
-						}
-						target := make([]byte, int(header[4])+2)
-						if _, err := io.ReadFull(remote, target); err != nil {
-							result <- err
-							return
-						}
-						if string(target[:len(target)-2]) != "media.test" {
-							result <- errors.New("SOCKS target mismatch")
-							return
-						}
-						if _, err := remote.Write([]byte{5, 0, 0, 1, 127, 0, 0, 1, 0, 80}); err != nil {
+						if err := acceptSOCKS(remote); err != nil {
 							result <- err
 							return
 						}
@@ -145,7 +117,10 @@ func TestHTTPSDownloadThroughAuthenticatedConnectProxy(t *testing.T) {
 		local, remote := net.Pipe()
 		go func() {
 			defer remote.Close()
-			remote.SetDeadline(time.Now().Add(2 * time.Second))
+			if err := remote.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+				result <- err
+				return
+			}
 			connect, err := http.ReadRequest(bufio.NewReader(remote))
 			if err != nil {
 				result <- err
@@ -194,20 +169,40 @@ func TestHTTPSDownloadThroughAuthenticatedConnectProxy(t *testing.T) {
 
 func TestStreamBodyRemainsCancelable(t *testing.T) {
 	client := New("", 0, nil).SetProxy(nil)
+	result := make(chan error, 1)
 	client.SetDial(func(ctx context.Context, network, address string) (net.Conn, error) {
 		local, remote := net.Pipe()
 		go func() {
 			defer remote.Close()
-			remote.SetDeadline(time.Now().Add(2 * time.Second))
-			request, err := http.ReadRequest(bufio.NewReader(remote))
-			if err != nil {
+			if err := remote.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+				result <- err
 				return
 			}
-			request.Body.Close()
-			io.WriteString(remote, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\ndata")
+			request, err := http.ReadRequest(bufio.NewReader(remote))
+			if err != nil {
+				result <- err
+				return
+			}
+			if err := request.Body.Close(); err != nil {
+				result <- err
+				return
+			}
+			if _, err := io.WriteString(remote, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\ndata"); err != nil {
+				result <- err
+				return
+			}
 			// Wait for cancellation to close the connection before sending the rest.
 			var b [1]byte
-			remote.Read(b[:])
+			_, err = remote.Read(b[:])
+			if err == nil {
+				result <- errors.New("unexpected data after cancellation")
+				return
+			}
+			if !errors.Is(err, io.EOF) {
+				result <- fmt.Errorf("expected canceled pipe to close, got %w", err)
+				return
+			}
+			result <- nil
 		}()
 
 		return local, nil
@@ -226,6 +221,9 @@ func TestStreamBodyRemainsCancelable(t *testing.T) {
 	cancel()
 	if _, err := io.ReadAll(response.Body); err == nil {
 		t.Fatal("canceled body read succeeded")
+	}
+	if err := <-result; err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -249,4 +247,35 @@ func TestExplicitProxySwitchIgnoresEnvironmentWhenDisabled(t *testing.T) {
 			}
 		}
 	}
+}
+
+func acceptSOCKS(remote net.Conn) error {
+	greeting := make([]byte, 3)
+	if _, err := io.ReadFull(remote, greeting); err != nil {
+		return err
+	}
+	if greeting[0] != 5 || greeting[1] != 1 || greeting[2] != 0 {
+		return errors.New("bad SOCKS greeting")
+	}
+	if _, err := remote.Write([]byte{5, 0}); err != nil {
+		return err
+	}
+	header := make([]byte, 5)
+	if _, err := io.ReadFull(remote, header); err != nil {
+		return err
+	}
+	if header[0] != 5 || header[1] != 1 || header[3] != 3 {
+		return errors.New("bad SOCKS connect")
+	}
+	target := make([]byte, int(header[4])+2)
+	if _, err := io.ReadFull(remote, target); err != nil {
+		return err
+	}
+	if string(target[:len(target)-2]) != "media.test" {
+		return errors.New("SOCKS target mismatch")
+	}
+	if _, err := remote.Write([]byte{5, 0, 0, 1, 127, 0, 0, 1, 0, 80}); err != nil {
+		return err
+	}
+	return nil
 }
