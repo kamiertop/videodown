@@ -21,7 +21,6 @@ type playlistRow struct {
 }
 
 func (s *State) loadPlaylist(more bool) {
-	defer s.refreshPlaylist()
 	if s.stopped || s.proxyBusy || s.api == nil || s.runtime.Background == nil || s.playlistLoading {
 		return
 	}
@@ -34,6 +33,8 @@ func (s *State) loadPlaylist(more bool) {
 	} else if input == "" {
 		return
 	}
+	defer s.refreshPlaylist()
+	s.playlistRetry = false
 	if s.playlistCancel != nil {
 		s.playlistCancel()
 	}
@@ -41,6 +42,7 @@ func (s *State) loadPlaylist(more bool) {
 	generation := s.playlistGeneration
 	s.playlistLoading, s.playlistError = true, ""
 	if !more {
+		s.playlistEmptyPages = 0
 		s.playlistRows = nil
 		s.playlistRemoved = nil
 		s.playlist = yt.Playlist{}
@@ -64,9 +66,14 @@ func (s *State) loadPlaylist(more bool) {
 			}
 			s.playlistLoading = false
 			if err != nil {
+				s.playlistRetry = more
 				s.playlistError = err.Error()
 				return
 			}
+			if more && result.Continuation == token {
+				result.Continuation = ""
+			}
+			before := len(s.playlistRows)
 			s.playlist = result
 			if !more {
 				if s.playlistList != nil {
@@ -85,6 +92,11 @@ func (s *State) loadPlaylist(more bool) {
 				row := &playlistRow{Video: video}
 				row.Selected = false
 				s.playlistRows = append(s.playlistRows, row)
+			}
+			if len(s.playlistRows) == before {
+				s.playlistEmptyPages++
+			} else {
+				s.playlistEmptyPages = 0
 			}
 		})
 }
@@ -208,7 +220,7 @@ func (s *State) playlistResults() {
 	rows := func() []*playlistRow {
 		s.playlistRevision.Get()
 		rows := append([]*playlistRow(nil), s.playlistRows...)
-		if len(rows) > 0 && s.playlist.Continuation != "" {
+		if s.playlist.Continuation != "" {
 			rows = append(rows, nil)
 		}
 
@@ -216,7 +228,7 @@ func (s *State) playlistResults() {
 	}
 	ui.Show(func() bool {
 		s.playlistRevision.Get()
-		return len(s.playlistRows) == 0 && !s.playlistLoading && s.playlist.Title != ""
+		return len(s.playlistRows) == 0 && !s.playlistLoading && s.playlist.Continuation == "" && s.playlist.Title != ""
 	}, func() { components.Muted("暂无可下载的视频，私密或已删除的视频会跳过") })
 	s.playlistList = ui.List(rows, func(row *playlistRow) string {
 		if row == nil {
@@ -226,8 +238,25 @@ func (s *State) playlistResults() {
 		return row.Video.ID
 	}, func(row *playlistRow, _ ui.ListRow) {
 		if row == nil {
-			components.Button("加载更多", components.ButtonOptions{Variant: components.ButtonOutline, Loading: s.playlistLoading, Disabled: s.playlistLoading}).
-				Key("more").OnClick(func() { s.loadPlaylist(true) })
+			ui.DynamicOn(s.playlistRevision.Get, func(_ uint64) {
+				switch {
+				case s.playlist.Continuation == "":
+					return
+				case s.playlistLoading:
+					components.Muted("正在加载更多")
+				case s.playlistRetry || s.playlistEmptyPages >= tokens.DynamicAutoFillLimit:
+					label := "加载更多"
+					if s.playlistRetry {
+						label = "重试加载"
+					}
+					components.Button(label, components.ButtonOptions{Variant: components.ButtonOutline}).Key("more").OnClick(func() {
+						s.playlistEmptyPages = 0
+						s.loadPlaylist(true)
+					})
+				default:
+					components.AutoPageFooter(func() { s.loadPlaylist(true) })
+				}
+			})
 			return
 		}
 		s.playlistCard(row)

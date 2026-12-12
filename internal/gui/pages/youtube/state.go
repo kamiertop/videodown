@@ -49,6 +49,8 @@ type State struct {
 	playlistRevision   *ui.Signal[uint64]
 	playlistRemoved    map[string]bool
 	playlistLoading    bool
+	playlistRetry      bool
+	playlistEmptyPages int
 	playlistError      string
 	playlistSource     string
 	playlistGeneration uint64

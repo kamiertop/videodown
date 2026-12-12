@@ -811,8 +811,17 @@ func (s *State) historyPage() {
 					empty(message)
 				}
 				s.errorRow(s.historyMore.Error, func() { s.loadHistory(true) })
-				if s.history.Data.HasMore && s.history.Error == "" {
-					button("加载更多历史", components.ButtonOptions{Variant: components.ButtonOutline, Loading: s.historyMore.Loading}).OnClick(func() { s.loadHistory(true) })
+				if s.history.Data.HasMore && s.history.Error == "" && s.historyMore.Error == "" && !s.history.Loading {
+					if s.historyMore.Loading {
+						caption("正在加载更多")
+					} else {
+						components.AutoPageFooter(func() {
+							s.loadHistory(true)
+							if s.historyMore.Loading {
+								s.refreshResources()
+							}
+						})
+					}
 				}
 			})
 		})

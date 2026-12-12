@@ -157,14 +157,15 @@ func TestPlaylistListKeepsSelectionAndPagination(t *testing.T) {
 		t.Fatal("click did not select the video")
 	}
 
+	if scheduled != 0 {
+		t.Fatal("loaded before scrolling")
+	}
 	s.playlistList.ScrollToEnd()
 	test.Frame()
 	if _, ok := test.Find("列表视频 59"); !ok {
 		t.Fatal("last video missing at end of list")
 	}
-	if err := test.Click("加载更多"); err != nil {
-		t.Fatal(err)
-	}
+	test.Frame()
 	if scheduled != 1 || !s.playlistLoading {
 		t.Fatalf("pagination should schedule one request, scheduled %d", scheduled)
 	}
@@ -263,5 +264,46 @@ func TestQueueRowFollowsProgressAndState(t *testing.T) {
 	test.Frame()
 	if !test.HasText("下载失败") || !test.HasText("重试") || test.HasText("85% · 下载视频") {
 		t.Fatalf("stale row after a state change: %v", test.Texts())
+	}
+}
+
+func TestPlaylistAutoPageEmptyAndRetry(t *testing.T) {
+	s := NewState()
+	s.api = yt.New(nil)
+	s.ctx = t.Context()
+	s.playlist = yt.Playlist{Title: "列表", Continuation: "next"}
+	var requests int
+	var finish func(error)
+	s.runtime.Background = func(_ func() error, done func(error)) {
+		requests++
+		finish = done
+	}
+	test := ui.NewTester(func() {
+		tokens.UseTheme()
+		s.Form("/youtube/playlist", nil)
+	}, 1200, 720)
+	t.Cleanup(test.Close)
+	test.Frame()
+	test.Frame()
+	if requests != 1 {
+		t.Fatalf("empty page scheduled %d requests", requests)
+	}
+	finish(context.DeadlineExceeded)
+	test.Frame()
+	test.Frame()
+	if requests != 1 {
+		t.Fatal("failed page retried automatically")
+	}
+	if err := test.Click("重试加载"); err != nil {
+		t.Fatal(err)
+	}
+	if requests != 2 {
+		t.Fatalf("retry count = %d", requests)
+	}
+	finish(nil)
+	test.Frame()
+	test.Frame()
+	if requests != 2 || s.playlist.Continuation != "" {
+		t.Fatal("did not stop on final page")
 	}
 }
