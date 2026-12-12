@@ -2,6 +2,7 @@ package gui
 
 import (
 	"math"
+	"runtime"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -66,5 +67,33 @@ func TestTitleBarNavigationAtLargeTextScales(t *testing.T) {
 				t.Fatalf("width %.0f, text scale %.1f: navigation %v, brand %v, controls %v overlap or are missing", width, scale, nav, brand, controls)
 			}
 		}
+	}
+}
+
+func TestTitleBarHistoryShortcuts(t *testing.T) {
+	s := NewShell()
+	tt := ui.NewTester(s.view, 1200, 720)
+	t.Cleanup(tt.Close)
+	tt.Frame()
+	s.router.Push("/douyin")
+	s.router.Push("/youtube")
+	tt.Frame()
+	check := func(mods ui.Modifiers, key ui.Key, want string) {
+		t.Helper()
+		tt.Key(mods, key)
+		tt.Frame()
+		if got := s.router.Path(); got != want {
+			t.Fatalf("key %v: got %s, want %s", key, got, want)
+		}
+	}
+	check(0, ui.KeyBack, "/douyin")
+	check(0, ui.KeyForward, "/youtube")
+	check(0, ui.KeyForward, "/youtube")
+	if runtime.GOOS == "darwin" {
+		check(ui.Super, ui.KeyBracketLeft, "/douyin")
+		check(ui.Super, ui.KeyBracketRight, "/youtube")
+	} else {
+		check(ui.Alt, ui.KeyLeft, "/douyin")
+		check(ui.Alt, ui.KeyRight, "/youtube")
 	}
 }
