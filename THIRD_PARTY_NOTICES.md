@@ -58,11 +58,5 @@ audio downloads and video/audio merging.
 ## Lucide icons
 
 - Upstream: https://github.com/lucide-icons/lucide, commit `440a1e1dfb1e712505308da46bead3c28b1f1398`.
-- The SVGs were previously supplied by Onevra and are now embedded in `internal/gui/icons`.
+- The SVGs are embedded in `internal/gui/icons`.
 - License: see `internal/gui/icons/LICENSE.lucide` for the Lucide and Feather notices.
-
-## Onevra palette
-
-- Source: https://github.com/oneo-me/onevra, module `github.com/oneo-me/onevra/source` v0.2026.19.
-- Use: the light and dark palette definitions in `internal/gui/tokens/palette.go`.
-- License: MIT. See `internal/gui/tokens/LICENSE.onevra`.

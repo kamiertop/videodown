@@ -23,26 +23,29 @@ func accentPatch(theme func() *ui.Theme) *ui.Tester {
 // turn gray for the length of the drag, which reads as buttons turning black.
 func TestAccentStaysWhileInactive(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		theme  func() *ui.Theme
-		accent color.RGBA
+		name  string
+		theme func() *ui.Theme
+		base  func() *ui.Theme
 	}{
-		{"light", LightPalette, color.RGBA{R: 0xbd, G: 0x48, B: 0x1b, A: 255}},
-		{"dark", DarkPalette, color.RGBA{R: 0xed, G: 0x98, B: 0x6e, A: 255}},
+		{"light", LightPalette, ui.LightTheme},
+		{"dark", DarkPalette, ui.DarkTheme},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			base := tc.base().Accent
+			accent := color.RGBA{R: base.R, G: base.G, B: base.B, A: base.A}
 			tester := accentPatch(tc.theme)
+			t.Cleanup(tester.Close)
 			tester.Frame()
-			if before := tester.Image().RGBAAt(20, 20); before != tc.accent {
-				t.Fatalf("active accent = %v, want %v", before, tc.accent)
+			if before := tester.Image().RGBAAt(20, 20); before != accent {
+				t.Fatalf("active accent = %v, want %v", before, accent)
 			}
 			tester.SetWindowActive(false)
-			if after := tester.Image().RGBAAt(20, 20); after != tc.accent {
-				t.Fatalf("inactive accent = %v, want the accent kept %v", after, tc.accent)
+			if after := tester.Image().RGBAAt(20, 20); after != accent {
+				t.Fatalf("inactive accent = %v, want the accent kept %v", after, accent)
 			}
 			tester.SetWindowActive(true)
-			if again := tester.Image().RGBAAt(20, 20); again != tc.accent {
-				t.Fatalf("accent after the window is active again = %v, want %v", again, tc.accent)
+			if again := tester.Image().RGBAAt(20, 20); again != accent {
+				t.Fatalf("accent after the window is active again = %v, want %v", again, accent)
 			}
 		})
 	}
@@ -52,6 +55,7 @@ func TestAccentStaysWhileInactive(t *testing.T) {
 // MyGo's own theme fades its accent while the window is inactive.
 func TestDefaultThemeFadesItsAccent(t *testing.T) {
 	tester := accentPatch(ui.LightTheme)
+	t.Cleanup(tester.Close)
 	tester.Frame()
 	before := tester.Image().RGBAAt(20, 20)
 	tester.SetWindowActive(false)
