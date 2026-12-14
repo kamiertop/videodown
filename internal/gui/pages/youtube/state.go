@@ -10,6 +10,7 @@ import (
 	"github.com/imroc/req/v3"
 
 	"github.com/kamiertop/videodown/internal/gui/guiruntime"
+	"github.com/kamiertop/videodown/internal/gui/imagecache"
 	"github.com/kamiertop/videodown/internal/netclient"
 	yt "github.com/kamiertop/videodown/youtube"
 )
@@ -34,8 +35,7 @@ type State struct {
 	downloadList       *ui.ListElement[any, any]
 	revealPreview      bool
 	playlistTasks      map[string]*queueItem
-	thumbnails         map[string]*thumbnail
-	thumbnailUse       uint64
+	thumbnails         *imagecache.LRU[*thumbnail]
 	thumbnailEpoch     *ui.Signal[uint64]
 	thumbnailLoader    func(context.Context, []string) (*ui.Bitmap, error)
 	nextQueue          uint64

@@ -171,7 +171,7 @@ func (s *State) stagedMediaCard(bvid, title, cover, author, length string) {
 						info.Style(mygostyle.Grow(1),
 							mygostyle.When(stacked, mygostyle.Grow(0), tokens.FillWidth))
 						info.Children(func() {
-							ui.Text(title).Style(tokens.MediaTitle).Tooltip(title)
+							ui.Text(title).Style(tokens.MediaTitle).Tooltip(title).TooltipFollowsPointer()
 							var metadata []string
 							if author != "" {
 								metadata = append(metadata, author)

@@ -192,7 +192,7 @@ func (s *State) authorsPage(navigate func(string)) {
 				}
 			})
 		})
-	}).Key("authors").Style(tokens.FlexFillY)
+	}).Key("authors").HighlightText(components.SearchHighlight(s.followSearchInput.Get)).Style(tokens.FlexFillY)
 	ui.Dynamic(func() {
 		s.resourceRevision.Get()
 		if strings.TrimSpace(s.followSearchInput.Get()) == "" {

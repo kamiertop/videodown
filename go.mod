@@ -3,8 +3,8 @@ module github.com/kamiertop/videodown
 go 1.27.3
 
 require (
-	github.com/dop251/goja v0.0.0-20261211211448-69b1258aead8
-	github.com/egoist/mygo v1.0.0-beta.12
+	github.com/dop251/goja v0.0.0-20261213222414-9017140e7b25
+	github.com/egoist/mygo v1.0.0-beta.13
 	github.com/glebarez/go-sqlite v1.23.0
 	github.com/imroc/req/v3 v3.61.0
 	github.com/jmoiron/sqlx v1.4.0
@@ -26,7 +26,7 @@ require (
 	github.com/go-sourcemap/sourcemap v2.1.4+incompatible // indirect
 	github.com/go-text/typesetting v0.3.5 // indirect
 	github.com/google/go-querystring v1.2.0 // indirect
-	github.com/google/pprof v0.0.0-20261211224611-a146631e369a // indirect
+	github.com/google/pprof v0.0.0-20261213200306-ca7c90aa472b // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/icholy/digest v1.2.0 // indirect
 	github.com/klauspost/compress v1.20.4 // indirect

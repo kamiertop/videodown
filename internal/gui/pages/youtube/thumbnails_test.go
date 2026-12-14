@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -74,4 +75,43 @@ func TestThumbnailShowsResultAndRetriesInPlace(t *testing.T) {
 	if test.Image().RGBAAt(int(r.X+10), int(r.Y+10)) != pixel {
 		t.Fatal("thumbnail did not repaint after the proxy change")
 	}
+}
+
+func TestThumbnailVisibleOnFirstFrameBack(t *testing.T) {
+	state := NewState()
+	router := ui.NewRouter("/playlist")
+	router.Transition = ui.PageNone
+	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	pixel := color.RGBA{R: 220, A: 255}
+	img.SetRGBA(0, 0, pixel)
+	requests := 0
+	state.thumbnailLoader = func(context.Context, []string) (*ui.Bitmap, error) {
+		requests++
+		return ui.NewBitmap(img), nil
+	}
+	state.runtime.Image = func(work func() error, done func(error)) { done(work()) }
+	tt := ui.NewTester(func() {
+		router.View(func(page *ui.Route) {
+			if page.Match("/playlist") {
+				state.thumbnailFrame(yt.Video{ID: "v"}, 144, 81, "封面")
+			} else {
+				ui.Text("详情")
+			}
+		})
+	}, 320, 240)
+	t.Cleanup(tt.Close)
+	tt.Advance(64 * time.Millisecond)
+	check := func() {
+		t.Helper()
+		r, ok := tt.Find("封面")
+		if !ok || tt.Image().RGBAAt(int(r.X+10), int(r.Y+10)) != pixel || requests != 1 {
+			t.Fatalf("thumbnail missing, requests=%d", requests)
+		}
+	}
+	check()
+	router.Push("/details")
+	tt.Advance(64 * time.Millisecond)
+	router.Back()
+	tt.Frame()
+	check()
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/kamiertop/videodown/internal/gui/components"
 	"github.com/kamiertop/videodown/internal/gui/icons"
+	"github.com/kamiertop/videodown/internal/gui/imagecache"
 	"github.com/kamiertop/videodown/internal/gui/tokens"
 	yt "github.com/kamiertop/videodown/youtube"
 )
@@ -22,31 +23,23 @@ type thumbnailStatus struct {
 
 type thumbnail struct {
 	status *ui.Signal[thumbnailStatus]
-	used   uint64
+	side   int
 	epoch  uint64
 }
 
 func (s *State) thumbnailEntry(video yt.Video) *thumbnail {
-	if s.thumbnails == nil {
-		s.thumbnails = map[string]*thumbnail{}
-	}
-	entry := s.thumbnails[video.ID]
-	if entry == nil {
-		if len(s.thumbnails) >= 256 {
-			oldest, used := "", ^uint64(0)
-			for id, item := range s.thumbnails {
-				if item.used < used {
-					oldest, used = id, item.used
-				}
-			}
-			delete(s.thumbnails, oldest)
-		}
-		entry = &thumbnail{status: ui.NewSignal(thumbnailStatus{}), epoch: s.thumbnailEpoch.Peek()}
-		s.thumbnails[video.ID] = entry
-	}
-	s.thumbnailUse++
-	entry.used = s.thumbnailUse
+	return s.sizedThumbnail(video, imagecache.ThumbnailMaxSide)
+}
 
+func (s *State) sizedThumbnail(video yt.Video, side int) *thumbnail {
+	if s.thumbnails == nil {
+		s.thumbnails = &imagecache.LRU[*thumbnail]{}
+	}
+	entry := s.thumbnails.Get(video.ID)
+	if entry == nil || entry.side < side {
+		entry = &thumbnail{status: ui.NewSignal(thumbnailStatus{}), epoch: s.thumbnailEpoch.Peek(), side: side}
+		s.thumbnails.Put(video.ID, entry)
+	}
 	return entry
 }
 
@@ -58,11 +51,11 @@ func (s *State) requestThumbnail(video yt.Video, entry *thumbnail) {
 	ctx := s.ctx
 	loader := s.thumbnailLoader
 	if loader == nil {
-		loader = loadCover
-		if client := s.imageClient; client != nil {
-			loader = func(ctx context.Context, urls []string) (*ui.Bitmap, error) {
-				return loadCoverUsingClient(ctx, urls, client)
-			}
+		client, side := s.imageClient, entry.side
+		loader = func(ctx context.Context, urls []string) (*ui.Bitmap, error) {
+			return loadCoverWith(ctx, urls, func(ctx context.Context, url, referer string) (*ui.Bitmap, error) {
+				return imagecache.LoadSized(ctx, client, url, referer, side)
+			})
 		}
 	}
 	urls := []string{video.Cover, "https://i.ytimg.com/vi/" + video.ID + "/hqdefault.jpg", "https://img.youtube.com/vi/" + video.ID + "/hqdefault.jpg"}
@@ -71,8 +64,9 @@ func (s *State) requestThumbnail(video yt.Video, entry *thumbnail) {
 		if s.stopped || s.thumbnailEpoch.Peek() != entry.epoch {
 			return
 		}
+		s.thumbnails.Account(video.ID, entry, bitmap)
 		entry.status.Set(thumbnailStatus{bitmap: bitmap, failed: err != nil})
-		if s.video.ID == video.ID {
+		if s.video.ID == video.ID && entry.side == imagecache.ThumbnailMaxSide {
 			s.finishCover(s.coverGeneration, bitmap, err)
 		}
 	})
@@ -82,7 +76,8 @@ func (s *State) requestThumbnail(video yt.Video, entry *thumbnail) {
 // collapsed group children do not request images.
 func (s *State) thumbnailFrame(video yt.Video, width, height float32, label string) {
 	frame := ui.Box().Label(label).Style(mygostyle.Width(width), mygostyle.Height(height), tokens.ImageFrame, mygostyle.Radius(tokens.RadiusMedia))
-	entry := ui.NewSignal(s.thumbnails[video.ID])
+	c := ui.Current()
+	entry := ui.NewSignal[*thumbnail](nil)
 	status := func() thumbnailStatus {
 		if current := entry.Get(); current != nil {
 			return current.status.Get()
@@ -92,21 +87,25 @@ func (s *State) thumbnailFrame(video yt.Video, width, height float32, label stri
 	}
 	visible := frame.InView(ui.InViewOptions{})
 	type visibility struct {
-		shown bool
+		side  int
 		epoch uint64
 	}
 	ui.Watch(func() visibility {
-		return visibility{visible.Get(), s.thumbnailEpoch.Get()}
+		side := 0
+		if visible.Get() {
+			side = imagecache.Side(max(width, height), c.Scale().Get()*c.Zoom())
+		}
+		return visibility{side, s.thumbnailEpoch.Get()}
 	}, func(view, previous visibility) {
-		if view.epoch != previous.epoch {
+		if view.epoch != previous.epoch || (view.side == 0 && frame.Shown().Empty()) {
 			entry.Set(nil)
 		}
-		if !view.shown {
+		if view.side == 0 {
 			return
 		}
 		current := entry.Peek()
-		if current == nil || s.thumbnails[video.ID] == current {
-			current = s.thumbnailEntry(video)
+		if current == nil || current.side < view.side {
+			current = s.sizedThumbnail(video, view.side)
 			entry.Set(current)
 		}
 		if current.status.Peek() == (thumbnailStatus{}) {

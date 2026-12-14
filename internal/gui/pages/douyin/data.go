@@ -465,12 +465,16 @@ func (s *State) loadFolders(cat *folderCatalog, more bool) {
 // Request the next page roughly one card row before the end.
 const videoPreloadDistance float32 = 600
 
-func (s *State) maybeMoreList(ls *listSection) {
+func (s *State) maybeMoreList(ls *listSection, canPage func() bool) {
 	if s.runtime.After == nil {
 		return
 	}
 	scroll := s.scroll(ls.scrollKey)
 	ready := func() bool {
+		if !canPage() {
+			return false
+		}
+		s.resourceRevision.Get()
 		y, end := scroll.Y(), scroll.MaxY()
 		if !ls.videos.Loaded || !ls.videos.Data.More || ls.videos.Loading || ls.more.Loading || ls.videos.Error != "" || ls.more.Error != "" {
 			return false
@@ -545,6 +549,7 @@ func (s *State) enter(path string) {
 		s.openList(&s.playHistoryFeed, s.baseSource("play-history"))
 	case "favorite":
 		s.enterFavorite(parts)
+		s.refreshResources()
 	}
 }
 

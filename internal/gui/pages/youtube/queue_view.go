@@ -125,7 +125,7 @@ func (s *State) queueGroupHeader(group *queueGroup, items []*queueItem) {
 	panel("YouTube 队列分组："+group.Key, func() {
 		ui.Row().Label("队列分组标题："+group.Key).Style(tokens.FullWidth, mygostyle.Padding(tokens.SpaceMedium), mygostyle.Gap(tokens.SpaceMedium), mygostyle.Align(mygostyle.Center)).Children(func() {
 			ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-				ui.Text(group.Title).Style(tokens.MediaTitle).Tooltip(group.Title)
+				ui.Text(group.Title).Style(tokens.MediaTitle).Tooltip(group.Title).TooltipFollowsPointer()
 				summary := groupSummary(items)
 				ui.Text(summary).Style(tokens.FillWidth, tokens.MutedMeta()).Tooltip(summary)
 			})
@@ -184,7 +184,7 @@ func (s *State) queueItemRowBody(item *queueItem) {
 		s.thumbnailFrame(item.Video, tokens.DownloadCoverWidth, tokens.DownloadCoverHeight, fmt.Sprintf("任务封面：%d", item.ID))
 		ui.Column().Label(fmt.Sprintf("任务信息：%d", item.ID)).Style(tokens.FlexFillX, mygostyle.Height(tokens.DownloadCoverHeight), mygostyle.Gap(4)).Children(func() {
 			ui.Column().Style(tokens.FlexFill, tokens.FillWidth, mygostyle.Gap(4)).Children(func() {
-				ui.Text(item.Video.Title).Label(fmt.Sprintf("任务标题：%d", item.ID)).Style(tokens.FullWidth, mygostyle.MaxLines(1), mygostyle.NoShrink(true), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold))).Tooltip(item.Video.Title)
+				ui.Text(item.Video.Title).Label(fmt.Sprintf("任务标题：%d", item.ID)).Style(tokens.FullWidth, mygostyle.MaxLines(1), mygostyle.NoShrink(true), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold))).Tooltip(item.Video.Title).TooltipFollowsPointer()
 				metadata := fmt.Sprintf("%s · %s", item.Video.Author, item.Video.Duration.Round(time.Second))
 				detail := metadata
 				if item.DetailsLoading {

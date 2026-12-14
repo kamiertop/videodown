@@ -67,7 +67,9 @@ func (s *State) enqueueGrouped(video yt.Video, format int, audio bool, groupKey,
 	}
 	s.playlistTasks[video.ID] = item
 	if video.ID == s.video.ID && s.cover != nil {
-		s.thumbnailEntry(video).status.Set(thumbnailStatus{bitmap: s.cover})
+		entry := s.thumbnailEntry(video)
+		s.thumbnails.Account(video.ID, entry, s.cover)
+		entry.status.Set(thumbnailStatus{bitmap: s.cover})
 	}
 
 	return item

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -52,7 +54,7 @@ func TestScrollPaginationKeepsDouyinContentMounted(t *testing.T) {
 			components.ScrollArea(scroll, components.ScrollAreaOptions{}, func() {
 				ui.Box().Style(mygostyle.Height(2400), mygostyle.NoShrink(true))
 			}).Style(mygostyle.Height(300))
-			state.maybeMoreList(list)
+			state.maybeMoreList(list, func() bool { return true })
 		})
 	}, 500, 400)
 	tester.Frame()
@@ -221,7 +223,7 @@ func TestDouyinAvatarsStayDrawnAfterUpdates(t *testing.T) {
 			checkAvatar()
 
 			// A mounted avatar should keep its bitmap after its cache entry is evicted.
-			delete(s.images, face)
+			s.images.Delete(face)
 			tc.update(s)
 			s.refreshResources()
 			test.Frame()
@@ -271,6 +273,9 @@ func TestFavoriteTabRefreshButtonsFollowTheirRequests(t *testing.T) {
 			}, 1200, 780)
 			t.Cleanup(test.Close)
 			test.Frame()
+			if slices.Contains(test.Texts(), "目录") {
+				t.Fatal("unexpected directory toggle")
+			}
 			if requests != 0 {
 				t.Fatalf("cached tab queued %d requests", requests)
 			}
@@ -318,5 +323,143 @@ func TestResizeKeepsDouyinDownloadCardMounted(t *testing.T) {
 	test.Resize(1201, 880)
 	if after := test.Stats().Made; after != made {
 		t.Fatalf("resize within the same layout created %d elements", after-made)
+	}
+}
+
+func TestFolderSwitchKeepsCatalogRows(t *testing.T) {
+	s := NewState()
+	s.api = &dyapi.Douyin{}
+	s.runtime.Run = func(func() error, func(error)) {}
+	s.profile = resource[model.User]{Loaded: true, Data: model.User{Uid: "signed-in"}}
+	cat := s.catalog("folder", "")
+	cat.folders.Loaded = true
+	for i := range 200 {
+		id := strconv.Itoa(i)
+		cat.folders.Data = append(cat.folders.Data, folder{Key: id, Title: "目录" + id})
+	}
+	const root = "/douyin/favorite/folder"
+	s.Enter(root)
+	tt := ui.NewTester(func() { tokens.UseTheme(); s.Form(root, s.Enter, func() {}) }, 1200, 880)
+	t.Cleanup(tt.Close)
+	tt.Frame()
+	for _, id := range []string{"0", "1", "2", "3"} {
+		before := tt.Stats().Made
+		s.Enter(root + "/" + id)
+		tt.Frame()
+		if !tt.HasText("正在加载作品") || s.folderFeed.src.Key != "folder:"+id {
+			t.Fatalf("missing loading state for %s", id)
+		}
+		if made := tt.Stats().Made - before; made >= 100 {
+			t.Fatalf("switch to %s made %d nodes", id, made)
+		}
+	}
+	s.Enter(root)
+	tt.Frame()
+	if tt.HasText("正在加载作品") || !tt.HasText("暂无作品") {
+		t.Fatal("returning to catalog did not clear the active list")
+	}
+}
+
+func TestVirtualVideoRows(t *testing.T) {
+	s := NewState()
+	list := &s.dynamicFeed
+	for i := range 1000 {
+		list.videos.Data.Items = append(list.videos.Data.Items, model.AwemeItem{AwemeId: strconv.Itoa(i)})
+	}
+	tt := ui.NewTester(func() { tokens.UseTheme(); s.libraryVideos(list, nil) }, 980, 720)
+	t.Cleanup(tt.Close)
+	tt.Advance(80 * time.Millisecond)
+	first, ok := tt.Find("选择抖音作品：0")
+	second, ok2 := tt.Find("选择抖音作品：1")
+	if !ok || !ok2 || first.W < 100 || first.H < first.W || second.X <= first.X || second.Y != first.Y {
+		t.Fatalf("unexpected card bounds %v %v", first, second)
+	}
+	if made := tt.Stats().Made; made >= 1000 {
+		t.Fatalf("mounted %d nodes for the first viewport", made)
+	}
+	if err := tt.Click("选择抖音作品：0"); err != nil || !s.selected["0"] {
+		t.Fatalf("selection failed: %v", err)
+	}
+	scroll := s.scroll(list.scrollKey)
+	if scroll.MaxY() < 10000 {
+		t.Fatalf("short list %v", scroll.MaxY())
+	}
+	scroll.ScrollTo(0, scroll.MaxY())
+	tt.Advance(100 * time.Millisecond)
+	if _, ok := tt.Find("选择抖音作品：999"); !ok {
+		t.Fatalf("last item missing at %v/%v", scroll.Y(), scroll.MaxY())
+	}
+	scroll.ScrollTo(0, 0)
+	tt.Resize(640, 720)
+	tt.Advance(100 * time.Millisecond)
+	if _, ok := tt.Find("选择抖音作品：0"); !ok || !s.selected["0"] {
+		t.Fatal("lost first card or selection")
+	}
+}
+
+func TestVideoPagingWaitsForTouchpad(t *testing.T) {
+	s := NewState()
+	var pending []func()
+	s.runtime.After = func(_ time.Duration, fn func()) func() { pending = append(pending, fn); return func() {} }
+	list := &s.dynamicFeed
+	list.videos.Loaded = true
+	for i := range 60 {
+		list.videos.Data.Items = append(list.videos.Data.Items, model.AwemeItem{AwemeId: strconv.Itoa(i)})
+	}
+	tt := ui.NewTester(func() { tokens.UseTheme(); s.libraryVideos(list, nil) }, 900, 680)
+	t.Cleanup(tt.Close)
+	tt.Advance(80 * time.Millisecond)
+	scroll := s.scroll(list.scrollKey)
+	at := ui.Point{X: 60, Y: 140}
+	tt.SendScroll(at, ui.ScrollEvent{Phase: ui.ScrollBegan, Precise: true})
+	tt.SendScroll(at, ui.ScrollEvent{Phase: ui.ScrollMoved, Precise: true, DY: 50})
+	if scroll.Y() <= 0 {
+		t.Fatal("gesture did not reach list")
+	}
+	list.videos.Data.More = true
+	s.refreshResources()
+	scroll.ScrollTo(0, scroll.MaxY())
+	tt.Advance(48 * time.Millisecond)
+	if len(pending) != 0 {
+		t.Fatal("started paging during gesture")
+	}
+	tt.SendScroll(at, ui.ScrollEvent{Phase: ui.ScrollEnded, Precise: true})
+	tt.Advance(48 * time.Millisecond)
+	if len(pending) != 1 {
+		t.Fatalf("end scheduled %d loads", len(pending))
+	}
+}
+
+func TestHiddenLibraryDoesNotAutoPage(t *testing.T) {
+	state := NewState()
+	router := ui.NewRouter("/library")
+	router.Transition = ui.PageNone
+	queued := 0
+	state.runtime.After = func(time.Duration, func()) func() { queued++; return func() {} }
+	list := &state.dynamicFeed
+	list.videos.Loaded = true
+	tt := ui.NewTester(func() {
+		router.View(func(page *ui.Route) {
+			if page.Match("/library") {
+				state.libraryVideos(list, nil)
+			} else {
+				ui.Text("详情")
+			}
+		})
+	}, 900, 680)
+	t.Cleanup(tt.Close)
+	tt.Advance(64 * time.Millisecond)
+	router.Push("/details")
+	tt.Advance(64 * time.Millisecond)
+	list.videos.Data.More = true
+	state.refreshResources()
+	tt.Advance(64 * time.Millisecond)
+	if queued != 0 {
+		t.Fatalf("hidden list queued %d pages", queued)
+	}
+	router.Back()
+	tt.Advance(64 * time.Millisecond)
+	if queued != 1 {
+		t.Fatalf("restored list queued %d pages", queued)
 	}
 }

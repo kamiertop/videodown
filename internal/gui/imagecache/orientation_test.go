@@ -111,3 +111,37 @@ func TestNearViewportPreloadsOnlyNearbyRows(t *testing.T) {
 type imageRoundTripper func(*http.Request) (*http.Response, error)
 
 func (f imageRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestReleasedThumbnailRestoresLocally(t *testing.T) {
+	var data bytes.Buffer
+	if err := jpeg.Encode(&data, image.NewRGBA(image.Rect(0, 0, 96, 96)), nil); err != nil {
+		t.Fatal(err)
+	}
+	requests := 0
+	client := netclient.New("", 0, imageRoundTripper(func(*http.Request) (*http.Response, error) {
+		requests++
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(data.Bytes())), Header: make(http.Header)}, nil
+	}))
+	var restore func() (image.Image, error)
+	bitmap, err := load(context.Background(), client, "https://fixture.test/face", "", 96, &restore)
+	if err != nil || restore == nil {
+		t.Fatalf("missing restore: %v", err)
+	}
+	var cache Cache
+	entry := cache.Add("face")
+	entry.Bitmap.Set(bitmap)
+	entry.restore = restore
+	shown := ui.NewSignal(true)
+	tt := ui.NewTester(func() { ui.Show(shown.Get, func() { ui.Image(bitmap) }) }, 120, 120)
+	t.Cleanup(tt.Close)
+	tt.Frame()
+	before := tt.Image().RGBAAt(40, 40)
+	shown.Set(false)
+	tt.Frame()
+	entry.Release()
+	shown.Set(true)
+	tt.Frame()
+	if after := tt.Image().RGBAAt(40, 40); before != after || before.R > 10 || requests != 1 {
+		t.Fatalf("restore %v -> %v, requests=%d", before, after, requests)
+	}
+}

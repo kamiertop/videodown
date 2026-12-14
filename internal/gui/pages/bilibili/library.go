@@ -205,7 +205,7 @@ func (s *State) downloadHistory() {
 				button("加载更多", components.ButtonOptions{Variant: components.ButtonOutline}).OnClick(func() { s.continueAutoPage("download-history", func() { s.loadDownloadHistory(true) }) })
 			}
 		})
-	}).Key("history-scroll").Label("下载历史列表").Style(tokens.FlexFill)
+	}).Key("history-scroll").HighlightText(components.SearchHighlight(s.search("history").Get)).Label("下载历史列表").Style(tokens.FlexFill)
 	s.maybeAutoPage("download-history", "download-history-items", func() bool {
 		return s.section == "history" && s.canLoadMoreHistory() && s.history.more.Error == ""
 	}, func() { s.loadDownloadHistory(true) })
@@ -237,7 +237,7 @@ func (s *State) downloadHistoryCard(item model.DownloadHistoryItem) {
 			})
 			ui.Column().Key("details").Style(tokens.FlexFillX, mygostyle.Gap(tokens.DownloadCardGap)).Children(func() {
 				ui.Row().Key("heading").Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall), mygostyle.Align(mygostyle.Start)).Children(func() {
-					ui.Text(item.Title).Style(tokens.FlexFillX, mygostyle.MaxLines(2), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+					ui.Text(item.Title).TooltipTruncated().TooltipFollowsPointer().Style(tokens.FlexFillX, mygostyle.MaxLines(2), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 
 					ui.Row().Key("actions").Style(mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 						components.CompactDownloadButton("本地打开", components.ButtonOptions{Variant: components.ButtonPrimary, Icon: icons.Must("play"), Disabled: item.Path == "" || s.runtime.OpenFile == nil}).OnClick(func() { s.openHistoryFile(item.Path, false) })
@@ -254,7 +254,7 @@ func (s *State) downloadHistoryCard(item model.DownloadHistoryItem) {
 				}
 				meta = append(meta, "下载于 "+historyDownloadedAt(item.Downloaded))
 				ui.Text(strings.Join(meta, " · ")).Style(tokens.FillWidth, tokens.MutedMeta())
-				ui.Text(item.Path).Style(tokens.FillWidth, tokens.MutedMeta())
+				ui.Text(item.Path).Style(tokens.FillWidth, tokens.MutedMeta()).TooltipTruncated().TooltipFollowsPointer()
 			})
 		})
 	})

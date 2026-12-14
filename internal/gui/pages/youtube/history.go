@@ -133,7 +133,7 @@ func (s *State) historyPage(scroll *ui.ScrollState) {
 					return "暂无下载记录"
 				}).Style(tokens.FillWidth, mygostyle.FontSize(tokens.Body()), mygostyle.LineHeight(tokens.LineHeight), mygostyle.TextColor(mygostyle.Palette.TextMuted))
 			})
-		}).Key("history-scroll").Style(tokens.FlexFill)
+		}).Key("history-scroll").HighlightText(components.SearchHighlight(applied.Get)).Style(tokens.FlexFill)
 	})
 }
 
@@ -153,7 +153,7 @@ func (s *State) historyCard(item yt.History, divider func() bool) {
 				Children(func() {
 					ui.Text(item.Title).
 						Style(tokens.FlexFillX, mygostyle.MaxLines(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold))).
-						Tooltip(item.Title)
+						Tooltip(item.Title).TooltipFollowsPointer()
 					var kindLabel string
 					switch item.Kind {
 					case "audio":
@@ -188,7 +188,7 @@ func (s *State) historyCard(item yt.History, divider func() bool) {
 			if path == "" {
 				path = "未记录保存路径"
 			}
-			ui.Text(path).Style(tokens.FillWidth, tokens.MutedMeta()).Tooltip(path)
+			ui.Text(path).Style(tokens.FillWidth, tokens.MutedMeta()).Tooltip(path).TooltipFollowsPointer()
 		})
 	})
 }

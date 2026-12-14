@@ -16,6 +16,7 @@ func TestDouyinFolderRoutesDoNotFadeWholeForm(t *testing.T) {
 			root := "/douyin/favorite/" + kind
 			s.router.Push(root)
 			test := ui.NewTester(s.view, 1200, 880)
+			t.Cleanup(test.Close)
 			test.Advance(300 * time.Millisecond)
 			bounds, ok := test.Find("登录提示")
 			if !ok {
@@ -23,8 +24,14 @@ func TestDouyinFolderRoutesDoNotFadeWholeForm(t *testing.T) {
 			}
 			before := test.Image()
 			for _, path := range []string{root + "/one", root + "/two", root} {
+				stats := test.Stats()
 				s.router.Push(path)
 				test.Frame()
+				for _, remake := range test.Remakes() {
+					if remake.Frame > stats.Frames && remake.Made > 0 {
+						t.Fatalf("%s rebuilt unchanged content: %+v", path, remake)
+					}
+				}
 				for frame := range 20 {
 					test.Advance(16 * time.Millisecond)
 					got, ok := test.Find("登录提示")
@@ -41,6 +48,12 @@ func TestDouyinFolderRoutesDoNotFadeWholeForm(t *testing.T) {
 						}
 					}
 				}
+			}
+			testBefore := test.Stats()
+			s.router.Back()
+			test.Frame()
+			if s.router.Path() != root+"/two" || test.Stats().Made != testBefore.Made {
+				t.Fatalf("back did not reuse folder view: path=%s made=%d", s.router.Path(), test.Stats().Made-testBefore.Made)
 			}
 		})
 	}

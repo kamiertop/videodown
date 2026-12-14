@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -300,6 +301,7 @@ func (s *State) accountPage() {
 func (s *State) libraryPage(path string, navigate func(string)) {
 	authorMode := section(path) == "user"
 	libraryMode := section(path) == "favorite"
+	folderWidth := ui.NewSignal(tokens.LibraryListWidth)
 	type viewSource struct {
 		list    *listSection
 		folders *folderCatalog
@@ -320,13 +322,11 @@ func (s *State) libraryPage(path string, navigate func(string)) {
 		}
 
 		s.libraryToolbar(path, list, navigate)
-		showFolders := view.folders != nil
-		ui.Row().Style(tokens.FillWidth, tokens.FlexFillY, mygostyle.Align(mygostyle.Stretch), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
-			if showFolders {
-				s.libraryFolders(view.folders, authorMode, navigate)
-			}
-			s.libraryVideos(list, showFolders, navigate)
-		})
+		if view.folders == nil {
+			s.libraryVideos(list, navigate)
+			return
+		}
+		components.LibrarySplit(folderWidth, func() { s.libraryFolders(view.folders, authorMode, navigate) }, func() { s.libraryVideos(list, navigate) })
 	})
 }
 
@@ -415,7 +415,7 @@ func (s *State) libraryToolbar(path string, list *listSection, navigate func(str
 }
 
 func (s *State) libraryFolders(folders *folderCatalog, authorMode bool, navigate func(string)) {
-	panel("抖音来源列表", func() {
+	directory := panel("抖音来源列表", func() {
 		ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 			ui.Text(func() string {
 				s.resourceRevision.Get()
@@ -439,85 +439,143 @@ func (s *State) libraryFolders(folders *folderCatalog, authorMode bool, navigate
 			})
 		})
 		components.ScrollArea(s.scroll(folders.scrollKey), components.ScrollAreaOptions{}, func() {
-			ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
-				ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(4)).Children(func() {
-					s.folderItems(folders, authorMode, navigate)
-				})
+			ui.Column().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(4)).Children(func() {
+				s.folderItems(folders, authorMode, navigate)
 			})
 		}).Key("folders-scroll").Style(tokens.FlexFillY)
-	}).Style(mygostyle.Width(tokens.LibraryListWidth), mygostyle.NoShrink(true), tokens.FillHeight)
-	ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) { s.maybeMoreFolders(folders) })
+	}).Style(tokens.FullFill)
+	s.maybeMoreFolders(folders, directory.InView(ui.InViewOptions{}).Get)
 }
 
 func (s *State) folderItems(folders *folderCatalog, authorMode bool, navigate func(string)) {
-	ui.For(folders.folders.Data,
-		func(f folder) string { return f.Key },
-		func(f folder) {
-			variant := components.ButtonGhost
-			kind := "collection"
-			if s.libraryTab == "folder" && !authorMode {
-				kind = "folder"
+	type row struct {
+		folder
+
+		selected bool
+	}
+	kind := folders.sourceKind()
+	ui.For(func() []row {
+		s.resourceRevision.Get()
+		rows := make([]row, len(folders.folders.Data))
+		for i, f := range folders.folders.Data {
+			rows[i] = row{f, s.folderFeed.src.Key == kind+":"+f.Key}
+		}
+		return rows
+	}, func(r row) string { return r.Key }, func(r row) {
+		f := r.folder
+		variant := components.ButtonGhost
+		if r.selected {
+			variant = components.ButtonSecondary
+		}
+		button(fmt.Sprintf("%s (%d)", f.Title, f.Count), components.ButtonOptions{Variant: variant, Icon: icons.Must("folder")}).Style(tokens.FullWidth, mygostyle.Justify(mygostyle.Start)).OnClick(func() {
+			if authorMode {
+				s.openList(&s.folderFeed, s.folderSource(kind, f))
+				s.refreshResources()
+			} else {
+				navigate("/douyin/favorite/" + kind + "/" + url.PathEscape(f.Key))
 			}
-			if s.folderFeed.src.Key == kind+":"+f.Key {
-				variant = components.ButtonSecondary
-			}
-			button(fmt.Sprintf("%s (%d)", f.Title, f.Count), components.ButtonOptions{Variant: variant, Icon: icons.Must("folder")}).Style(tokens.FullWidth, mygostyle.Justify(mygostyle.Start)).OnClick(func() {
-				if authorMode {
-					s.openList(&s.folderFeed, s.folderSource(kind, f))
-				} else {
-					navigate("/douyin/favorite/" + kind + "/" + url.PathEscape(f.Key))
-				}
-			})
-		},
-	)
-	if folders.folders.Loading {
+		})
+	})
+	ui.Show(func() bool {
+		s.resourceRevision.Get()
+		return folders.folders.Loading
+	}, func() {
 		components.Spinner(components.SpinnerOptions{Size: 16, Label: "正在加载列表", ShowLabel: true})
-	}
-	if len(folders.folders.Data) == 0 && !folders.folders.Loading {
-		caption("暂无列表")
-	}
+	})
+	ui.Show(func() bool {
+		s.resourceRevision.Get()
+		return len(folders.folders.Data) == 0 && !folders.folders.Loading
+	}, func() { caption("暂无列表") })
 }
 
-func (s *State) libraryVideos(list *listSection, showFolders bool, navigate func(string)) {
-	c := ui.Current()
-	ui.Column().Style(tokens.FlexFill, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-		ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) { s.errorRow(list.videos.Error, func() { s.loadList(list, false) }) })
-		components.ScrollArea(s.scroll(list.scrollKey), components.ScrollAreaOptions{}, func() {
-			ui.Column().Style(tokens.FillWidth, mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-				columnsStyle := func() mygostyle.Attr {
-					width := c.Size().Get().Width
-					available := width - tokens.PlatformNavWidth - 2*tokens.PagePadding - tokens.ScrollbarGutter
-					if showFolders {
-						available -= tokens.LibraryListWidth + tokens.SpaceMedium
-					}
-					columns := videoColumns(available)
-
-					return mygostyle.Columns(mygostyle.Repeat(columns, mygostyle.Fr(1)))
-				}
-				ui.Box().Style(mygostyle.Dynamic(columnsStyle), tokens.FillWidth, mygostyle.GapX(tokens.SpaceMedium), mygostyle.GapY(tokens.DouyinMediaRowGap)).Children(func() {
-					ui.For(func() []model.AwemeItem {
-						s.resourceRevision.Get()
-						return list.videos.Data.Items
-					}, func(video model.AwemeItem) string { return video.AwemeId }, func(video model.AwemeItem) {
-						s.videoCard(video, navigate)
+// Virtualize rows rather than fixed-height cells. Portrait covers grow with
+// their column, and the metadata below them can take a different height.
+func (s *State) libraryVideos(list *listSection, navigate func(string)) {
+	pane := ui.Column().Style(tokens.FlexFill, mygostyle.Gap(tokens.SpaceSmall))
+	size := pane.Size()
+	pane.Children(func() {
+		ui.DynamicOn(func() string { s.resourceRevision.Get(); return list.videos.Error }, func(message string) { s.errorRow(message, func() { s.loadList(list, false) }) })
+		columns := ui.NewMemo(func() int {
+			width := size.Get().Width
+			if width <= 0 {
+				return 0
+			}
+			return videoColumns(width - tokens.ScrollbarGutter)
+		})
+		type videoRow struct {
+			start, cols int
+			items       []model.AwemeItem
+		}
+		rows := func() []videoRow {
+			cols := columns.Get()
+			if cols == 0 {
+				return nil
+			}
+			s.resourceRevision.Get()
+			items := list.videos.Data.Items
+			out := make([]videoRow, 0, (len(items)+cols-1)/cols+1)
+			for start := 0; start < len(items); start += cols {
+				out = append(out, videoRow{start, cols, items[start:min(start+cols, len(items))]})
+			}
+			return append(out, videoRow{start: -1})
+		}
+		dragging, observe := videoScrollGesture()
+		grid := ui.List(rows, func(row videoRow) int { return row.start }, func(row videoRow, cell ui.ListRow) {
+			// The list owns its scroll handler. Observe the gesture on its
+			// rows and let the event continue to the virtual scroller.
+			cell.Element().OnScroll(observe)
+			if row.start < 0 {
+				ui.Column().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
+					ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
+						if len(list.videos.Data.Items) == 0 && !list.videos.Loading {
+							empty("暂无作品")
+						}
+						if list.videos.Loading || list.more.Loading {
+							caption("正在加载作品")
+						}
+						s.errorRow(list.more.Error, func() { s.loadList(list, true) })
+						if list.videos.Data.More && (s.runtime.After == nil || list.autoFill >= 6) {
+							button("加载更多作品", components.ButtonOptions{Variant: components.ButtonOutline, Loading: list.more.Loading}).OnClick(func() { list.autoFill = 0; s.loadList(list, true) })
+						}
 					})
 				})
-				ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) {
-					if len(list.videos.Data.Items) == 0 && !list.videos.Loading {
-						empty("暂无作品")
-					}
-					if list.videos.Loading || list.more.Loading {
-						caption("正在加载作品")
-					}
-					s.errorRow(list.more.Error, func() { s.loadList(list, true) })
-					if list.videos.Data.More && (s.runtime.After == nil || list.autoFill >= 6) {
-						button("加载更多作品", components.ButtonOptions{Variant: components.ButtonOutline, Loading: list.more.Loading}).OnClick(func() { list.autoFill = 0; s.loadList(list, true) })
-					}
-				})
+				return
+			}
+			ui.Box().Style(tokens.FillWidth, mygostyle.Columns(mygostyle.Repeat(row.cols, mygostyle.Fr(1))), mygostyle.GapX(tokens.SpaceMedium)).Children(func() {
+				for _, video := range row.items {
+					s.videoCard(video, navigate)
+				}
 			})
-		}).Key("videos").Style(tokens.FlexFillY)
-		ui.DynamicOn(s.resourceRevision.Get, func(_ uint64) { s.maybeMoreList(list) })
+		}).EstimatedRowHeight(380).RowStyle(mygostyle.Of(mygostyle.Padding(0), mygostyle.Align(mygostyle.Stretch)))
+		grid.Key("videos").Label("抖音作品列表").TrackScroll(s.scroll(list.scrollKey)).Style(tokens.FlexFill, mygostyle.Gap(tokens.DouyinMediaRowGap), mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0))
+		visible := grid.InView(ui.InViewOptions{})
+		s.maybeMoreList(list, func() bool { return visible.Get() && !dragging() })
 	})
+}
+
+// Defer paging while the fingers are down. A gesture can leave the
+// viewport before its end event arrives, so also settle after a pause.
+func videoScrollGesture() (func() bool, func(ui.ScrollEvent) bool) {
+	c := ui.Current()
+	active := ui.NewSignal(false)
+	var cancel func()
+	ui.OnCleanup(func() {
+		if cancel != nil {
+			cancel()
+		}
+	})
+	return active.Get, func(ev ui.ScrollEvent) bool {
+		if cancel != nil {
+			cancel()
+			cancel = nil
+		}
+		moving := ev.Phase == ui.ScrollBegan || ev.Phase == ui.ScrollMoved
+		active.Set(moving)
+		if moving {
+			cancel = c.After(160*time.Millisecond, func() { active.Set(false); cancel = nil })
+		}
+		return false
+	}
 }
 
 // linkParsing is whether the share link is being parsed, for the download
@@ -689,7 +747,7 @@ func (s *State) downloadCard(item *queuedVideo, batch bool) {
 				)
 				details.Children(func() {
 					ui.Column().Key("info").Style(tokens.FullWidth, mygostyle.Gap(tokens.DownloadCardGap)).Children(func() {
-						ui.Text(title(item.Data)).Style(tokens.FillWidth, mygostyle.MaxLines(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold))).Tooltip(title(item.Data))
+						ui.Text(title(item.Data)).Style(tokens.FillWidth, mygostyle.MaxLines(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold))).Tooltip(title(item.Data)).TooltipFollowsPointer()
 						if item.Data.Author.Nickname != "" {
 							caption(item.Data.Author.Nickname)
 						}
@@ -811,14 +869,14 @@ func (s *State) historyPage() {
 							s.image(v.Cover, tokens.DownloadCoverWidth, tokens.DownloadCoverHeight, false)
 							ui.Column().Style(tokens.FlexFillX, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 								ui.Row().Style(tokens.FillWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-									ui.Text(v.Title).Style(tokens.FlexFillX, mygostyle.MaxLines(2), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+									ui.Text(v.Title).TooltipTruncated().TooltipFollowsPointer().Style(tokens.FlexFillX, mygostyle.MaxLines(2), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 									// 与 B 站、YouTube 的历史卡片同款紧凑操作按钮。
 									components.CompactDownloadButton("本地打开", components.ButtonOptions{Variant: components.ButtonPrimary, Icon: icons.Must("play"), Disabled: s.runtime.OpenFile == nil}).OnClick(func() { s.openFile(v.Path, false) })
 									components.CompactDownloadButton("打开目录", components.ButtonOptions{Variant: components.ButtonOutline, Icon: icons.Must("folder"), Disabled: s.runtime.OpenLocation == nil}).OnClick(func() { s.openFile(v.Path, true) })
 									components.CompactDownloadButton("删除记录", components.ButtonOptions{Variant: components.ButtonGhost}).Disabled(func() bool { s.resourceRevision.Get(); return s.historyBusy }).OnClick(func() { s.changeHistory(func() error { return s.backend.DeleteDownloadHistory(v.AwemeID) }) })
 								})
 								caption(v.AuthorName + " · " + v.Downloaded)
-								caption(v.Path)
+								ui.Text(v.Path).Style(tokens.Metadata(), mygostyle.MaxLines(2)).TooltipTruncated().TooltipFollowsPointer()
 							})
 						})
 					})
@@ -826,7 +884,7 @@ func (s *State) historyPage() {
 			)
 			s.historyFooter()
 		})
-	}).Key("history").Style(tokens.FlexFillY)
+	}).Key("history").HighlightText(components.SearchHighlight(s.historySearch.Get)).Style(tokens.FlexFillY)
 	components.Dialog(s.clearOpen, components.DialogOptions{Title: "清空抖音下载历史", Description: "清空下载记录？本地文件会保留。", HideClose: s.historyBusy, KeepOnEscape: s.historyBusy}, func() {
 		ui.Row().Style(mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 			button("取消", components.ButtonOptions{Variant: components.ButtonOutline, Disabled: s.historyBusy}).OnClick(func() { s.clearOpen.Set(false) })
