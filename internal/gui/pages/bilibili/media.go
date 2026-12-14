@@ -87,7 +87,7 @@ func (s *State) mediaCardWithSelection(bvid, title, cover, author, length string
 	card.Children(func() {
 		s.mediaThumbnail(cover, length, play, danmaku)
 		ui.Column().Style(tokens.FullWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
-			ui.Text(title).Style(tokens.MediaTitle, mygostyle.MinHeight(tokens.MediaTitleHeight))
+			ui.Text(title).TooltipTruncated().TooltipFollowsPointer().Style(tokens.MediaTitle, mygostyle.MinHeight(tokens.MediaTitleHeight))
 			ui.Row().Style(tokens.FullWidth, mygostyle.Gap(tokens.SpaceSmall)).Children(func() {
 				if linkedAuthor {
 					ui.Row().Style(tokens.FlexFillX).Children(func() {

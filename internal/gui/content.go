@@ -1,6 +1,7 @@
 package gui
 
 import (
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/kamiertop/videodown/internal/gui/navigation"
@@ -99,15 +100,14 @@ func (s *Shell) renderRoute(r *ui.Route) {
 	}
 	if r.Match("/douyin/{section...}") {
 		s.pages.Douyin.Layout(s.router.Path, s.router.Push, func() {
-			currentPath := r.Path()
-			ui.DynamicOn(func() string {
-				path := s.router.Path()
-				if page, ok := navigation.ByPath(path); ok && page.ID == "douyin" {
-					currentPath = path
+			r.View(func(section *ui.Route) {
+				path := "/douyin" + section.Path()
+				if section.Match("/favorite/{selection...}") {
+					// Keep the catalog mounted. Each selection gets a history
+					// entry, while Enter updates the shared video list in place.
+					path = "/douyin/favorite"
+					section.View(func(*ui.Route) {}).Style(mygostyle.Grow(0), mygostyle.Height(0))
 				}
-
-				return currentPath
-			}, func(path string) {
 				s.pages.Douyin.Form(path, s.router.Push, func() {
 					if s.router.CanGoBack() {
 						s.router.Back()

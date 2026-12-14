@@ -33,7 +33,7 @@ func (s *State) clearPrivateData() {
 	s.batches = batchState{}
 	s.autoPages = make(map[string]*autoPageState)
 	s.selected = resetSelection(s.selected)
-	s.images = make(imagecache.Cache)
+	s.images = imagecache.Cache{}
 }
 
 func (s *State) loadFollows(more bool) {

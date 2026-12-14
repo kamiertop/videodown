@@ -18,54 +18,42 @@ import (
 
 var imageClient = netclient.New("", 12*time.Second, nil)
 
-// Cache is owned by the UI thread. Workers only return decoded bitmaps.
-type (
-	Cache map[string]*Entry
-	Entry struct {
-		Bitmap  *ui.Signal[*ui.Bitmap]
-		Loading bool
-		used    uint64
-	}
-)
+type Cache struct{ LRU[*Entry] }
 
-const Capacity = 256
+type Entry struct {
+	Bitmap  *ui.Signal[*ui.Bitmap]
+	Loading bool
+	Side    int
+	restore func() (image.Image, error)
+}
 
-func (c Cache) Get(url string) *Entry {
-	entry := c[url]
-	if entry != nil {
-		var newest uint64
-		for _, item := range c {
-			newest = max(newest, item.used)
-		}
-		entry.used = newest + 1
-	}
-
+func (c *Cache) Add(url string) *Entry {
+	entry := &Entry{Bitmap: ui.NewSignal[*ui.Bitmap](nil)}
+	c.Put(url, entry)
 	return entry
 }
 
-func (c Cache) Add(url string) *Entry {
-	var (
-		newest    uint64
-		oldest    string
-		oldestUse = ^uint64(0)
-	)
-	for key, item := range c {
-		newest = max(newest, item.used)
-		if item.used < oldestUse {
-			oldest, oldestUse = key, item.used
+// Release after a displayed thumbnail leaves the viewport. A shared
+// bitmap can still be painted by another row or after a device reset.
+func (e *Entry) Release() {
+	if e.restore != nil && e.Bitmap.Peek() != nil {
+		e.Bitmap.Peek().ReleasePixelsWith(e.restore)
+		e.restore = nil
+	}
+}
+
+// Side rounds requests up so small layout changes reuse the same image.
+func Side(dip, scale float32) int {
+	for _, n := range [...]int{64, 96, 128, 192, 256, 384} {
+		if dip*scale <= float32(n) {
+			return n
 		}
 	}
-	if len(c) >= Capacity {
-		delete(c, oldest)
-	}
-	entry := &Entry{Bitmap: ui.NewSignal[*ui.Bitmap](nil), used: newest + 1}
-	c[url] = entry
-
-	return entry
+	return ThumbnailMaxSide
 }
 
 func Load(ctx context.Context, url, referer string) (*ui.Bitmap, error) {
-	return load(ctx, imageClient, url, referer, false)
+	return load(ctx, imageClient, url, referer, 0, nil)
 }
 
 // ThumbnailMaxSide bounds retained RGBA pixels to 1 MiB per card image.
@@ -73,11 +61,11 @@ const ThumbnailMaxSide = 512
 
 // LoadThumbnail keeps card caches independent of the source image resolution.
 func LoadThumbnail(ctx context.Context, url, referer string) (*ui.Bitmap, error) {
-	return load(ctx, imageClient, url, referer, true)
+	return load(ctx, imageClient, url, referer, ThumbnailMaxSide, nil)
 }
 
 //nolint:contextcheck // A nil context is supported for callers without an app context.
-func load(ctx context.Context, client *req.Client, url, referer string, thumbnail bool) (_ *ui.Bitmap, err error) {
+func load(ctx context.Context, client *req.Client, url, referer string, side int, restore *func() (image.Image, error)) (_ *ui.Bitmap, err error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -104,7 +92,7 @@ func load(ctx context.Context, client *req.Client, url, referer string, thumbnai
 	if config.Width <= 0 || config.Height <= 0 || config.Width > 8192 || config.Height > 8192 || int64(config.Width)*int64(config.Height) > 16<<20 {
 		return nil, errors.New("图片尺寸过大")
 	}
-	if !thumbnail {
+	if side == 0 {
 		return ui.DecodeBitmap(data)
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
@@ -112,17 +100,36 @@ func load(ctx context.Context, client *req.Client, url, referer string, thumbnai
 		return nil, err
 	}
 
-	return ui.NewBitmap(orientThumbnail(resizeThumbnail(img), jpegOrientation(data))), nil
+	orientation := jpegOrientation(data)
+	// Never restore from a large original on the render thread. Keep only
+	// compact encoded images that need no resampling.
+	if restore != nil && max(config.Width, config.Height) <= side && len(data) < config.Width*config.Height {
+		*restore = func() (image.Image, error) {
+			decoded, _, err := image.Decode(bytes.NewReader(data))
+			if err != nil {
+				return nil, err
+			}
+			return orientThumbnail(decoded, orientation), nil
+		}
+	}
+	return ui.NewBitmap(orientThumbnail(resizeTo(img, side), orientation)), nil
 }
 
-func resizeThumbnail(img image.Image) image.Image {
+func LoadSized(ctx context.Context, client *req.Client, url, referer string, side int) (*ui.Bitmap, error) {
+	if client == nil {
+		client = imageClient
+	}
+	return load(ctx, client, url, referer, max(1, min(side, ThumbnailMaxSide)), nil)
+}
+
+func resizeTo(img image.Image, side int) image.Image {
 	bounds := img.Bounds()
 	w, h := bounds.Dx(), bounds.Dy()
 	longest := max(w, h)
-	if longest <= ThumbnailMaxSide {
+	if longest <= side {
 		return img
 	}
-	w, h = max(1, w*ThumbnailMaxSide/longest), max(1, h*ThumbnailMaxSide/longest)
+	w, h = max(1, w*side/longest), max(1, h*side/longest)
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.BiLinear.Scale(dst, dst.Bounds(), img, bounds, draw.Src, nil)
 
@@ -135,7 +142,25 @@ func NearViewport(bounds ui.Rect, width, height float32) bool {
 	return bounds.W > 0 && bounds.H > 0 && bounds.X < width && bounds.X+bounds.W > 0 && bounds.Y < height+margin && bounds.Y+bounds.H > -margin
 }
 
-// LoadThumbnailWithClient lets platform pages use their configured proxy.
-func LoadThumbnailWithClient(ctx context.Context, client *req.Client, url, referer string) (*ui.Bitmap, error) {
-	return load(ctx, client, url, referer, true)
+// Request captures all worker inputs before leaving the UI thread.
+func (c *Cache) Request(ctx context.Context, url, referer string, entry *Entry, run func(func() error, func(error)), valid func() bool) {
+	if run == nil || !valid() || entry.Loading || entry.Bitmap.Peek() != nil {
+		return
+	}
+	entry.Loading = true
+	side := entry.Side
+	var bitmap *ui.Bitmap
+	var restore func() (image.Image, error)
+	run(func() error {
+		var err error
+		bitmap, err = load(ctx, imageClient, url, referer, side, &restore)
+		return err
+	}, func(err error) {
+		entry.Loading = false
+		if err == nil && valid() {
+			entry.restore = restore
+			c.Account(url, entry, bitmap)
+			entry.Bitmap.Set(bitmap)
+		}
+	})
 }

@@ -48,14 +48,19 @@ func (s libraryView) favorites(navigate func(string)) {
 
 func (s libraryView) libraryPanel(navigate func(string)) {
 	c := ui.Current()
+	folderWidth := ui.NewSignal(tokens.LibraryListWidth)
 	panel("我的视频库", func() {
 		ui.Row().Style(tokens.FillWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.SpaceSmall), mygostyle.BorderColor(mygostyle.Palette.Border), mygostyle.BorderWidth(0, 0, tokens.BorderWidth, 0)).Children(func() {
 			for _, tab := range []struct{ id, label string }{{"favorite", "收藏夹"}, {"collection", "合集"}} {
 				variant := components.ButtonSecondary
+				border := mygostyle.Palette.Border
 				if s.tab == tab.id {
 					variant = components.ButtonPrimary
+					border = mygostyle.Palette.AccentPressed
 				}
-				button(tab.label, components.ButtonOptions{Variant: variant}).Style(mygostyle.MinWidth(84), mygostyle.Height(tokens.InputHeight)).OnClick(func() {
+				button(tab.label, components.ButtonOptions{Variant: variant}).Style(
+					mygostyle.MinWidth(84), mygostyle.Height(tokens.InputHeight), mygostyle.BorderColor(border),
+				).OnClick(func() {
 					if s.tab != tab.id {
 						navigate("/bilibili/" + tab.id)
 					}
@@ -80,16 +85,8 @@ func (s libraryView) libraryPanel(navigate func(string)) {
 			}
 			return s.library.folders.Loading
 		}
-		folderWidth := func() mygostyle.Length {
-			if c.Size().Get().Width < tokens.AuthorControlsDownloadBreakpoint {
-				return mygostyle.Px(tokens.LibraryListWidth - tokens.SpaceLarge)
-			}
-
-			return mygostyle.Px(tokens.LibraryListWidth)
-		}
-		ui.Row().Key(s.tab).Style(tokens.FillWidth, tokens.FlexFillY, mygostyle.Align(mygostyle.Stretch)).Children(func() {
-			ui.Column().Key("folders").Label("视频库分组").Style(mygostyle.Width(folderWidth), mygostyle.NoShrink(true), mygostyle.MinHeight(0), mygostyle.BorderColor(mygostyle.Palette.
-				Border), mygostyle.BorderWidth(0, tokens.BorderWidth, 0, 0)).Children(func() {
+		components.LibrarySplit(folderWidth, func() {
+			ui.Column().Key("folders").Label("视频库分组").Style(tokens.FullFill).Children(func() {
 				ui.Row().Label("视频库列表标题").Style(librarySectionHeader).Children(func() {
 					ui.Text(title).Style(mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)), mygostyle.NoShrink(true))
 					ui.Box().Style(mygostyle.MinWidth(28), mygostyle.Height(24), mygostyle.Padding(0, 6), mygostyle.Radius(12), mygostyle.Background(mygostyle.Palette.Accent.Alpha(.12)), tokens.Center).Children(func() {
@@ -109,6 +106,7 @@ func (s libraryView) libraryPanel(navigate func(string)) {
 				}).Key("folders-scroll").Style(tokens.FlexFillY)
 				s.maybeAutoLibraryFolders()
 			})
+		}, func() {
 			ui.Column().Style(tokens.FlexFill).Children(func() {
 				ui.DynamicOn(func() string {
 					s.resourceRevision.Get()
@@ -397,7 +395,11 @@ func (s libraryView) libraryVideos(navigate func(string)) {
 		empty("请选择收藏夹", "star")
 		return
 	}
-	ui.Box().Style(mygostyle.Dynamic(func() mygostyle.Attr { return mygostyle.Columns(mygostyle.Repeat(s.columns(true), mygostyle.Fr(1))) }), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+	grid := ui.Box()
+	size := grid.Size()
+	grid.Style(mygostyle.Dynamic(func() mygostyle.Attr {
+		return mygostyle.Columns(mygostyle.Repeat(max(1, min(5, int(size.Get().Width/230))), mygostyle.Fr(1)))
+	}), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
 		ui.For(s.libraryCards, func(v libraryVideo) [2]int64 { return [2]int64{v.id, int64(v.kind)} }, func(v libraryVideo) {
 			s.mediaCardWithSelection(v.bvid, v.title, v.cover, v.author, duration(v.duration), v.play, v.danmaku, v.published, v.authorID, navigate, v.picked)
 		})

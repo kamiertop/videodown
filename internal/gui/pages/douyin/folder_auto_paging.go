@@ -8,12 +8,16 @@ import (
 
 // maybeMoreFolders 在目录滚动接近底部时自动追加下一页；
 // 每类目录的加载状态各自独立。
-func (s *State) maybeMoreFolders(cat *folderCatalog) {
+func (s *State) maybeMoreFolders(cat *folderCatalog, visible func() bool) {
 	if s.runtime.After == nil {
 		return
 	}
 	scroll := s.scroll(cat.scrollKey)
 	nearEnd := func() bool {
+		if !visible() {
+			return false
+		}
+		s.resourceRevision.Get()
 		end := scroll.MaxY()
 		return end <= 0 || scroll.Y()+tokens.DynamicAutoLoadThreshold >= end
 	}

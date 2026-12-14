@@ -43,7 +43,7 @@ func (s *State) videoCard(v model.AwemeItem, navigate func(string)) {
 			}
 		})
 		ui.Column().Style(tokens.FullWidth, mygostyle.Padding(tokens.SpaceSmall), mygostyle.Gap(tokens.DouyinMediaTextGap), mygostyle.NoShrink(true)).Children(func() {
-			ui.Text(title(v)).Style(tokens.MediaTitle, mygostyle.MinHeight(tokens.DouyinMediaTitleHeight), mygostyle.NoShrink(true), mygostyle.FontSize(tokens.Font(tokens.FontMeta)))
+			ui.Text(title(v)).TooltipTruncated().TooltipFollowsPointer().Style(tokens.MediaTitle, mygostyle.MinHeight(tokens.DouyinMediaTitleHeight), mygostyle.NoShrink(true), mygostyle.FontSize(tokens.Font(tokens.FontMeta)))
 			ui.Column().Style(tokens.FullWidth, mygostyle.Gap(tokens.DouyinMediaMetaGap)).Children(func() {
 				ui.Row().Style(tokens.FullWidth).Children(func() {
 					if v.Author.SecUid != "" && navigate != nil {

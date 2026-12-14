@@ -225,12 +225,8 @@ func (s *State) loadAccountAvatar() {
 		var err error
 		loadCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
 		defer cancel()
-		if client != nil {
-			bitmap, err = imagecache.LoadThumbnailWithClient(loadCtx, client, target, "https://www.youtube.com/")
-		} else {
-			bitmap, err = imagecache.LoadThumbnail(loadCtx, target, "https://www.youtube.com/")
-		}
-
+		// One image is shared by the rail and profile, including before the view mounts.
+		bitmap, err = imagecache.LoadSized(loadCtx, client, target, "https://www.youtube.com/", imagecache.Side(tokens.ProfileAvatarSize, 3))
 		return err
 	}, func(err error) {
 		if s.stopped || s.accountAvatarGeneration != generation {

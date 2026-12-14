@@ -63,7 +63,7 @@ type State struct {
 func NewState() *State {
 	return &State{
 		downloadRevision: ui.NewSignal(uint64(0)), resourceRevision: ui.NewSignal(uint64(0)), history: historyState{actionError: ui.NewSignal("")},
-		images:      make(imagecache.Cache),
+		images:      imagecache.Cache{},
 		author:      authorState{tab: "uploads"},
 		library:     libraryState{tab: "favorite"},
 		dynamic:     dynamicState{picked: make(map[string]*ui.Signal[bool])},

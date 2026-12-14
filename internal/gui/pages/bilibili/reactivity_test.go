@@ -3,6 +3,7 @@ package bilibili
 import (
 	"image"
 	"image/color"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -364,7 +365,7 @@ func TestAuthorAvatarSurvivesUploadsUpdate(t *testing.T) {
 	}
 
 	// A mounted image can keep using its bitmap after cache eviction.
-	delete(s.images, face)
+	s.images.Delete(face)
 	s.author.uploads.Data.List.Vlist = []model.VListItem{{Bvid: "BV1test", Title: "新投稿"}}
 	s.refreshResources()
 	requireTexts(t, test, "新投稿")
@@ -713,6 +714,23 @@ func TestFeedAutoPageTracksCursorAfterAppend(t *testing.T) {
 			drain()
 			if requests != 2 {
 				t.Fatalf("expected one request per cursor, got %d", requests)
+			}
+		})
+	}
+}
+
+func TestLibraryFoldersVisibleWithoutToggle(t *testing.T) {
+	for _, tab := range []string{"favorite", "collection"} {
+		t.Run(tab, func(t *testing.T) {
+			tt := routeTester(NewState(), "/bilibili/"+tab)
+			t.Cleanup(tt.Close)
+			tt.Resize(760, 680)
+			tt.Frame()
+			if slices.Contains(tt.Texts(), "目录") {
+				t.Fatal("unexpected directory toggle")
+			}
+			if r, ok := tt.Find("视频库分组"); !ok || r.W <= 0 {
+				t.Fatal("missing library folders")
 			}
 		})
 	}

@@ -6,9 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/imroc/req/v3"
 
-	"github.com/kamiertop/videodown/internal/gui/imagecache"
 	yt "github.com/kamiertop/videodown/youtube"
 )
 
@@ -77,10 +75,6 @@ func (s *State) finishCover(generation uint64, bitmap *ui.Bitmap, err error) {
 	s.cover = bitmap
 }
 
-func loadCover(parent context.Context, urls []string) (*ui.Bitmap, error) {
-	return loadCoverWith(parent, urls, imagecache.LoadThumbnail)
-}
-
 func loadCoverWith(parent context.Context, urls []string, load func(context.Context, string, string) (*ui.Bitmap, error)) (*ui.Bitmap, error) {
 	ctx, cancel := context.WithTimeout(parent, 12*time.Second)
 	defer cancel()
@@ -116,10 +110,4 @@ func loadCoverWith(parent context.Context, urls []string, load func(context.Cont
 	}
 
 	return nil, last
-}
-
-func loadCoverUsingClient(ctx context.Context, urls []string, client *req.Client) (*ui.Bitmap, error) {
-	return loadCoverWith(ctx, urls, func(ctx context.Context, url, referer string) (*ui.Bitmap, error) {
-		return imagecache.LoadThumbnailWithClient(ctx, client, url, referer)
-	})
 }
