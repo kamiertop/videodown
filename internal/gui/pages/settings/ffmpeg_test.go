@@ -2,9 +2,11 @@ package settings
 
 import (
 	"errors"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -15,11 +17,14 @@ import (
 // and posts its result, which the next frame applies.
 func waitFor(t *testing.T, test *ui.Tester, cond func() bool, what string) {
 	t.Helper()
-	for range 500 {
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
 		test.Frame()
 		if cond() {
 			return
 		}
+		// Virtual frames can run back-to-back without scheduling the probe.
+		runtime.Gosched()
 	}
 	t.Fatalf("%s: %v", what, test.Texts())
 }
@@ -43,6 +48,7 @@ func TestFFmpegStatusFollowsProbe(t *testing.T) {
 		return FFmpegStatus{Path: custom, Version: "ffmpeg version 7.1"}, nil
 	}}
 	test := ui.NewTester(func() { tokens.UseTheme(); state.ffmpegStatusCard(services) }, 700, 300)
+	t.Cleanup(test.Close)
 	test.Frame()
 	// The probe starts on its own goroutine, so wait for it to be asked rather
 	// than expect it within the first frame.
@@ -106,6 +112,7 @@ func TestFFmpegStatusRebuiltCardKeepsLastAnswer(t *testing.T) {
 		tokens.UseTheme()
 		ui.Dynamic(func() { revision.Get(); state.ffmpegStatusCard(services) })
 	}, 700, 300)
+	t.Cleanup(test.Close)
 	waitFor(t, test, func() bool { return test.HasText(first) && calls.Load() == 1 }, "first probe not shown")
 
 	// A save rebuilds the form. The probe the new card starts waits for its
