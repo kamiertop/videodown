@@ -137,33 +137,38 @@ func (s *State) authorsPage(navigate func(string)) {
 		type authorCardData struct {
 			uid, name, signature, avatar string
 		}
-		ui.Column().Style(tokens.FillWidth, mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
+		ui.Column().
+			Style(tokens.FillWidth, mygostyle.Padding(0, tokens.ScrollbarGutter, tokens.SpaceMedium, 0), mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
 			columnsStyle := func() mygostyle.Attr {
 				width := c.Size().Get().Width
 				columns := max(1, min(tokens.AuthorGridMaxColumns, int((width-tokens.PlatformNavWidth-2*tokens.PagePadding)/tokens.AuthorCardMinWidth)))
 				return mygostyle.Columns(mygostyle.Repeat(columns, mygostyle.Fr(1)))
 			}
-			ui.Box().Style(mygostyle.Dynamic(columnsStyle), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).Children(func() {
-				ui.For(func() []authorCardData {
-					s.resourceRevision.Get()
-					if strings.TrimSpace(s.followSearchInput.Get()) != "" {
-						cards := make([]authorCardData, 0, len(s.followResults.Data))
-						for _, user := range s.followResults.Data {
-							cards = append(cards, authorCardData{user.SecUid, user.NickName, user.ShortID, user.AvatarURI})
-						}
+			ui.Box().
+				Style(mygostyle.Dynamic(columnsStyle), tokens.FillWidth, mygostyle.Gap(tokens.SpaceMedium)).
+				Children(func() {
+					ui.For(
+						func() []authorCardData {
+							s.resourceRevision.Get()
+							if strings.TrimSpace(s.followSearchInput.Get()) != "" {
+								cards := make([]authorCardData, 0, len(s.followResults.Data))
+								for _, user := range s.followResults.Data {
+									cards = append(cards, authorCardData{user.SecUid, user.NickName, user.ShortID, user.AvatarURI})
+								}
 
-						return cards
-					}
-					cards := make([]authorCardData, 0, len(s.follows.Data.Followings))
-					for _, user := range s.follows.Data.Followings {
-						cards = append(cards, authorCardData{user.SecUid, user.Nickname, user.Signature, first(user.AvatarThumb.UrlList)})
-					}
-
-					return cards
-				}, func(card authorCardData) authorCardData { return card }, func(card authorCardData) {
-					s.authorCard(card.uid, card.name, card.signature, card.avatar, navigate)
+								return cards
+							}
+							cards := make([]authorCardData, 0, len(s.follows.Data.Followings))
+							for _, user := range s.follows.Data.Followings {
+								cards = append(cards, authorCardData{user.SecUid, user.Nickname, user.Signature, first(user.AvatarThumb.UrlList)})
+							}
+							return cards
+						},
+						func(card authorCardData) authorCardData { return card }, func(card authorCardData) {
+							s.authorCard(card.uid, card.name, card.signature, card.avatar, navigate)
+						},
+					)
 				})
-			})
 			ui.DynamicOn(func() string {
 				s.resourceRevision.Get()
 				searching := strings.TrimSpace(s.followSearchInput.Get()) != ""
@@ -177,7 +182,6 @@ func (s *State) authorsPage(navigate func(string)) {
 				case !searching && s.follows.Loaded && len(s.follows.Data.Followings) == 0:
 					return "empty"
 				}
-
 				return ""
 			}, func(state string) {
 				switch state {
@@ -192,7 +196,10 @@ func (s *State) authorsPage(navigate func(string)) {
 				}
 			})
 		})
-	}).Key("authors").HighlightText(components.SearchHighlight(s.followSearchInput.Get)).Style(tokens.FlexFillY)
+	}).
+		Key("authors").
+		HighlightText(components.SearchHighlight(s.followSearchInput.Get)).
+		Style(tokens.FlexFillY)
 	ui.Dynamic(func() {
 		s.resourceRevision.Get()
 		if strings.TrimSpace(s.followSearchInput.Get()) == "" {
@@ -206,11 +213,25 @@ func (s *State) authorCard(uid, name, signature, avatar string, navigate func(st
 		return
 	}
 
-	card := ui.ButtonBase().Label("查看抖音用户："+name).Style(mygostyle.MinWidth(0), mygostyle.Padding(tokens.AuthorCardPadding), mygostyle.Gap(tokens.AuthorCardGap), mygostyle.Direction(mygostyle.Vertical), mygostyle.Align(mygostyle.Center), tokens.PanelSurface).FocusRing(true)
+	card := ui.ButtonBase().
+		Label("查看抖音用户："+name).
+		Style(
+			mygostyle.MinWidth(0),
+			mygostyle.Padding(tokens.AuthorCardPadding),
+			mygostyle.Gap(tokens.AuthorCardGap),
+			mygostyle.Direction(mygostyle.Vertical),
+			mygostyle.Align(mygostyle.Center),
+			tokens.PanelSurface,
+		).FocusRing(true)
 	card.Style(mygostyle.Hover(mygostyle.Background(mygostyle.Palette.SurfaceHover)))
 	card.Children(func() {
 		s.image(avatar, tokens.AuthorAvatarSize, tokens.AuthorAvatarSize, true)
-		ui.Text(name).Style(tokens.FillWidth, mygostyle.TextAlign(mygostyle.Center), mygostyle.MaxLines(1), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+		ui.Text(name).Style(
+			tokens.FillWidth,
+			mygostyle.TextAlign(mygostyle.Center),
+			mygostyle.MaxLines(1),
+			mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)),
+		)
 		caption(signature)
 	}).OnClick(func() { navigate("/douyin/user/" + url.PathEscape(uid)) })
 }

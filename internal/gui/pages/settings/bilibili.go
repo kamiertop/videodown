@@ -32,8 +32,10 @@ func (s *State) bilibiliSettings(w Services) {
 			s.Config.ParseSleep = v
 			saveSetting(w, preferences.Changes{ParseSleep: new(int(v))})
 		}
-		components.Slider(value, components.SliderOptions{Label: "解析请求间隔", Min: 0, Max: 120, Step: 1}).
-			Key("parse-sleep").OnChange(func() { save(value.Get()) })
+		components.Slider(
+			value,
+			components.SliderOptions{Label: "解析请求间隔", Min: 0, Max: 120, Step: 1},
+		).Key("parse-sleep").OnChange(func() { save(value.Get()) })
 		presets(value, []int{0, 1, 2, 3, 5, 10, 15, 20, 30, 60}, "ParseSleep", save)
 	})
 }

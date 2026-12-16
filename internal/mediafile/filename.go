@@ -9,13 +9,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 )
 
 var (
 	templateToken       = regexp.MustCompile(`\{(title|author|source|folder|collection|publish_date|date|time|id|author_id)\}`)
-	unsupportedToken    = regexp.MustCompile(`\{[^{}]*\}`)
+	unsupportedToken    = regexp.MustCompile(`\{[^{}]*}`)
 	emptyFieldSeparator = regexp.MustCompile(`\s*[-_|]\s*\x00(?:\s*[-_|]\s*\x00)*|\x00\s*[-_|]\s*`)
 )
 
@@ -37,7 +38,7 @@ func ApplyFilenameTemplate(template string, values map[string]string) string {
 	name = FileNamePreserveSpaces(name)
 	// FileName normalizes whitespace to underscores; restore the readable
 	// separators selected by the template (for example " - ").
-	name = regexp.MustCompile(`_+[-]_+`).ReplaceAllString(name, " - ")
+	name = regexp.MustCompile(`_+-_+`).ReplaceAllString(name, " - ")
 	name = regexp.MustCompile(`_+\|_+`).ReplaceAllString(name, " | ")
 
 	return strings.Trim(name, "-| .")
@@ -100,13 +101,14 @@ func fileName(rawName string, preserveSpaces bool) string {
 }
 
 func isReservedWindowsName(name string) bool {
-	base := strings.ToUpper(strings.TrimSpace(strings.SplitN(name, ".", 2)[0]))
-	switch base {
-	case "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9":
-		return true
-	}
-
-	return false
+	return slices.Contains(
+		[]string{
+			"CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5",
+			"COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5",
+			"LPT6", "LPT7", "LPT8", "LPT9",
+		},
+		strings.ToUpper(strings.TrimSpace(strings.SplitN(name, ".", 2)[0])),
+	)
 }
 
 // MaxFileNameBytes 文件/目录名单部分的安全字节上限：Linux 单个名字上限为

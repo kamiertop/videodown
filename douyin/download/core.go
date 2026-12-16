@@ -381,9 +381,8 @@ func (d *Service) videoFileName(task Task) string {
 	if fileName == "" {
 		fileName = "douyin"
 	}
-	fileName = safeFileName(fileName, task.AwemeID)
 
-	return fileName + ".mp4"
+	return safeFileName(fileName, task.AwemeID) + ".mp4"
 }
 
 func (d *Service) sleepAfterTask(task Task) {
