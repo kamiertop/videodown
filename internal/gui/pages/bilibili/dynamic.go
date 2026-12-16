@@ -66,7 +66,7 @@ func (s *State) loadDynamics(more bool) {
 
 func dynamicTime(item model.DynamicArchiveItem) string {
 	if item.PubTs > 0 {
-		return time.Unix(item.PubTs, 0).Format("2006-01-02 15:04")
+		return time.Unix(item.PubTs, 0).Format(time.DateTime)
 	}
 
 	return strings.TrimSpace(item.PubTime)
@@ -144,7 +144,8 @@ func (s *State) dynamicToolbar(navigate func(string)) {
 	})
 	panel("动态工具栏", func() {
 		ui.Row().Style(tokens.LibraryHeader).Children(func() {
-			ui.Text("关注动态").Style(mygostyle.Width(mygostyle.MaxContent), mygostyle.NoShrink(true), mygostyle.SingleLine(true), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
+			ui.Text("关注动态").
+				Style(mygostyle.Width(mygostyle.MaxContent), mygostyle.NoShrink(true), mygostyle.SingleLine(true), mygostyle.FontWeight(mygostyle.Weight(tokens.WeightSemibold)))
 			ui.Text(func() string {
 				s.resourceRevision.Get()
 				return fmt.Sprintf("已加载 %d 个 · 已选 %d 个", len(s.dynamic.items.Data.Items), selected.Get())
@@ -155,7 +156,9 @@ func (s *State) dynamicToolbar(navigate func(string)) {
 					s.resourceRevision.Get()
 					return s.dynamic.items.Loading
 				},
-			}).Style(mygostyle.Height(32), mygostyle.NoShrink(true)).OnClick(func() { s.loadDynamics(false) })
+			}).Style(mygostyle.Height(32), mygostyle.NoShrink(true)).
+				OnClick(func() { s.loadDynamics(false) })
+
 			ui.Show(func() bool { return selected.Get() > 0 }, func() {
 				button("清空选择", components.ButtonOptions{Variant: components.ButtonGhost}).
 					Style(mygostyle.Height(32)).OnClick(s.clearDynamicSelection)

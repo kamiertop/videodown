@@ -82,25 +82,29 @@ func (s *State) newQRCode() {
 	s.auth.qrImage = nil
 	s.auth.qrExpired = false
 	s.auth.qrStatus = "正在获取二维码"
-	load(s, &s.auth.qr, func() (model.QRCodeData, error) {
-		data, err := s.api.QRCode()
-		if err == nil && (strings.TrimSpace(data.Url) == "" || strings.TrimSpace(data.QRCodeKey) == "") {
-			err = errors.New("二维码响应为空")
-		}
+	load(
+		s,
+		&s.auth.qr,
+		func() (model.QRCodeData, error) {
+			data, err := s.api.QRCode()
+			if err == nil && (strings.TrimSpace(data.Url) == "" || strings.TrimSpace(data.QRCodeKey) == "") {
+				err = errors.New("二维码响应为空")
+			}
 
-		return data, err
-	}, func(data model.QRCodeData) {
-		qr, err := qrcode.New(data.Url, qrcode.Medium)
-		if err != nil {
-			s.auth.qr.Error = err.Error()
-			return
-		}
-		s.auth.qrImage = ui.NewBitmap(qr.Image(int(tokens.QRCodeSize))).Pixelated()
-		s.auth.qrStatus = "请使用 B 站 App 扫码"
-		if s.section == "profile" {
-			s.schedulePoll()
-		}
-	})
+			return data, err
+		},
+		func(data model.QRCodeData) {
+			qr, err := qrcode.New(data.Url, qrcode.Medium)
+			if err != nil {
+				s.auth.qr.Error = err.Error()
+				return
+			}
+			s.auth.qrImage = ui.NewBitmap(qr.Image(int(tokens.QRCodeSize))).Pixelated()
+			s.auth.qrStatus = "请使用 B 站 App 扫码"
+			if s.section == "profile" {
+				s.schedulePoll()
+			}
+		})
 }
 
 func (s *State) schedulePoll() {

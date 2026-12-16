@@ -15,26 +15,29 @@ import (
 // progressView shows a download's reports as they come: report reads the item's
 // progress signal, so only the bar, its text and the sleep countdown change.
 func progressView(report func() dyDownload.Progress) {
-	ui.Show(func() bool { return report().Phase == "sleep" }, func() {
-		components.Spinner(components.SpinnerOptions{Size: 14, LabelFunc: func() string {
-			return fmt.Sprintf("休眠中 · %d 秒", max(0, report().SleepRemaining))
-		}, ShowLabel: true})
-	}, func() {
-		components.ProgressOf(func() float64 {
-			p := report()
-			if p.Phase == "merge" || p.Percent < 0 {
-				return -1
-			}
+	ui.Show(
+		func() bool { return report().Phase == "sleep" },
+		func() {
+			components.Spinner(components.SpinnerOptions{Size: 14, LabelFunc: func() string {
+				return fmt.Sprintf("休眠中 · %d 秒", max(0, report().SleepRemaining))
+			}, ShowLabel: true})
+		},
+		func() {
+			components.ProgressOf(func() float64 {
+				p := report()
+				if p.Phase == "merge" || p.Percent < 0 {
+					return -1
+				}
 
-			return max(0, min(100, p.Percent)) / 100
-		}, components.ProgressOptions{LabelFunc: func() string {
-			if label := map[string]string{"video": "下载视频", "audio": "下载音频", "image": "保存图片", "merge": "合并文件", "done": "已完成", "error": "下载失败"}[report().Phase]; label != "" {
-				return label
-			}
+				return max(0, min(100, p.Percent)) / 100
+			}, components.ProgressOptions{LabelFunc: func() string {
+				if label := map[string]string{"video": "下载视频", "audio": "下载音频", "image": "保存图片", "merge": "合并文件", "done": "已完成", "error": "下载失败"}[report().Phase]; label != "" {
+					return label
+				}
 
-			return "下载中"
-		}, ShowValue: true})
-	})
+				return "下载中"
+			}, ShowValue: true})
+		})
 }
 
 func (s *State) saveCover(item *queuedVideo) {
@@ -101,19 +104,20 @@ func (s *State) loadHistory(more bool) {
 			return
 		}
 		offset := len(s.history.Data.Items)
-		load(s, &s.historyMore, func() (dyDownload.HistoryPage, error) { return backend.DownloadHistoryPage(offset, 50, query) }, func(page dyDownload.HistoryPage) {
-			seen := map[string]bool{}
-			for _, v := range s.history.Data.Items {
-				seen[v.AwemeID] = true
-			}
-			for _, v := range page.Items {
-				if !seen[v.AwemeID] {
-					s.history.Data.Items = append(s.history.Data.Items, v)
+		load(s, &s.historyMore,
+			func() (dyDownload.HistoryPage, error) { return backend.DownloadHistoryPage(offset, 50, query) }, func(page dyDownload.HistoryPage) {
+				seen := map[string]bool{}
+				for _, v := range s.history.Data.Items {
 					seen[v.AwemeID] = true
 				}
-			}
-			s.history.Data.Total, s.history.Data.HasMore = page.Total, page.HasMore && len(s.history.Data.Items) > offset
-		})
+				for _, v := range page.Items {
+					if !seen[v.AwemeID] {
+						s.history.Data.Items = append(s.history.Data.Items, v)
+						seen[v.AwemeID] = true
+					}
+				}
+				s.history.Data.Total, s.history.Data.HasMore = page.Total, page.HasMore && len(s.history.Data.Items) > offset
+			})
 
 		return
 	}
@@ -140,24 +144,27 @@ func (s *State) changeHistory(work func() error) {
 	s.history.Loading = false
 	s.historyMore.Loading = false
 	epoch := s.epoch
-	s.runtime.Run(work, func(err error) {
-		if s.stopped || s.epoch != epoch {
-			return
-		}
-		s.historyBusy = false
-		if err != nil {
-			s.reportActionError(err.Error())
-			if s.historySearchPending || strings.TrimSpace(s.historySearch.Peek()) != s.historyQuery {
-				s.loadHistory(false)
+	s.runtime.Run(
+		work,
+		func(err error) {
+			if s.stopped || s.epoch != epoch {
+				return
 			}
+			s.historyBusy = false
+			if err != nil {
+				s.reportActionError(err.Error())
+				if s.historySearchPending || strings.TrimSpace(s.historySearch.Peek()) != s.historyQuery {
+					s.loadHistory(false)
+				}
 
-			return
-		}
-		if s.clearOpen != nil {
-			s.clearOpen.Set(false)
-		}
-		s.loadHistory(false)
-	})
+				return
+			}
+			if s.clearOpen != nil {
+				s.clearOpen.Set(false)
+			}
+			s.loadHistory(false)
+		},
+	)
 }
 
 // reportActionError 把打开文件等操作失败以 toast 弹出（右下角）；

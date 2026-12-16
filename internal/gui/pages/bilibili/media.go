@@ -101,7 +101,7 @@ func (s *State) mediaCardWithSelection(bvid, title, cover, author, length string
 					ui.Text(author).Style(tokens.FlexFillX, mygostyle.SingleLine(true), mygostyle.TextColor(mygostyle.Palette.TextMuted))
 				}
 				if published > 0 {
-					ui.Text(time.Unix(int64(published), 0).Format("2006-01-02")).
+					ui.Text(time.Unix(int64(published), 0).Format(time.DateOnly)).
 						Style(mygostyle.NoShrink(true), mygostyle.SingleLine(true), mygostyle.TextColor(mygostyle.Palette.TextMuted))
 				}
 			})
