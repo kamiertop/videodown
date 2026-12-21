@@ -13,7 +13,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/dop251/goja"
+	"github.com/MoeForge/moejs"
+	"github.com/MoeForge/moejs/engine"
 )
 
 func (c *Client) decipherURL(ctx context.Context, videoID string, cipher string) (string, error) {
@@ -130,24 +131,31 @@ func (config playerConfig) decodeNsig(ctx context.Context, encoded string) (stri
 func evalJavascript(jsFunction, arg string) (string, error) { //nolint:unused // 上游 kkdai/youtube 的 JS 执行工具，备用；当前签名解法由 EJS 求解器承担
 	const myName = "myFunction"
 
-	vm := goja.New()
-	timer := time.AfterFunc(5*time.Second, func() { vm.Interrupt("player script timed out") })
+	script, err := moejs.CompileScript(myName, myName+"="+jsFunction)
+	if err != nil {
+		return "", err
+	}
+	rt := moejs.NewRuntime(moejs.Options{})
+	timer := time.AfterFunc(5*time.Second, func() { rt.Interrupt("player script timed out") })
 	defer timer.Stop()
-	_, err := vm.RunString(myName + "=" + jsFunction)
+	fn, err := rt.RunScript(script)
 	if err != nil {
 		return "", err
 	}
 
-	callable, ok := goja.AssertFunction(vm.Get(myName))
-	if !ok {
+	if !engine.IsCallable(fn) {
 		return "", errors.New("invalid player function")
 	}
-	result, err := callable(goja.Undefined(), vm.ToValue(arg))
+	result, err := rt.CallFunction(fn, engine.Undefined(), moejs.String(arg))
+	if err != nil {
+		return "", err
+	}
+	text, err := rt.Realm().ToString(result)
 	if err != nil {
 		return "", err
 	}
 
-	return result.String(), nil
+	return text.GoString(), nil
 }
 
 func (config playerConfig) getNFunction() (string, error) { //nolint:unused // 上游 kkdai/youtube 的 n 参数解法，备用；当前由 EJS 求解器承担
