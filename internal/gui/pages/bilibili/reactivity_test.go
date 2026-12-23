@@ -433,19 +433,8 @@ func TestBilibiliToolbarTitleStaysPutDuringRefresh(t *testing.T) {
 			if !ok {
 				t.Fatal("missing refresh button")
 			}
-			refreshID := func() uint64 {
-				for _, node := range test.Access().Nodes {
-					if node.Role == ui.RoleButton && node.Label == "刷新" {
-						return node.ID
-					}
-				}
-				t.Fatal("missing refresh button in accessibility tree")
-
-				return 0
-			}
-			idleID := refreshID()
 			idle := test.Image()
-			check := func() {
+			check := func(loading bool) {
 				t.Helper()
 				if got, ok := findTitle(); !ok || got != title {
 					t.Fatalf("title bounds changed from %v to %v", title, got)
@@ -458,8 +447,8 @@ func TestBilibiliToolbarTitleStaysPutDuringRefresh(t *testing.T) {
 						}
 					}
 				}
-				if got, ok := test.AccessByRole(ui.RoleButton, "刷新"); !ok || got.Bounds != refresh.Bounds || refreshID() != idleID {
-					t.Fatalf("refresh button was rebuilt or moved from %v to %v", refresh.Bounds, got.Bounds)
+				if got, ok := test.AccessByRole(ui.RoleButton, "刷新"); !ok || got.Bounds != refresh.Bounds || got.Disabled != loading {
+					t.Fatalf("expected refresh button at %v with disabled=%t, got %+v", refresh.Bounds, loading, got)
 				}
 			}
 			if err := test.Click("刷新"); err != nil {
@@ -469,14 +458,14 @@ func TestBilibiliToolbarTitleStaysPutDuringRefresh(t *testing.T) {
 			if requests != 1 {
 				t.Fatalf("refresh scheduled %d requests", requests)
 			}
-			check()
+			check(true)
 
 			s.follows.list.Loading = false
 			s.dynamic.items.Loading = false
 			s.play.items.Loading = false
 			s.refreshResources()
 			test.Frame()
-			check()
+			check(false)
 			checkClean(t, test)
 		})
 	}

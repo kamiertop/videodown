@@ -298,31 +298,24 @@ func TestHistoryDeleteRecord(t *testing.T) {
 
 func TestHistoryKeepsUnchangedRowsMounted(t *testing.T) {
 	state := NewState()
+	state.runtime.OpenFile = func(string) error { return nil }
 	saved := yt.History{ID: "one", Title: "已有视频", Path: "/downloads/one.mp4"}
 	state.history = []yt.History{saved}
 	test := ui.NewTester(func() { state.historyPage(ui.NewScrollState()) }, 900, 600)
 	t.Cleanup(test.Close)
 	test.Frame()
-	buttonID := func() uint64 {
-		t.Helper()
-		for _, node := range test.Access().Nodes {
-			if node.Label == "打开视频："+saved.Path {
-				return node.ID
-			}
-		}
-		t.Fatal("missing history row")
-
-		return 0
+	button := "打开视频：" + saved.Path
+	if err := test.Focus(button); err != nil {
+		t.Fatal(err)
 	}
-	before := buttonID()
 	state.mergeHistory([]yt.History{{ID: "two", Title: "新视频", Path: "/downloads/two.mp4"}})
 	test.Frame()
-	if !test.HasText("新视频") || buttonID() != before {
+	if !test.HasText("新视频") || !test.Focused(button) {
 		t.Fatal("the history update replaced an unchanged row or omitted the new record")
 	}
 	state.historyQuery.Set("已有")
 	test.Frame()
-	if test.HasText("新视频") || buttonID() != before {
+	if test.HasText("新视频") || !test.Focused(button) {
 		t.Fatal("filtering replaced the matching row or kept a nonmatching record")
 	}
 }

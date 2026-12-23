@@ -319,20 +319,11 @@ func TestSettingsNavigationAndResponsiveForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	test.Frame()
-	editorID := func() uint64 {
-		t.Helper()
-		for _, node := range test.Access().Nodes {
-			if node.Label == "文件名模板" {
-				return node.ID
-			}
-		}
-		t.Fatal("missing filename editor")
-
-		return 0
+	if !test.Focused("文件名模板") {
+		t.Fatal("filename editor did not receive focus")
 	}
-	editor := editorID()
 	test.Resize(760, 1000)
-	if editorID() != editor || !test.Focused("文件名模板") {
+	if !test.Focused("文件名模板") {
 		t.Fatal("settings form was replaced or lost focus at the compact breakpoint")
 	}
 }
