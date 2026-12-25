@@ -14,9 +14,13 @@ func TestUpdateDialogDismissRestoresPointerNavigation(t *testing.T) {
 	tester := ui.NewTester(shell.view, 1200, 880)
 	tester.Frame()
 
-	shell.updateResult = updater.Result{Available: true, LatestVersion: "v1.0.0"}
+	shell.updateResult = updater.Result{Available: true, LatestVersion: "v1.0.0", ReleaseNotes: "## 更新内容\n\n- **下载改进**"}
 	shell.updateSignal().Set(true)
 	tester.Advance(300 * time.Millisecond)
+
+	if _, ok := tester.Find("更新内容"); !ok {
+		t.Fatal("release notes heading is missing")
+	}
 
 	later, ok := tester.Find("稍后再说")
 	if !ok {

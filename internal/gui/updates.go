@@ -7,6 +7,7 @@ import (
 
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 	"golang.org/x/mod/semver"
 
 	"github.com/kamiertop/videodown/internal/gui/components"
@@ -127,7 +128,9 @@ func (s *Shell) updateDialog() {
 					}
 					components.Muted("当前版本：" + current)
 					if s.updateResult.ReleaseNotes != "" {
-						components.ScrollArea(s.updateNotes, components.ScrollAreaOptions{}, func() { ui.Text(s.updateResult.ReleaseNotes).Style(tokens.FillWidth) }).Key("release-notes").Style(mygostyle.MaxHeight(180))
+						components.ScrollArea(s.updateNotes, components.ScrollAreaOptions{}, func() {
+							markdown.View(s.updateResult.ReleaseNotes, nil).Style(tokens.FillWidth)
+						}).Key("release-notes").Style(mygostyle.MaxHeight(180))
 					}
 					if s.updateError != "" {
 						components.Muted(s.updateError)
