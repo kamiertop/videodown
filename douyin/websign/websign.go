@@ -1,11 +1,10 @@
-// Package websign runs Douyin's original secsdk JavaScript VM inside goja.
+// Package websign runs Douyin's original secsdk JavaScript VM inside moejs.
 // It is self-contained, performs no network requests and starts no subprocesses.
 package websign
 
 import (
 	_ "embed"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -14,7 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dop251/goja"
+	"github.com/MoeForge/moejs"
+	"github.com/MoeForge/moejs/engine"
 )
 
 //go:embed environment.js
@@ -29,20 +29,24 @@ var webmssdkSource string
 //go:embed vendor/sdk-glue.js
 var sdkGlueSource string
 
+const (
+	sdkInitSource = `window._SdkGlueInit({self:{aid:6383,pageId:6241},bdms:{aid:6383,pageId:6241,paths:["^/aweme/v1/","^/aweme/v2/"],boe:false,ddrt:8.5,ic:8.5}},{});`
+	useSource     = `window.use("webSignUrl")`
+	pageURL       = "https://www.douyin.com/user/self"
+)
+
 var (
 	uifidPattern = regexp.MustCompile(`^[a-fA-F0-9]{64,1000}$`)
 	compileOnce  sync.Once
 	errCompile   error
-	programs     []*goja.Program
+	sdkScripts   []*moejs.Script
+	sdkInit      *moejs.Script
+	useSign      *moejs.Script
 )
 
-// Response contains the URL and headers produced by the original webSignUrl VM.
-type Response struct {
-	URL     string            `json:"url"`
-	Headers map[string]string `json:"headers"`
-}
-
-func compilePrograms() error {
+// compileScripts compiles the embedded sources once. A *moejs.Script is immutable, so every
+// signing call runs the same scripts in a fresh runtime.
+func compileScripts() error {
 	compileOnce.Do(func() {
 		for _, source := range []struct {
 			name string
@@ -53,72 +57,118 @@ func compilePrograms() error {
 			{"webmssdk.es5.js", webmssdkSource},
 			{"sdk-glue.js", sdkGlueSource},
 		} {
-			program, err := goja.Compile(source.name, source.code, false)
+			script, err := moejs.CompileScript(source.name, source.code)
 			if err != nil {
 				errCompile = fmt.Errorf("compile %s: %w", source.name, err)
 				return
 			}
-			programs = append(programs, program)
+			sdkScripts = append(sdkScripts, script)
+		}
+		var err error
+		if sdkInit, err = moejs.CompileScript("sdk-init.js", sdkInitSource); err != nil {
+			errCompile = fmt.Errorf("compile sdk glue init: %w", err)
+			return
+		}
+		if useSign, err = moejs.CompileScript("use-webSignUrl.js", useSource); err != nil {
+			errCompile = fmt.Errorf("compile webSignUrl lookup: %w", err)
 		}
 	})
 
 	return errCompile
 }
 
-// Sign generates x-secsdk-web-signature using Douyin's embedded JavaScript VM.
-// UIFID must come from the same account cookies used for the HTTP request.
-func Sign(targetURL, uifid string) (Response, error) {
-	var result Response
+// stringNative exposes a Go string function to the scripts. Arguments convert with
+// JavaScript's ToString and a call without arguments passes "".
+func stringNative(fn func(string) string) moejs.NativeFunc {
+	return func(r *engine.Realm, _ engine.Value, args []engine.Value) (engine.Value, error) {
+		value := ""
+		if len(args) > 0 {
+			text, err := r.ToString(args[0])
+			if err != nil {
+				return engine.Undefined(), err
+			}
+			value = text.GoString()
+		}
+		return moejs.String(fn(value)), nil
+	}
+}
+
+// newRuntime creates the VM of one signing call with the globals the secsdk scripts expect.
+func newRuntime(uifid string) (*moejs.Runtime, error) {
+	// environment.js assigns window and globalThis, and the SDK patches builtins, so this runtime
+	// needs its own mutable intrinsics; moejs otherwise freezes them and shares them between runtimes.
+	rt := moejs.NewRuntime(moejs.Options{MutableIntrinsics: true})
+	if err := rt.SetGlobal("__uifid", uifid); err != nil {
+		return nil, err
+	}
+	if err := rt.SetGlobal("__pageURL", pageURL); err != nil {
+		return nil, err
+	}
+	// moejs ships atob and btoa of its own; the host versions stay so that the scripts see the same ones as before.
+	if err := rt.SetGlobal("atob", stringNative(func(value string) string {
+		decoded, _ := base64.StdEncoding.DecodeString(value)
+		return string(decoded)
+	})); err != nil {
+		return nil, err
+	}
+	if err := rt.SetGlobal("btoa", stringNative(func(value string) string {
+		return base64.StdEncoding.EncodeToString([]byte(value))
+	})); err != nil {
+		return nil, err
+	}
+	if err := rt.SetGlobal("__unixMillis", moejs.NativeFunc(func(_ *engine.Realm, _ engine.Value, _ []engine.Value) (engine.Value, error) {
+		return engine.NumberValue(float64(time.Now().UnixMilli())), nil
+	})); err != nil {
+		return nil, err
+	}
+
+	return rt, nil
+}
+
+// signTarget checks the UIFID and that the target is an HTTPS URL under douyin.com.
+func signTarget(targetURL, uifid string) (*url.URL, error) {
 	if !uifidPattern.MatchString(uifid) {
-		return result, errors.New("uifid must be a 64-1000 character hexadecimal string")
+		return nil, errors.New("uifid must be a 64-1000 character hexadecimal string")
 	}
 	parsed, err := url.Parse(targetURL)
 	if err != nil || parsed.Scheme != "https" || (parsed.Hostname() != "douyin.com" && !strings.HasSuffix(parsed.Hostname(), ".douyin.com")) {
-		return result, errors.New("target URL must be an HTTPS URL under douyin.com")
-	}
-	if errCompile := compilePrograms(); errCompile != nil {
-		return result, errCompile
+		return nil, errors.New("target URL must be an HTTPS URL under douyin.com")
 	}
 
-	vm := goja.New()
-	_ = vm.Set("__uifid", uifid)
-	_ = vm.Set("__pageURL", "https://www.douyin.com/user/self")
-	_ = vm.Set("atob", func(value string) string {
-		decoded, _ := base64.StdEncoding.DecodeString(value)
-		return string(decoded)
-	})
-	_ = vm.Set("btoa", func(value string) string {
-		return base64.StdEncoding.EncodeToString([]byte(value))
-	})
-	_ = vm.Set("__unixMillis", func() int64 { return time.Now().UnixMilli() })
+	return parsed, nil
+}
 
-	for _, program := range programs {
-		if _, runErr := vm.RunProgram(program); runErr != nil {
-			return result, fmt.Errorf("initialize secsdk VM: %w", runErr)
+// sign runs the secsdk VM once and returns what its webSignUrl made of targetURL.
+func sign(targetURL, uifid string) (Response, error) {
+	if err := compileScripts(); err != nil {
+		return Response{}, err
+	}
+	rt, err := newRuntime(uifid)
+	if err != nil {
+		return Response{}, err
+	}
+	for _, script := range sdkScripts {
+		if _, runErr := rt.RunScript(script); runErr != nil {
+			return Response{}, fmt.Errorf("initialize secsdk VM: %w", runErr)
 		}
 	}
-
-	if _, glueErr := vm.RunString(`window._SdkGlueInit({self:{aid:6383,pageId:6241},bdms:{aid:6383,pageId:6241,paths:["^/aweme/v1/","^/aweme/v2/"],boe:false,ddrt:8.5,ic:8.5}},{});`); glueErr != nil {
-		return result, fmt.Errorf("initialize sdk glue: %w", glueErr)
+	if _, runErr := rt.RunScript(sdkInit); runErr != nil {
+		return Response{}, fmt.Errorf("initialize sdk glue: %w", runErr)
 	}
-	value, err := vm.RunString(`window.use("webSignUrl")`)
+	signURL, err := rt.RunScript(useSign)
 	if err != nil {
-		return result, fmt.Errorf("resolve webSignUrl: %w", err)
+		return Response{}, fmt.Errorf("resolve webSignUrl: %w", err)
 	}
-	sign, ok := goja.AssertFunction(value)
-	if !ok {
-		return result, errors.New("secsdk did not expose webSignUrl")
+	if !engine.IsCallable(signURL) {
+		return Response{}, errors.New("secsdk did not expose webSignUrl")
 	}
-	signed, err := sign(goja.Undefined(), vm.ToValue(parsed.String()))
+	signed, err := rt.CallFunction(signURL, engine.Undefined(), moejs.String(targetURL))
 	if err != nil {
-		return result, fmt.Errorf("execute webSignUrl: %w", err)
+		return Response{}, fmt.Errorf("execute webSignUrl: %w", err)
 	}
-	raw, err := json.Marshal(signed.Export())
-	if err != nil {
-		return result, fmt.Errorf("encode webSignUrl result: %w", err)
-	}
-	if err = json.Unmarshal(raw, &result); err != nil {
-		return result, fmt.Errorf("decode webSignUrl result: %w", err)
+	var result Response
+	if err := rt.Unmarshal(signed, &result); err != nil {
+		return Response{}, fmt.Errorf("decode webSignUrl result: %w", err)
 	}
 	if result.URL == "" || result.Headers["x-secsdk-web-signature"] == "" {
 		return result, errors.New("secsdk policy did not sign this URL")
@@ -127,63 +177,34 @@ func Sign(targetURL, uifid string) (Response, error) {
 	return result, nil
 }
 
+// Response contains the URL and headers produced by the original webSignUrl VM.
+type Response struct {
+	URL     string            `json:"url"`
+	Headers map[string]string `json:"headers"`
+}
+
+// Sign generates x-secsdk-web-signature using Douyin's embedded JavaScript VM.
+// UIFID must come from the same account cookies used for the HTTP request.
+func Sign(targetURL, uifid string) (Response, error) {
+	parsed, err := signTarget(targetURL, uifid)
+	if err != nil {
+		return Response{}, err
+	}
+
+	return sign(parsed.String(), uifid)
+}
+
+// XSecSdkWebSignature signs targetURL like Sign and returns the signed URL, which carries
+// x-secsdk-web-signature as a query parameter. UIFID must come from the same account cookies
+// used for the HTTP request.
 func XSecSdkWebSignature(targetURL, uifid string) (string, error) {
-	var result Response
-
-	if !uifidPattern.MatchString(uifid) {
-		return result.URL, errors.New("uifid must be a 64-1000 character hexadecimal string")
-	}
-	parsed, err := url.Parse(targetURL)
-	if err != nil || parsed.Scheme != "https" || (parsed.Hostname() != "douyin.com" && !strings.HasSuffix(parsed.Hostname(), ".douyin.com")) {
-		return result.URL, errors.New("target URL must be an HTTPS URL under douyin.com")
-	}
-	if errCompile := compilePrograms(); errCompile != nil {
-		return result.URL, errCompile
-	}
-
-	vm := goja.New()
-	_ = vm.Set("__uifid", uifid)
-	_ = vm.Set("__pageURL", "https://www.douyin.com/user/self")
-	_ = vm.Set("atob", func(value string) string {
-		decoded, _ := base64.StdEncoding.DecodeString(value)
-		return string(decoded)
-	})
-	_ = vm.Set("btoa", func(value string) string {
-		return base64.StdEncoding.EncodeToString([]byte(value))
-	})
-	_ = vm.Set("__unixMillis", func() int64 { return time.Now().UnixMilli() })
-
-	for _, program := range programs {
-		if _, runErr := vm.RunProgram(program); runErr != nil {
-			return result.URL, fmt.Errorf("initialize secsdk VM: %w", runErr)
-		}
-	}
-
-	if _, glueErr := vm.RunString(`window._SdkGlueInit({self:{aid:6383,pageId:6241},bdms:{aid:6383,pageId:6241,paths:["^/aweme/v1/","^/aweme/v2/"],boe:false,ddrt:8.5,ic:8.5}},{});`); glueErr != nil {
-		return result.URL, fmt.Errorf("initialize sdk glue: %w", glueErr)
-	}
-	value, err := vm.RunString(`window.use("webSignUrl")`)
+	parsed, err := signTarget(targetURL, uifid)
 	if err != nil {
-		return result.URL, fmt.Errorf("resolve webSignUrl: %w", err)
+		return "", err
 	}
-	sign, ok := goja.AssertFunction(value)
-	if !ok {
-		return result.URL, errors.New("secsdk did not expose webSignUrl")
-	}
-	signed, err := sign(goja.Undefined(), vm.ToValue(parsed.String()))
+	result, err := sign(parsed.String(), uifid)
 	if err != nil {
-		return result.URL, fmt.Errorf("execute webSignUrl: %w", err)
-	}
-	raw, err := json.Marshal(signed.Export())
-	if err != nil {
-		return result.URL, fmt.Errorf("encode webSignUrl result: %w", err)
-	}
-	if err := json.Unmarshal(raw, &result); err != nil {
-		return result.URL, fmt.Errorf("decode webSignUrl result: %w", err)
-	}
-
-	if result.URL == "" || result.Headers["x-secsdk-web-signature"] == "" {
-		return result.URL, errors.New("secsdk policy did not sign this URL")
+		return "", err
 	}
 
 	return result.URL, nil
