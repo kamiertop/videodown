@@ -84,7 +84,7 @@ func NumberInput(value *ui.Signal[float64], opts NumberInputOptions) ui.Element 
 		step = 1
 	}
 
-	return ui.NumberInput(value, lo, hi, step).Label(opts.Label).Disabled(opts.Disabled)
+	return ui.NumberInput(value, lo, hi, step).Label(opts.Label).Disabled(opts.Disabled).Element
 }
 
 type SelectOption[T comparable] struct {

@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	github.com/MoeForge/moejs v0.1.1
-	github.com/egoist/mygo v1.0.0-beta.15
+	github.com/egoist/mygo v1.0.0-beta.16
 	github.com/glebarez/go-sqlite v1.23.0
 	github.com/imroc/req/v3 v3.61.0
 	github.com/jmoiron/sqlx v1.4.0
