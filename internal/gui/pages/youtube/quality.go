@@ -28,23 +28,29 @@ func qualitySelect(value *int, formats []yt.Format, compactWidth float32, contro
 	selected := ui.NewSignal(*value)
 	sel := components.PopupSelect(selected)
 	sel.Trigger.OnChange(func() { *value = selected.Get() })
-	label, detail := "选择画质", ""
-	if len(formats) == 0 {
-		label = "没有可用格式"
-	}
-	for _, format := range formats {
-		if format.ID == *value {
-			label = format.Summary
+	type caption struct{ label, detail string }
+	current := ui.NewMemo(func() caption {
+		id := selected.Get()
+		if len(formats) == 0 {
+			return caption{label: "没有可用格式"}
+		}
+		for _, format := range formats {
+			if format.ID != id {
+				continue
+			}
+			label := format.Summary
 			if label == "" {
 				parts := strings.Split(format.Label, " · ")
 				label = strings.Join(parts[:min(2, len(parts))], " · ")
 			}
-			detail = format.Label
-			break
+			return caption{label: label, detail: format.Label}
 		}
-	}
-	sel.Trigger.Label(controlLabel).Disabled(disabled).Tooltip(detail).Style(mygostyle.Width(compactWidth), mygostyle.MinWidth(0), mygostyle.MinHeight(tokens.DownloadControlHeight), mygostyle.Radius(tokens.RadiusControl))
-	sel.Trigger.Children(func() { ui.Text(label).Style(mygostyle.SingleLine(true), mygostyle.Grow(1)) })
+		return caption{label: "选择画质"}
+	})
+	sel.Trigger.Label(controlLabel).Disabled(disabled).Tooltip(func() string { return current.Get().detail }).Style(mygostyle.Width(compactWidth), mygostyle.MinWidth(0), mygostyle.MinHeight(tokens.DownloadControlHeight), mygostyle.Radius(tokens.RadiusControl))
+	sel.Trigger.Children(func() {
+		ui.Text(func() string { return current.Get().label }).Style(mygostyle.SingleLine(true), mygostyle.Grow(1))
+	})
 	if disabled {
 		return sel.Trigger
 	}
@@ -52,7 +58,7 @@ func qualitySelect(value *int, formats []yt.Format, compactWidth float32, contro
 		panel.Label(popupLabel).Style(mygostyle.Width(compactWidth), mygostyle.Radius(tokens.RadiusMenu))
 		ui.ScrollView().Style(tokens.FillWidth, mygostyle.MaxHeight(320)).Children(func() {
 			for _, format := range formats {
-				row := components.SelectItem(sel, format.ID, selected)
+				row := components.SelectItem(sel, format.ID)
 				row.Label(format.Label).Style(tokens.FullWidth, mygostyle.Padding(8), mygostyle.Gap(8), mygostyle.Align(mygostyle.Center), mygostyle.Radius(tokens.RadiusControl))
 				heading, details := qualityLines(format.Label)
 				row.Children(func() {

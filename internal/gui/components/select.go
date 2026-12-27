@@ -43,12 +43,12 @@ func SelectPopup[T comparable](selectParts *ui.SelectParts[T], build func(ui.Ele
 }
 
 // SelectItem styles one option and leaves its content to the caller.
-func SelectItem[T comparable](selectParts *ui.SelectParts[T], value T, selected *ui.Signal[T]) ui.Element {
+func SelectItem[T comparable](selectParts *ui.SelectParts[T], value T) ui.Element {
 	c := ui.Current()
 
 	return selectParts.Item(value).Style(s.Dynamic(func() s.Attr {
 		t := c.Theme()
 		return s.Of(s.Padding(t.Space(1.5), t.Space(2.5)), s.Radius(t.Radius))
-	}), s.TextColor(s.Palette.Text), s.Hover(s.Background(s.Palette.SurfaceHover)),
-		s.When(func() bool { return selected.Get() == value }, s.Background(s.Palette.Selection)))
+	}), s.TextColor(s.Palette.Text), s.Checked(s.Background(s.Palette.Selection)),
+		s.Focused(s.Background(s.Palette.MenuHighlight), s.TextColor(s.Palette.MenuHighlightText)))
 }

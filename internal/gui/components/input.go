@@ -128,7 +128,7 @@ func Select[T comparable](value *ui.Signal[T], options []SelectOption[T], opts S
 					ui.Text("没有可选项").Style(s.TextColor(s.Palette.TextMuted))
 				}
 				for _, option := range options {
-					SelectItem(parts, option.Value, value).Disabled(option.Disabled).Children(func() {
+					SelectItem(parts, option.Value).Label(option.Label).Disabled(option.Disabled).Children(func() {
 						ui.Text(option.Label).Style(s.SingleLine(true))
 					})
 				}
